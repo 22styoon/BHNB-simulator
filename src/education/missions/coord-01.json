@@ -1,0 +1,273 @@
+{
+  "schemaVersion": 1,
+  "id": "coord-01",
+  "version": "1.0.0",
+  "title": "적위가 양수인 별은 반드시 북쪽 하늘에 있을까?",
+  "unit": "좌표계 미션 1 · 기준선 적용",
+  "goal": "적위의 부호는 천구 적도를 기준으로 정하므로, 동–천정–서 선을 기준으로 나누는 하늘의 북쪽·남쪽을 바로 정하지 않는다는 것을 천구의 기준선으로 설명할 수 있다.",
+  "minutes": 20,
+  "conditions": {
+    "location": { "id": "seoul", "name": "서울", "lat": 37.57, "lon": 126.98, "tz": 9 },
+    "timeUtc": "2027-01-15T12:29:10Z",
+    "sphereView": [140, 25],
+    "sphereZoom": 1
+  },
+  "definitions": [
+    { "term": "북쪽 하늘", "text": "동점–천정–서점을 잇는 흰 선보다 북점 쪽에 있는 하늘" },
+    { "term": "남쪽 하늘", "text": "동점–천정–서점을 잇는 흰 선보다 남점 쪽에 있는 하늘" }
+  ],
+  "targets": {
+    "A": { "kind": "catalog", "hip": 21421, "alias": "별 A", "note": "지금 자오선 위에 있어요" },
+    "B": { "kind": "catalog", "hip": 24608, "alias": "별 B", "note": "지금 자오선 가까이, 조금 동쪽에 있어요" }
+  },
+  "stages": [
+    {
+      "id": "intro",
+      "kind": "intro",
+      "label": "시작",
+      "view": { "stars": "none", "targets": [], "select": null, "arcs": "none", "tint": "none", "hover": "none", "pointer": "none", "revealNames": [], "bodies": false, "starNames": false, "resetView": true },
+      "title": "적위가 양수인 별은 반드시 북쪽 하늘에 있을까?",
+      "lead": "친구가 관측 노트에 “적위가 양수인 별은 반드시 북쪽 하늘에서만 보인다”라고 적었어요. 정말 그런지 천구 모형으로 확인해 봐요.",
+      "facts": [
+        { "label": "관측 장소", "value": "{site.name} · {site.latText}" },
+        { "label": "관측 시각", "value": "{condition.localTime} · 바꿀 수 없어요" },
+        { "label": "알아볼 별", "value": "{A.alias} · 적위 {A.dec}" }
+      ],
+      "howTo": [
+        "천구 모형을 끌면 모형을 보는 방향만 바뀌어요. 관찰자가 서 있는 땅과 하늘은 그대로예요.",
+        "초록 원은 지평선, 분홍 선은 자오선(남점–천정–북점), 하늘색 선은 천구 적도, 굵은 흰 선은 동–천정–서 선이에요. 점선으로 보이는 부분은 천구 뒤쪽이에요.",
+        "이 미션에서는 관측 시각을 멈춰 두었어요. 그래서 별의 위치가 바뀌지 않아요."
+      ]
+    },
+    {
+      "id": "predict-A",
+      "kind": "predict",
+      "label": "예측",
+      "target": "A",
+      "view": { "stars": "none", "targets": [], "select": null, "arcs": "none", "tint": "prediction", "hover": "none", "pointer": "meridian", "revealNames": [], "bodies": false, "starNames": false, "resetView": true },
+      "prompt": "{A.alias}는 {A.note}. 분홍 선(자오선) 위를 눌러 {A.alias}가 있을 곳을 표시하세요.",
+      "facts": [{ "label": "{A.alias}의 적위", "value": "{A.dec} (양수)" }],
+      "hint": "다시 누르면 표시가 옮겨져요. 아래 막대나 키보드 ←·→ 키로도 옮길 수 있어요.",
+      "input": { "kind": "meridian-point", "snapPx": 28, "zenithGapDeg": 5 },
+      "basis": {
+        "prompt": "무엇을 보고 정했나요?",
+        "options": [
+          { "id": "sign", "text": "적위의 부호(+)를 보고 정했어요" },
+          { "id": "equator", "text": "천구 적도가 있는 곳을 생각했어요" },
+          { "id": "pole", "text": "천구 북극의 위치를 생각했어요" },
+          { "id": "zenith", "text": "천정과 비교했어요" },
+          { "id": "guess", "text": "잘 모르겠어요 (느낌으로 정했어요)" },
+          { "id": "other", "text": "다른 까닭" }
+        ]
+      },
+      "explain": { "prompt": "그렇게 생각한 까닭을 한 줄로 써 보세요.", "placeholder": "왜냐하면 …", "minChars": 8 },
+      "confidence": {
+        "prompt": "얼마나 자신 있나요? (고르지 않아도 돼요)",
+        "options": [
+          { "id": "low", "text": "자신 없어요" },
+          { "id": "mid", "text": "보통이에요" },
+          { "id": "high", "text": "자신 있어요" }
+        ]
+      },
+      "submitNote": "제출하면 예측을 바꿀 수 없어요.",
+      "confirm": "정말 제출할까요? 제출한 뒤에는 바꿀 수 없어요."
+    },
+    {
+      "id": "experiment-A",
+      "kind": "experiment",
+      "label": "실험",
+      "target": "A",
+      "view": { "stars": "none", "targets": [], "select": null, "arcs": "none", "tint": "none", "hover": "none", "pointer": "none", "revealNames": [], "bodies": false, "starNames": false, "resetView": true },
+      "revealView": { "stars": "none", "targets": ["A"], "select": "A", "arcs": "radec", "tint": "none", "hover": "name", "pointer": "none", "revealNames": [], "bodies": false, "starNames": false, "resetView": false },
+      "intro": "예측을 제출했어요. 이제 천구 모형에서 직접 실험해 봐요.",
+      "steps": [
+        {
+          "id": "find-equator",
+          "title": "천구 적도 찾기",
+          "button": null,
+          "task": {
+            "kind": "tap",
+            "prompt": "하늘색 선(천구 적도)과 분홍 선(자오선)이 만나는 곳 가운데, 지평선 위쪽 점을 눌러 보세요.",
+            "snapPx": 28,
+            "tolDeg": 6
+          },
+          "maxTries": 3,
+          "onSuccess": "맞아요. 서울에서 천구 적도는 남쪽 하늘, 지평선에서 {equatorAlt} 높이에서 자오선과 만나요.",
+          "onMiss": "하늘색 선과 분홍 선이 겹치는 곳을 찾아보세요. 초록 지평선보다 위쪽이에요.",
+          "onGiveUp": "깜박이는 곳이 천구 적도와 자오선이 만나는 곳이에요. 지평선에서 {equatorAlt} 높이예요."
+        },
+        {
+          "id": "zenith-probe",
+          "title": "시험 별로 천정의 적위 찾기",
+          "button": null,
+          "task": {
+            "kind": "probe",
+            "prompt": "막대로 시험 별의 적위를 바꾸면 자오선 위에서 시험 별의 자리가 바뀌어요. 시험 별이 천정에 오는 적위를 찾아 기록하세요.",
+            "label": "시험 별의 적위",
+            "decMin": -30,
+            "decMax": 70,
+            "start": 0,
+            "submit": "이 적위로 기록하기",
+            "tolDeg": 2
+          },
+          "maxTries": 3,
+          "onSuccess": "맞아요. 천정의 적위는 약 +{site.latAbs}예요. 천정은 천구 적도에서 북쪽으로 {site.latAbs}(서울의 위도)만큼 떨어져 있어요.",
+          "onMiss": "시험 별이 초록 ‘천정’ 표시와 겹칠 때까지 막대를 더 옮겨 보세요.",
+          "onGiveUp": "천정의 적위는 약 +{site.latAbs}예요. 천정은 천구 적도에서 북쪽으로 {site.latAbs}(서울의 위도)만큼 떨어져 있어요."
+        },
+        {
+          "id": "dec-arc",
+          "title": "별 A의 적위 따라가기",
+          "button": "별 A 보이기",
+          "task": {
+            "kind": "choice",
+            "prompt": "연두색 호(적위)를 천구 적도에서 {A.alias}까지 따라가 보세요. {A.alias}는 천정보다 어느 쪽에 있나요?",
+            "options": [
+              { "id": "north", "text": "천정보다 북쪽" },
+              { "id": "south", "text": "천정보다 남쪽" }
+            ]
+          },
+          "maxTries": 1,
+          "onSuccess": "잘 봤어요. {A.alias}의 적위({A.dec})는 천정의 적위(+{site.latAbs})보다 작아서, {A.alias}는 천구 적도보다 북쪽이지만 천정까지는 가지 못했어요.",
+          "onMiss": "",
+          "onGiveUp": "다시 보세요. {A.alias}는 천정보다 {A.sideKo}쪽에 있어요. 적위 {A.dec}는 천정의 적위(+{site.latAbs})보다 작기 때문이에요."
+        }
+      ],
+      "next": "방위각·고도로 확인하기"
+    },
+    {
+      "id": "verify-A",
+      "kind": "verify",
+      "label": "검증",
+      "target": "A",
+      "view": { "stars": "all", "targets": ["A"], "select": "A", "arcs": "both", "tint": "actual", "hover": "name", "pointer": "none", "revealNames": ["A"], "bodies": false, "starNames": false, "resetView": true },
+      "closeTolDeg": 10,
+      "identity": "{A.alias}의 정체: {A.name}",
+      "headline": { "match": "예측이 맞았어요!", "mismatch": "예측과 달랐어요. 여기서부터가 진짜 탐구예요." },
+      "table": [
+        { "label": "하늘", "predicted": "{pred.sideKo}쪽 하늘", "actual": "{A.sideKo}쪽 하늘" },
+        { "label": "고도", "predicted": "약 {pred.alt}", "actual": "{A.alt}" },
+        { "label": "방위각", "predicted": "{pred.az}", "actual": "{A.az}" }
+      ],
+      "separationLine": "내 표시와 실제 위치는 약 {sep} 떨어져 있어요.",
+      "closeLine": "위치까지 거의 정확해요!",
+      "feedback": {
+        "match": {
+          "default": "방향이 맞았어요. 왜 {A.sideKo}쪽인지 아래 설명으로 확인해 봐요.",
+          "byBasis": {
+            "equator": "정확해요! 서울에서 천구 적도는 자오선 위 남쪽 하늘(고도 {equatorAlt})을 지나요. 그래서 지금 자오선 위에 있는 {A.alias}는 적도보다 조금 북쪽이어도 남쪽 하늘에 있어요.",
+            "zenith": "정확해요! {A.alias}(적위 {A.dec})는 천정(적위 +{site.latAbs})보다 천구 적도에 가까워서, 자오선 위에서 천정의 남쪽에 있어요.",
+            "sign": "방향은 맞았어요. 그런데 적위의 부호만으로는 하늘의 남북을 정할 수 없어요. 아래 설명으로 까닭을 확인해 봐요."
+          }
+        },
+        "mismatch": {
+          "default": "적위의 +는 ‘천구 적도보다 천구 북극 쪽’이라는 뜻이에요. 하늘의 북쪽·남쪽은 동–천정–서 선으로 나누기 때문에 두 기준선이 서로 달라요.",
+          "byBasis": {
+            "equator": "천구 적도를 생각한 건 좋은 출발이에요. 그런데 서울에서 천구 적도는 머리 위가 아니라, 자오선에서 남쪽 하늘(고도 {equatorAlt})을 지나요. 그래서 지금 자오선 위에 있는 {A.alias}는 적도보다 북쪽이어도 아직 남쪽 하늘에 있어요.",
+            "pole": "천구 북극은 북쪽 하늘, 고도 {site.latAbs}에 있어요. {A.alias}는 천구 적도에서 북극 쪽으로 {A.decAbs}만 올라간 곳이라서, 자오선 위에서 천정까지도 가지 못했어요.",
+            "zenith": "천정과 비교한 생각이 좋아요. 천정은 천구 적도에서 북쪽으로 {site.latAbs}(서울의 위도)만큼 떨어져 있어요. {A.alias}는 {A.decAbs}만 떨어져 있으니 자오선 위에서 천정보다 남쪽이에요."
+          }
+        }
+      },
+      "diagnosis": {
+        "match": { "sign": "W", "equator": "S", "pole": "U", "zenith": "S", "guess": "G", "other": "U" },
+        "mismatch": { "sign": "M1", "equator": "M2", "pole": "M3", "zenith": "M4", "guess": "G", "other": "U" }
+      },
+      "explain": [
+        "① 적위가 + 라는 것은 천구 적도의 북쪽(천구의 북반구)에 있다는 뜻이고, 이 말은 맞아요. 하지만 하늘의 북쪽·남쪽은 다른 선, 동–천정–서 선으로 나눠요.",
+        "② 서울에서 천구 적도는 남쪽 하늘, 고도 {equatorAlt}에서 자오선과 만나요. 천정은 천구 적도에서 북쪽으로 {site.latAbs}만큼 떨어져 있어요.",
+        "③ {A.alias}는 자오선 위에서 천구 적도보다 {A.decAbs} 북쪽, 고도 {A.alt}에 있어요. {site.latAbs}보다 적게 떨어져 있어서 천정(90°)에 못 미쳐요.",
+        "④ 그래서 지금 {A.alias}는 동–천정–서 선보다 {A.sideKo}쪽, 곧 {A.sideKo}쪽 하늘에 있어요."
+      ],
+      "keyIdea": "적위의 기준은 천구 적도, 하늘 남북의 기준은 동–천정–서 선이에요. 두 기준선은 서로 달라요.",
+      "next": "다음"
+    },
+    {
+      "id": "reflect-A",
+      "kind": "reflect",
+      "label": "고쳐 쓰기",
+      "view": { "stars": "all", "targets": ["A"], "select": "A", "arcs": "both", "tint": "actual", "hover": "name", "pointer": "none", "revealNames": ["A"], "bodies": false, "starNames": false, "resetView": false },
+      "optionalFor": ["S"],
+      "prompt": {
+        "mismatch": "처음 생각과 무엇이 달랐나요? 고친 생각을 한 줄로 써 보세요.",
+        "matchRequired": "방향은 맞았어요. 왜 그쪽인지 두 기준선을 써서 한 줄로 설명해 보세요.",
+        "matchOptional": "내 설명을 더 정확하게 다듬어 볼까요? (쓰지 않아도 돼요)"
+      },
+      "minChars": 8,
+      "starters": [
+        "적위의 +/−는 ___ 기준이고, 하늘의 남북은 ___ 기준이에요.",
+        "처음에는 ___ 생각했는데, 실제로는 ___",
+        "자오선 위에서 천정은 천구 적도보다 ___ 북쪽이라서 ___"
+      ],
+      "next": "다음"
+    },
+    {
+      "id": "transfer-B",
+      "kind": "transfer",
+      "label": "도전",
+      "target": "B",
+      "view": { "stars": "all", "targets": ["A"], "select": "A", "arcs": "none", "tint": "none", "hover": "name", "pointer": "none", "revealNames": ["A"], "bodies": false, "starNames": false, "resetView": false },
+      "viewAfter": { "stars": "all", "targets": ["A", "B"], "select": "B", "arcs": "both", "tint": "actual", "hover": "name", "pointer": "none", "revealNames": ["A", "B"], "bodies": false, "starNames": false, "resetView": true },
+      "prompt": "도전! 적위가 {B.dec}인 {B.alias}는 {B.note}. {B.alias}는 어느 쪽 하늘에 있을까요?",
+      "options": [
+        { "id": "north", "text": "북쪽 하늘" },
+        { "id": "south", "text": "남쪽 하늘" }
+      ],
+      "basis": {
+        "prompt": "무엇을 보고 정했나요?",
+        "options": [
+          { "id": "zenithDec", "text": "천정의 적위와 비교했어요" },
+          { "id": "sign", "text": "적위의 부호(+)를 보고 정했어요" },
+          { "id": "starA", "text": "별 A와 비교했어요" },
+          { "id": "guess", "text": "잘 모르겠어요 (느낌으로 정했어요)" }
+        ]
+      },
+      "feedback": {
+        "match": "맞아요! {B.alias}({B.name})의 적위 {B.dec}는 천정의 적위(+{site.latAbs})보다 커요. 그래서 {B.alias}는 천정보다 북쪽, 곧 {B.sideKo}쪽 하늘에 있어요.",
+        "mismatch": "{B.alias}({B.name})는 {B.sideKo}쪽 하늘(방위각 {B.az}, 고도 {B.alt})에 있어요. 적위가 천정의 적위(+{site.latAbs})보다 커서 천정보다 북쪽에 있기 때문이에요. 적위가 양수라고 늘 남쪽 하늘에 있는 것도 아니에요!"
+      },
+      "next": "다음"
+    },
+    {
+      "id": "conclude",
+      "kind": "conclude",
+      "label": "결론",
+      "view": { "stars": "all", "targets": ["A", "B"], "select": "B", "arcs": "both", "tint": "none", "hover": "name", "pointer": "none", "revealNames": ["A", "B"], "bodies": false, "starNames": false, "resetView": false },
+      "prompt": "처음 질문으로 돌아가요. 적위가 양수인 별은 반드시 (동–천정–서 선으로 나눈) 북쪽 하늘에 있을까요?",
+      "options": [
+        { "id": "yes", "text": "그렇다. 반드시 북쪽 하늘에 있다" },
+        { "id": "no", "text": "아니다. 남쪽 하늘에 있을 수도 있다" },
+        { "id": "unsure", "text": "잘 모르겠다" }
+      ],
+      "correct": "no",
+      "explain": { "prompt": "내가 확인한 별을 근거로 한 줄로 써 보세요.", "minChars": 8 },
+      "starters": [
+        "{A.alias}는 적위가 {A.dec}인데 ___ 하늘에 있었어요. 그래서 ___",
+        "적위의 +/−는 ___ 기준이고, 하늘의 남북은 ___ 기준이라서 ___"
+      ],
+      "maxAttempts": 2,
+      "feedback": {
+        "correct": "맞아요. {A.alias}와 {B.alias} 모두 적위가 양수지만 지금 {A.alias}는 {A.sideKo}쪽, {B.alias}는 {B.sideKo}쪽 하늘에 있어요. 적위의 부호만으로는 하늘의 남북을 정할 수 없어요.",
+        "retry": {
+          "yes": "적위가 + 라는 것은 천구 적도의 북쪽(천구의 북반구)에 있다는 뜻이고, 이 말은 맞아요. 하지만 이 질문의 ‘북쪽 하늘’은 동–천정–서 선으로 나눈 하늘이에요. {A.alias}는 적위가 {A.dec}인데 {A.sideKo}쪽 하늘에 있었어요. 다시 골라 볼까요?",
+          "unsure": "괜찮아요. {A.alias}(적위 {A.dec})는 어느 쪽 하늘에 있었나요? 그 별 하나가 답의 근거가 돼요. 다시 골라 볼까요?"
+        },
+        "final": "{A.alias}는 적위가 양수인데도 {A.sideKo}쪽 하늘에 있었어요. 그래서 ‘반드시 북쪽 하늘’이라는 말은 맞지 않아요."
+      },
+      "finish": "미션 완료"
+    },
+    {
+      "id": "record",
+      "kind": "record",
+      "label": "기록",
+      "view": { "stars": "all", "targets": ["A", "B"], "select": "A", "arcs": "both", "tint": "none", "hover": "full", "pointer": "pick", "revealNames": ["A", "B"], "bodies": true, "starNames": true, "resetView": false },
+      "title": "나의 미션 기록",
+      "note": "기록은 이 컴퓨터에만 저장돼요. [선생님께 낼 파일 저장]을 눌러 그 파일을 선생님께 내 주세요. 이제 다른 별도 눌러서 두 좌표를 살펴볼 수 있어요."
+    }
+  ],
+  "leakWords": {
+    "A": ["알데바란", "황소자리", "남중", "남쪽 하늘에 있", "방위각 180", "고도 68", "고도 69"],
+    "B": ["카펠라", "마차부자리", "방위각 38", "고도 78", "고도 79"]
+  },
+  "forbiddenWords": ["지나고", "지나가", "뜨고", "뜨는", "지고 있", "움직", "남중", "떠오", "저물", "일주"]
+}

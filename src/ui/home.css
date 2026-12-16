@@ -1,0 +1,147 @@
+/* 활동 고르기(첫 화면)와 화면 위의 할 일 줄, 사용 안내 */
+
+/* ── 할 일 줄: 위쪽 막대의 마지막 줄 ── */
+.guide-bar {
+  display: flex;
+  align-items: baseline;
+  gap: 4px clamp(14px, 1.8vw, 30px);
+  padding: 7px var(--inset);
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.guide-ask { flex: none; font: 700 15.5px/1.45 var(--serif); letter-spacing: -.04em; color: var(--accent); }
+.guide-steps { display: flex; flex-wrap: wrap; gap: 2px clamp(12px, 1.5vw, 24px); margin: 0; padding: 0; list-style: none; counter-reset: step; min-width: 0; }
+.guide-steps li { counter-increment: step; display: flex; gap: 6px; align-items: baseline; }
+.guide-steps li::before { content: counter(step); flex: none; font: 600 12px/17px var(--mono); width: 17px; text-align: center; color: #171a1c; background: var(--accent2); border-radius: 50%; }
+.guide-bar .guide-toggle { margin-left: auto; flex: none; min-height: 24px; padding: 0 4px; font-size: 13px; }
+body[data-mission] .guide-bar { display: none; }
+@media (max-width: 1019px) {
+  .guide-bar { flex-wrap: wrap; }
+  .guide-steps { order: 3; flex-basis: 100%; }
+}
+@media (max-width: 679px) {
+  .guide-bar { grid-column: 1 / -1; grid-row: 3; padding: 4px 12px; gap: 2px 10px; border-top: 1px solid var(--line); border-bottom: 0; }
+  .guide-ask { font-size: 14px; flex: 0 1 auto; }
+  .guide-steps { flex-direction: column; padding-bottom: 4px; font-size: 13px; }
+}
+
+/* ── 활동 고르기 ── */
+#home-button { padding-inline: 6px; color: var(--accent); font-weight: 600; }
+.home {
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--paper);
+  overflow-y: auto;
+}
+.home[open] { display: grid; grid-template-columns: clamp(310px, 29vw, 430px) minmax(0, 1fr); }
+.home::backdrop { background: #0c1a25; }
+.home:focus-visible { outline: none; }
+.home p { margin: 0; }
+
+.home-side {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: clamp(22px, 4.4vh, 46px) clamp(22px, 2.4vw, 40px);
+  color: #f1f3ed;
+  background: #0c1a25;
+}
+.home-side .home-brand { color: #abc0cd; font-size: 14px; }
+.home-side h2 { margin: 0; font-size: clamp(30px, 2.8vw, 40px); color: #efc27f; }
+.home-side .home-lead { color: #f1f3ed; font-size: 16px; }
+.home-form, .home-student { margin-top: 8px; padding: 18px 20px; background: var(--paper); color: var(--text); border-radius: 3px; }
+dialog .home-form { display: block; justify-content: initial; }
+.home-form h3 { font-size: 17px; }
+.home-form > p { font-size: 14px; line-height: 1.65; margin-top: 4px; }
+.home-fields { display: flex; gap: 10px; margin: 12px 0 2px; }
+.home-fields label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+.home-fields .grow { flex: 1; min-width: 0; }
+.home-fields select, .home-fields input { width: 100%; min-height: 42px; font-size: 16px; padding: 6px 10px; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 2px; }
+.home-form .home-problem { color: var(--copper); font-weight: 600; margin: 0; }
+.home-form .home-problem:not(:empty) { margin-top: 6px; }
+.home-form .home-enter { width: 100%; min-height: 44px; margin: 10px 0 8px; font-size: 16px; font-weight: 700; color: #fff; background: var(--accent); border: 0; }
+.home-form .home-enter:hover:enabled { background: #0a4142; color: #fff; }
+.home .home-small { font-size: 13px; color: var(--muted); line-height: 1.6; }
+.home-student strong { font: 700 24px/1.3 var(--serif); letter-spacing: -.045em; }
+.home-student p { font-size: 14px; line-height: 1.65; margin-top: 4px; }
+.home-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.home-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 8px; }
+.home-links button { color: #f1f3ed; border-color: #526b77; }
+.home-links button:hover { background: #1b3342; color: #fff; }
+.home-side :focus-visible { outline-color: #efc27f; }
+.home-form :focus-visible, .home-student :focus-visible { outline-color: var(--accent); }
+
+.home-list { columns: 2; column-gap: clamp(26px, 3vw, 52px); padding: clamp(18px, 3.4vh, 40px) clamp(20px, 3vw, 52px) 32px; align-self: start; }
+.home-list section { margin-bottom: 18px; break-inside: avoid; }
+.home-list h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 0; padding-bottom: 6px; border-bottom: 2px solid var(--accent); font: 700 19px/1.4 var(--serif); letter-spacing: -.045em; color: var(--accent); break-after: avoid; }
+.home-list h3 small { font: 400 13px/1.5 var(--sans); letter-spacing: -.015em; color: var(--muted); }
+.home-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  justify-content: stretch;
+  align-items: baseline;
+  gap: 0 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 5px 8px 6px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  text-align: left;
+  white-space: normal;
+  break-inside: avoid;
+}
+.home-item:hover { background: var(--surface); }
+.home-ask { font-size: 15.5px; font-weight: 600; line-height: 1.45; letter-spacing: -.025em; }
+.home-name { grid-row: 2; font-size: 13px; color: var(--muted); line-height: 1.4; font-weight: 400; }
+.home-mark.on { font-size: 12px; font-weight: 600; line-height: 1.5; color: var(--accent); border: 1px solid currentColor; border-radius: 2px; padding: 0 6px; }
+.home-mark.on.done { color: #fff; background: var(--accent); border-color: var(--accent); }
+@media (min-width: 1020px) and (max-height: 860px) {
+  .home-list { padding-block: 16px 14px; }
+  .home-list section { margin-bottom: 12px; }
+  .home-item { min-height: 0; padding-block: 3px 4px; }
+  .home-ask { font-size: 15px; }
+  .home-name { font-size: 12.5px; }
+}
+@media (max-width: 1019px) {
+  .home[open] { display: block; }
+  .home-side { position: static; height: auto; overflow: visible; }
+  .home-links { margin-top: 0; }
+}
+@media (max-width: 679px) {
+  .home-side { padding: 18px 16px; gap: 10px; }
+  .home-side h2 { font-size: 27px; }
+  .home-form, .home-student { padding: 14px 16px; }
+  .home-list { columns: 1; padding: 16px 16px 28px; }
+}
+
+/* ── 사용 안내 ── */
+#about { width: min(620px, calc(100% - 24px)); }
+#about h3 { margin: 22px 0 6px; font-size: 16px; }
+#about p { margin: 6px 0; }
+#about .help-now { padding: 14px 18px; background: var(--surface); border-radius: 2px; }
+#about .help-now h3 { margin: 0 0 4px; font: 700 18px/1.4 var(--serif); letter-spacing: -.045em; }
+#about .help-now ol { margin: 6px 0 0; padding-left: 20px; line-height: 1.75; }
+#about table { width: 100%; border-collapse: collapse; line-height: 1.6; }
+#about th, #about td { text-align: left; vertical-align: top; padding: 6px 12px 6px 0; border-bottom: 1px solid var(--line); }
+#about th { font-weight: 600; white-space: nowrap; padding-right: 22px; }
+#about:focus-visible { outline: none; }
+#about summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+#about .help-teacher { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+#about .help-teacher ol { padding-left: 20px; margin: 8px 0; line-height: 1.7; }
+#about .help-teacher li { margin-bottom: 6px; }
+#about code { font: 600 13px var(--mono); background: var(--surface); padding: 1px 5px; border-radius: 2px; }
+#about .get-app:not(:has(> :not([hidden]))) { display: none; }
+#about .get-app { margin-top: 18px; }

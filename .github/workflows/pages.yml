@@ -1,0 +1,55 @@
+# main에 올라오면 테스트 → 빌드 → GitHub Pages(웹 주소)로 배포한다.
+# 처음 한 번: 저장소 Settings → Pages → Build and deployment → Source를 "GitHub Actions"로 설정.
+# 빌드된 파일 한 개짜리 HTML(BHNB-simulator.html)은 실행 결과 화면의 Artifacts에서도 받을 수 있다.
+name: 웹 배포 (GitHub Pages)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages-${{ github.ref }}
+  # main 배포는 끝까지 마침 (새 커밋이 와도 앞 배포를 끊지 않음). PR 확인만 새것으로 바꿈
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: 천체 계산 테스트
+        run: npm test
+      - name: 빌드 (웹용 + 파일 한 개짜리 HTML)
+        run: npm run build
+      - name: 파일 한 개짜리 HTML 보관
+        uses: actions/upload-artifact@v4
+        with:
+          name: BHNB-simulator-html
+          path: dist/BHNB-simulator.html
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

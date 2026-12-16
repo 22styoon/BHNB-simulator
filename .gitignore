@@ -1,0 +1,9 @@
+node_modules
+dist
+.DS_Store
+*.log
+# 배포 꾸러미와 수업 기록(학생 이름과 글이 들어 있음)
+release
+# 정답과 지도 자료는 비공개 저장소 BHNB-teacher에만 둔다
+teacher-notes*.json
+teacher-guide-*

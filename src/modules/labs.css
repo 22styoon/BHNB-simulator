@@ -1,0 +1,284 @@
+.tabs button span { font: 12px var(--mono); }
+.lab-main {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  background: var(--chart);
+}
+.lab-head, .lab-buttons, .lab-actions { display: flex; align-items: center; gap: 8px; }
+.lab-head { padding: 24px var(--inset) 6px; justify-content: space-between; gap: 20px; }
+.lab-head h2 { font-size: clamp(24px, 2.1vw, 32px); }
+.lab-head p, .lab-stage p, .sensor .probe {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.6;
+  margin: 6px 0 0;
+}
+.lab button.primary { background: var(--accent); color: #1b1b1b; border: 0; font-weight: 700; padding: 9px 17px; }
+.lab button.primary:hover { background: #ffda9f; color: #171a1c; }
+.lab-buttons { flex-wrap: wrap; }
+.lab-buttons button { flex: auto; padding-inline: 9px; }
+.lab-controls.panel h3 { font: 700 19px/1.45 var(--serif); letter-spacing: -.045em; }
+.lab-controls.panel section:first-child h3 { color: var(--accent); }
+.lab-controls section > :last-child { margin-bottom: 0; }
+.lab-controls .readouts { margin-bottom: 13px; }
+.lab-controls .lab-warn { color: var(--accent); }
+.lab-controls .lab-buttons:not(:first-child), .lab-controls p + button, .lab-controls .row:not(:first-child) { margin-top: 10px; }
+.lab-controls .lab-buttons + p { margin-top: 12px; }
+.lab-controls .capture-feedback:empty { display: none; }
+.lab-metrics {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  border-top: 1px solid var(--line);
+  padding: 17px 0;
+  background: var(--bg);
+}
+.lab-metrics > div { padding-inline: var(--inset); min-width: 0; }
+.lab-metrics span { display: block; color: var(--muted); font-size: 13px; margin-bottom: 4px; }
+.lab-metrics strong { font-size: clamp(17px,1.52vw,24px); letter-spacing: -.025em; font-weight: 550; }
+.lab-metrics div:first-child strong { color: var(--accent2); }
+.lab-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 0;
+  padding: 14px var(--inset);
+}
+.optical .object-handle { cursor: ew-resize; touch-action: none; user-select: none; }
+.optical svg, .altitude-chart, .altitude-chart svg { display: block; height: 100%; width: 100%; min-height: 0; max-width: 1150px; }
+.optical text, .altitude-chart text { paint-order: stroke fill; stroke: var(--chart); stroke-width: 3px; stroke-linejoin: round; }
+.ocular {
+  display: grid;
+  grid-template-columns: 1fr minmax(190px, 26%);
+  grid-template-rows: minmax(0,1fr);
+  gap: 24px;
+}
+.ocular-field { height: 100%; min-width: 0; min-height: 0; }
+.ocular-field canvas { display: block; width: 100%; height: 100%; object-fit: contain; }
+.ocular-detail { border-top: 1px solid var(--border); padding: 18px 0; max-height: 100%; overflow-y: auto; }
+.ocular-detail strong, .model-details strong { font-size: 18px; color: var(--accent2); }
+.ocular-detail canvas { width: 100%; margin-top: 12px; }
+.ocular-detail .ocular-info { font-size: 15px; color: var(--text); margin-top: 12px; }
+.lab-notice { font-size: 14px; color: var(--accent); text-align: center; }
+.lab-notice .lab-buttons { justify-content: center; margin-top: 14px; }
+.sensor-row { display: flex; justify-content: center; gap: 22px; width: 100%; min-height: 0; flex: 1; }
+.sensor {
+  flex: 1;
+  margin: 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  justify-content: center;
+  align-items: center;
+  container-type: size;
+}
+.sensor figcaption { font-size: 14px; color: var(--text); }
+.sensor .probe { font-size: 12px; margin: 0; }
+.sensor-image {
+  width: min(100cqw, calc((100cqh - 60px) * 4 / 3));
+  aspect-ratio: 4 / 3;
+  position: relative;
+  outline: 1px solid var(--border);
+}
+.sensor-image canvas, .sensor-image svg { width: 100%; height: 100%; display: block; }
+.sensor-image canvas { cursor: crosshair; image-rendering: pixelated; }
+.sensor-image svg { pointer-events: none; position: absolute; inset: 0; }
+.model-details {
+  width: min(100%, 860px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--line);
+}
+.model-details:empty { display: none; }
+.model-details svg { width: 55%; flex-shrink: 0; height: clamp(98px, 19vh, 180px); }
+.model-details p { font-size: 12px; }
+@media (min-width: 1020px) {
+  :is(.gear,.expose):has(.sensor-row:not([hidden])) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(270px, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    column-gap: 30px;
+  }
+  :is(.gear,.expose) .lab-notice { grid-column: 1/-1; }
+  :is(.gear,.expose) .sensor-row { height: 100%; }
+  :is(.gear,.expose) .model-details { flex-direction: column; align-items: stretch; padding: 18px 0; }
+  :is(.gear,.expose) .model-details svg { width: 100%; height: auto; }
+}
+@media (min-width: 1020px) and (max-height: 740px) {
+  .lab-head, .lab-stage { padding: 8px 16px; }
+  .lab-metrics { padding: 9px 0; }
+  .model-details { padding: 4px 0; }
+  .model-details svg { height: 90px; }
+  .lab-stage { gap: 6px; }
+}
+@media (min-width: 1020px) and (max-height: 610px) {
+  .lab .lab-main { overflow-y: auto; grid-template-rows: auto minmax(300px, 1fr) auto; }
+}
+@media (max-width: 1019px) {
+  .lab .lab-main { grid-template-rows: auto auto auto; }
+  .lab-stage { height: clamp(300px, 52vw, 54dvh); padding: 10px var(--inset); }
+  .photo:not(.plan) { height: clamp(410px, 72vw, 660px); }
+  .photo.calibrate { height: clamp(340px, 46vw, 470px); }
+}
+@media (max-width: 679px) {
+  .lab .lab-main { display: contents; }
+  .lab-head { padding: 10px var(--inset) 4px; display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; }
+  .lab-head > div:first-child { display: contents; }
+  .lab-head .lab-actions { grid-area: 1 / 2; }
+  .lab-head .lab-actions .lab-buttons { gap: 5px; }
+  .lab-head .lab-actions .lab-buttons button { font-size: 12px; padding-inline: 7px; }
+  .lab-head h2 { font-size: 19px; }
+  .lab-head p { font-size: 12px; margin-top: 0; grid-column: 1 / -1; text-wrap: pretty; }
+  .lab .lab-head button { padding: 6px 10px; }
+  .lab-stage { height: auto; }
+  .lab-stage.optical, .lab-stage.plan { padding: 6px; height: 59vw; }
+  .optical text { font-size: 29px; stroke-width: 5px; }
+  .optical text[font-size="14"], .optical text[font-size="13"] { font-size: 24px; }
+  .optical .object-handle rect { transform-box: fill-box; transform-origin: center; transform: scale(2.3, 1.25); }
+  .altitude-chart text { font-size: 24px; }
+  .altitude-chart .minor-time { display: none; }
+  .ocular { gap: 8px; grid-template-columns: minmax(0,1fr); grid-template-rows: 68vw auto; }
+  .ocular-detail { padding-block: 10px; }
+  .ocular-detail canvas { width: 44%; margin: 0 10px 0 0; float: left; }
+  .ocular-detail .ocular-info, .ocular-detail p { margin-top: 4px; font-size: 12px; }
+  .ocular-detail strong { display: block; }
+  .lab-metrics { grid-template-columns: 1fr 1fr; grid-auto-flow: row; row-gap: 6px; padding: 9px 0; }
+  .lab-metrics span { font-size: 12px; margin-bottom: 0; }
+  .photo:not(.plan) { height: auto; }
+  .sensor-row { gap: 12px; }
+  .sensor { height: calc(75vw + 45px); }
+  .sensor-row:has(.sensor + .sensor) .sensor { height: calc(37.5vw + 48px); }
+  .sensor-row:has(.sensor + .sensor) .probe { font-size: 10px; }
+  .sensor figcaption { font-size: 12px; }
+  .model-details { display: block; padding: 10px 0 0; }
+  .model-details svg { width: 100%; height: auto; }
+  .model-details p { margin-top: 3px; }
+  .model-details strong { font-size: 16px; }
+  .lab-notice { font-size: 13px; }
+}
+
+/* ── 모듈 B 2단계: 장비 고르기, 관측 과제, 비교 보기, 관측 기록 ── */
+.lab-controls optgroup { font-style: normal; font-weight: 700; color: var(--muted); }
+.lab-controls optgroup option { font-weight: 400; color: var(--text); }
+.lab-controls .field-label { font-size: 13px; font-weight: 600; color: var(--muted); margin: 13px 0 6px; line-height: 1.4; }
+.lab-controls .equipment > .field-label:first-child { margin-top: 0; }
+.equipment > .row { margin: 12px 0 0; }
+/* 대표 망원경은 선택 목록으로, 초점거리별 배율은 단위를 맞춘 표로 읽는다. */
+.chips { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); column-gap: 8px; }
+.chips .chip {
+  justify-content: flex-start;
+  gap: 6px;
+  padding-inline: 4px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+}
+.chips .chip::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  flex: none;
+}
+.chips .chip[aria-pressed=true]::before { border-color: white; background: white; outline: 2px solid var(--accent); outline-offset: -3px; }
+.chips .chip:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.kit { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: var(--line); border-block: 1px solid var(--line); }
+.kit .chip { flex-direction: column; gap: 1px; min-height: 45px; padding: 3px; border: 0; border-radius: 0; line-height: 1.25; }
+.kit .chip:not(.on, :hover) { background: var(--bg); }
+.kit small { font: 13px var(--mono); }
+.kit .chip:not(.on) small { color: var(--accent); }
+.equipment .lab-buttons { margin-top: 12px; }
+details.manual { margin-top: 12px; border-top: 1px dashed var(--line); padding-top: 4px; }
+details.manual > summary { cursor: pointer; color: var(--accent); font-size: 14px; font-weight: 600; line-height: 36px; }
+details.manual[open] > summary { color: var(--text); margin-bottom: 4px; }
+@media (min-width: 1020px) and (max-height: 830px) {
+  .lab-controls .equipment > .field-label { margin: 9px 0 4px; }
+  .equipment > .row { margin-top: 8px; }
+  .chips .chip { min-height: 32px; }
+  .kit .chip { min-height: 40px; }
+  .equipment details.manual { margin-top: 8px; }
+}
+.lab-controls .range-ends { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); line-height: 1.3; margin: -6px 0 0; }
+.lab-controls .lab-check + .row, .lab-controls .row + .lab-check { margin-top: 6px; }
+
+.lab-controls section.mission { padding-block: 14px; }
+.mission-card > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; min-height: 34px; }
+.mission-card > summary::-webkit-details-marker { display: none; }
+.mission-card > summary::before { content: '▸'; color: var(--muted); width: 12px; }
+.mission-card[open] > summary::before { content: '▾'; }
+.mission-card > summary h3 { margin: 0; }
+.mission-status { margin-left: auto; font-size: 12px; color: var(--accent2); font-weight: 600; text-align: right; }
+.mission-body { margin-top: 8px; }
+.mission-body p { font-size: 13px; line-height: 1.6; }
+.mission-body .row { margin-top: 8px; }
+.mission-goal, .mission-q, .mission-title { color: var(--text); }
+.mission-q { margin-top: 6px; }
+.choices { display: grid; margin-top: 4px; }
+.choices .lab-check { min-height: 32px; font-size: 13px; gap: 8px; }
+.choices input[type=radio] { accent-color: var(--accent); margin: 0; }
+.mission-body input[type=text] {
+  flex-basis: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 6px 9px;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  background: var(--bg);
+  font-size: 13px;
+}
+.mission-steps { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 6px; }
+.mission-steps li { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 6px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.mission-steps li.now { color: var(--text); font-weight: 600; }
+.mission-steps li.ok { color: var(--accent2); }
+.mission-steps small { display: block; font-size: 12px; font-weight: 400; color: var(--muted); margin-top: 2px; }
+.mission-compare { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); gap: 1px; margin-top: 12px; background: var(--line); border: 1px solid var(--line); }
+.mission-compare > div { background: var(--surface); padding: 8px 10px; }
+.mission-compare span { display: block; font-size: 12px; color: var(--muted); }
+.mission-compare b { font-size: 13px; font-weight: 600; line-height: 1.5; }
+.lab-controls .mission-ok { color: var(--accent2); }
+.mission-body .lab-warn, .mission-body .mission-ok { margin-top: 8px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.ocular-detail .ocular-facts { margin-top: 10px; }
+.ocular-detail .ocular-facts dd { font-size: 13px; }
+.ocular-detail .synthetic-note { font-size: 12px; margin-top: 8px; }
+.ocular.compare { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.ocular.compare figure { margin: 0; min-width: 0; min-height: 0; height: 100%; align-self: stretch; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 8px; }
+.ocular.compare figcaption { text-align: center; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.ocular.compare figcaption b { display: block; color: var(--text); font-size: 15px; font-weight: 600; }
+.ocular.compare figcaption span { display: block; }
+
+.b-log { width: 100%; border-collapse: collapse; font-size: 12px; line-height: 1.4; }
+.b-log th, .b-log td { text-align: left; padding: 5px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.b-log th { color: var(--muted); font-weight: 500; }
+.b-log td:first-child { white-space: nowrap; font-family: var(--mono); font-size: 11px; }
+.b-log-view + .lab-buttons { margin-top: 10px; }
+
+@media (min-width: 680px) and (max-width: 1019px) {
+  /* 긴 장비 목록 옆에 초점과 광학 성능을 차례로 배치한다. */
+  .lab-controls > section:has(.equipment) { grid-row: span 3; }
+}
+@media (max-width: 679px) {
+  .ocular.compare { grid-template-rows: auto; gap: 8px; }
+  .ocular.compare .ocular-field { height: auto; aspect-ratio: 1; }
+  .ocular.compare figcaption { font-size: 11px; }
+  .ocular.compare figcaption b { font-size: 13px; }
+  .kit .chip { min-height: 42px; }
+  .mission-body input[type=text] { font-size: 16px; }
+}
+
+@media (max-width: 679px) and (min-height: 660px) {
+  .lab .lab-metrics { position: sticky; top: 0; z-index: 2; }
+  .workspace.lab { scroll-padding-top: 120px; }
+}

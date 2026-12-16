@@ -1,0 +1,18 @@
+{
+  "name": "가상 천문대 · 별 헤는 밤 천문 시뮬레이터",
+  "short_name": "가상 천문대",
+  "description": "같은 하늘에서 천체를 고르고 망원경으로 관찰한 뒤 모의 촬영과 측광을 실습하는 한국어 천문 시뮬레이터",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0c121b",
+  "theme_color": "#0c121b",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

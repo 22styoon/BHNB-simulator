@@ -1,0 +1,31 @@
+{
+  "about": "TIME-01·MOUNT-01 기준값. 웹(vitest)과 MATLAB 검증이 같은 값을 읽도록 둔 파일. 각도는 도, 시간은 초. 출처: 개발 지시서(stargaze_codex_time_mount_tasks.md) 1.3·2.6절.",
+  "time01": {
+    "earth": {
+      "solarDaySeconds": 86400,
+      "orbitPeriodDays": 365.2422,
+      "siderealDaySeconds": 86164.090539,
+      "differenceSeconds": 235.909461,
+      "atSiderealDay": { "spinDeg": 360, "orbitDeg": 0.982956, "solarDeg": 359.017044 },
+      "atSolarDay": { "spinDeg": 360.985647, "orbitDeg": 0.985647, "solarDeg": 360 }
+    },
+    "virtual": {
+      "solarDaySeconds": 86400,
+      "orbitPeriodDays": 30,
+      "siderealDaySeconds": 83612.903226,
+      "orbitDegAtSolarDay": 12
+    },
+    "tolerance": { "seconds": 0.01, "degrees": 0.0001 }
+  },
+  "mount01": {
+    "M01": [
+      { "latDeg": 37.5, "decDeg": 20, "haDeg": -45, "qDeg": -55.874480 },
+      { "latDeg": 37.5, "decDeg": 20, "haDeg": 0, "qDeg": 0 },
+      { "latDeg": 37.5, "decDeg": 20, "haDeg": 45, "qDeg": 55.874480 }
+    ],
+    "M03": { "latDeg": 37.5, "decDeg": 20, "fromHaDeg": -45, "toHaDeg": 45, "deltaQDeg": 111.748960 },
+    "M04": { "latDeg": 90, "decDeg": 40 },
+    "M05": { "latDeg": 37.5, "decDeg": 37.5, "haDeg": 0 },
+    "tolerance": { "degrees": 0.000001, "pixels": 0.5 }
+  }
+}

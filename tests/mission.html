@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<title>미션(학습 계층) 통합 검사</title>
+<style>
+  body { background: #111a30; color: white; font: 15px/1.45 sans-serif; }
+  iframe { width: 1280px; height: 760px; border: 0; }
+  pre { white-space: pre-wrap; }
+</style>
+<pre>검사 중…</pre>
+<iframe title="검사용 시뮬레이터"></iframe>
+<script type="module">
+  // Vite에서 /tests/mission.html 을 열면 학생이 쓰는 버튼·입력으로 미션 coord-01을 진행하며 검사한다.
+  import { RUNS_KEY } from '../src/education/record';
+  const learner = '검사-' + Date.now().toString(36);
+  let testRunId;
+  const frame = document.querySelector('iframe');
+  const report = document.querySelector('pre');
+  const logs = [];
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const check = (ok, name) => {
+    if (!ok) throw new Error(name);
+    logs.push('✓ ' + name);
+  };
+  const run = async () => {
+    const w = frame.contentWindow;
+    const d = frame.contentDocument;
+    const sim = w.sim;
+    const $ = (sel) => {
+      const el = d.querySelector(sel);
+      if (!el) throw new Error('요소 없음 ' + sel);
+      return el;
+    };
+    const panelText = () => $('#mission-panel').innerText;
+    const buttonByText = (root, text) => {
+      const b = [...root.querySelectorAll('button')].find((x) => x.textContent.trim().startsWith(text));
+      if (!b) throw new Error('버튼 없음 ' + text);
+      return b;
+    };
+    const confirmYes = async (label) => {
+      await sleep(30);
+      buttonByText($('dialog.mission-confirm'), label).click();
+      await sleep(60);
+    };
+    const typeInto = (el, text) => {
+      el.value = text;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    const noOverflow = (label) => {
+      for (const width of [320, 390, 768, 1120, 1360]) {
+        frame.style.width = width + 'px';
+        const overflow = d.documentElement.scrollWidth - d.documentElement.clientWidth;
+        if (overflow > 1) throw new Error(`${label} ${width}px 화면 가로 넘침 ${overflow}px`);
+      }
+      frame.style.width = '1280px';
+    };
+
+    // 시작 전 상태 (적도좌표계 수업)
+    const st = sim.state;
+    const before = JSON.stringify({ ph: st.phenomenon, sel: st.selection, t: st.clock.time, sky: st.sky, lay: st.layout, loc: st.location });
+    check(st.phenomenon === 'equatorial' && st.selection, '적도좌표계 수업에서 시작 (고른 별 있음)');
+    const questions = [];
+    for (let i = 0; i < 5; i++) {
+      questions.push($('#info-questions').textContent);
+      $('#next-question').click();
+    }
+    check(questions.some((q) => q.includes('[활동 고르기]')) && !questions.some((q) => q.includes('방위각을 확인해 보세요') && q.includes('적위가 양수')), '적도좌표계 탐구 질문 3번이 미션을 가리킴 (확인 방법을 미리 알려 주지 않음)');
+
+    // 미션 고르기 → 시작
+    $('#home-button').click();
+    check($('#home').open && w.location.hash === '#home', '활동 고르기 화면');
+    check(!$('#home').innerText.includes('알데바란') && !$('#home').innerText.includes('정답'), '고르기 화면에 교사용 내용 없음');
+    $('#home [data-go="mission/coord-01"]').click();
+    await sleep(80);
+    check(d.body.dataset.mission === 'coord-01', '미션 모드 켜짐');
+    check(w.location.hash === '#mission/coord-01', '주소 #mission/coord-01');
+    check($('#notes').hidden && !$('#mission-panel').hidden && !$('#mission-bar').hidden, '관측 노트 숨김, 미션 패널·막대 보임');
+    check([...d.querySelectorAll('[data-module]')].every((b) => b.disabled) && $('#site-button').disabled, '모듈·관측 장소 잠김');
+    check(st.clock.locked && st.clock.time === Date.UTC(2027, 0, 15, 12, 29, 10), '관측 시각 2027-01-15 21:29:10 고정');
+    check(st.selection === null && st.sky.frame === 'sphere' && !st.sky.constLines, '고른 별·별자리 선 없음, 천구 모형');
+    check(getComputedStyle($('#space-pane')).display === 'none', '우주 시점 숨김');
+    noOverflow('미션 시작 화면');
+
+    // 이름 → 시작하기
+    const startBtn = buttonByText($('#mission-panel'), '시작하기');
+    check(startBtn.disabled, '이름이 없으면 시작 못 함');
+    typeInto($('#m-learner'), learner);
+    buttonByText($('#mission-panel'), '시작하기').click();
+    await sleep(60);
+    check(panelText().includes('분홍 선(자오선) 위를 눌러'), '예측 단계');
+    testRunId = sim.missions.run.runId;
+    check(!panelText().includes('알데바란') && !panelText().includes('남쪽 하늘에 있'), '예측 화면에 정답 없음');
+    check(!$('.sky-canvas').getAttribute('aria-label').includes('알데바란'), '천구 접근성 글에 정답 없음');
+
+    // 막대로 북쪽에 표시 → 근거·까닭 → 제출
+    const orientation = st.sky.sphereView.join();
+    $('.sky-canvas').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    check(sim.missions.run.prediction.m === 90 && orientation === st.sky.sphereView.join(), '방향키로 예측 지점만 이동');
+    const slider = $('#mission-panel input[type=range]');
+    typeInto(slider, '130');
+    await sleep(30);
+    check(panelText().includes('내 표시: 북쪽 하늘'), '막대로 표시 (북쪽 하늘)');
+    buttonByText($('#mission-panel .m-chips'), '적위의 부호').click();
+    await sleep(30);
+    typeInto($('#mission-panel textarea'), '적위가 양수니까 북쪽 하늘이에요');
+    await sleep(320);
+    const submit = buttonByText($('#mission-panel'), '예측 제출하기');
+    check(!submit.disabled, '다 채우면 제출 가능');
+    submit.click();
+    await confirmYes('제출');
+    check(panelText().includes('천구 적도 찾기') && panelText().includes('내 예측: 북쪽 하늘'), '실험 단계, 예측 요약 고정');
+
+    // 미션 나가기 → 시작 전 상태 그대로
+    $('#mission-exit').click();
+    await confirmYes('나가기');
+    check(!d.body.hasAttribute('data-mission') && $('#mission-panel').hidden && !$('#notes').hidden, '미션 모드 꺼짐');
+    check(w.location.hash === '#equatorial', '주소 되돌림');
+    check($('.sky-canvas').tabIndex === 0 && $('.sky-canvas').getAttribute('aria-label').includes('방향키'), '성도 키보드 조작 복원');
+    const after = JSON.stringify({ ph: st.phenomenon, sel: st.selection, t: st.clock.time, sky: st.sky, lay: st.layout, loc: st.location });
+    check(after === before, '수업·고른 별·시각·화면 설정 되돌림');
+    check([...d.querySelectorAll('[data-module]')].every((b) => !b.disabled), '모듈 잠금 풀림');
+
+    // 주소로 다시 들어가 같은 이름으로 이어서 하기
+    w.location.hash = '#mission/coord-01';
+    await sleep(120);
+    check(d.body.dataset.mission === 'coord-01', '주소로 미션 열기');
+    typeInto($('#m-learner'), learner);
+    await sleep(30);
+    buttonByText($('#mission-panel'), '이어서 하기').click();
+    await sleep(60);
+    check(panelText().includes('천구 적도 찾기'), '이어서 하기: 실험 단계로');
+    const run = sim.missions.run;
+    check(run.prediction.m === 130 && run.prediction.exitsBefore === 0, '제출한 예측 유지 (제출 뒤 나간 것은 세지 않음)');
+
+    // 다른 주소로 가면 미션을 끝내고 되돌린다
+    w.location.hash = '#free';
+    await sleep(120);
+    check(!d.body.hasAttribute('data-mission') && st.phenomenon === 'free', '다른 수업 주소로 가면 미션 종료');
+
+    $('[data-module=D]').click();
+    typeInto($('#workspace-d input[type=range][data-key=decDeg]'), '-25');
+    typeInto($('#duration-timeline input[type=range]'), '40');
+    $('#home-button').click();
+    $('#home [data-go="mission/coord-01"]').click();
+    await sleep(80);
+    check(d.body.dataset.mission === 'coord-01' && $('#duration-timeline').hidden, '체류 시간에서 미션 진입');
+    $('#mission-exit').click();
+    await sleep(80);
+    if (d.querySelector('dialog.mission-confirm[open]')) await confirmYes('나가기');
+    check(w.location.hash === '#D/duration' && !$('#duration-timeline').hidden && st.duration.decDeg === -25 && st.duration.hourDeg === 40, '미션 종료 후 적위와 시간각 복원');
+
+    report.textContent = `PASS · ${logs.length}\n` + logs.join('\n');
+  };
+  // 같은 브라우저에서 여러 번 검사해도 이 실행이 만든 기록만 정리한다.
+  function cleanup() {
+    if (!testRunId) return;
+    try {
+      const runs = JSON.parse(localStorage.getItem(RUNS_KEY) ?? '[]');
+      const keep = runs.filter(r => r?.runId !== testRunId);
+      if (keep.length !== runs.length) localStorage.setItem(RUNS_KEY, JSON.stringify(keep));
+    } catch { /* 저장이 차단된 브라우저에서는 메모리만 쓴다. */ }
+  }
+  frame.addEventListener('load', () => {
+    const wait = setInterval(() => {
+      if (!frame.contentWindow.sim) return;
+      clearInterval(wait);
+      setTimeout(() => run().catch((e) => (report.textContent = `FAIL: ${e.message}\n` + logs.join('\n'))).finally(cleanup), 400);
+    }, 100);
+  });
+  frame.src = (new URLSearchParams(location.search).has('single') ? '../dist/BHNB-simulator.html' : '../index.html') + '#equatorial';
+</script>

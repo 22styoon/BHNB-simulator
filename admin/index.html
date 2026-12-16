@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>수업 관리 · 별 헤는 밤</title>
+    <meta name="robots" content="noindex" />
+    <link rel="stylesheet" href="./admin.css" />
+  </head>
+  <body>
+    <form id="login" hidden>
+      <h1>수업 관리</h1>
+      <p>수업 서버를 켠 컴퓨터의 검은 창에 나온 <b>관리자 번호 여섯 자리</b>를 넣으세요.</p>
+      <label for="pin">관리자 번호</label>
+      <input id="pin" inputmode="numeric" maxlength="6" autocomplete="off" />
+      <button class="primary" type="submit">들어가기</button>
+      <p id="login-problem" role="alert"></p>
+    </form>
+
+    <div id="app" hidden>
+      <header>
+        <strong class="brand">수업 관리</strong>
+        <label class="title"><span class="sr-only">수업 이름</span><input id="class-title" maxlength="40" placeholder="수업 이름 (예: 4회차 적도좌표계)" autocomplete="off" /></label>
+        <button id="address" class="address" type="button" title="프로젝터에 크게 보이기"></button>
+        <label class="check"><input id="hide-names" type="checkbox" /> 이름 가리기</label>
+      </header>
+
+      <section class="control" aria-label="수업 조작">
+        <label>활동 <select id="activity"></select></label>
+        <label class="check"><input id="lock" type="checkbox" checked /> 이 활동만 하게 잠그기</label>
+        <button id="open" class="primary" type="button">모두에게 열기</button>
+        <p id="now-open"></p>
+        <button id="pause" type="button">학생 화면 멈추기</button>
+      </section>
+      <p id="banner" role="alert" hidden></p>
+
+      <nav aria-label="보기">
+        <button data-tab="students" type="button">학생</button>
+        <button data-tab="summary" type="button">반 요약</button>
+        <button data-tab="records" type="button">기록과 설정</button>
+      </nav>
+
+      <main>
+        <section id="students" hidden>
+          <div id="filters"></div>
+          <div class="split">
+            <div id="groups"></div>
+            <aside id="detail" aria-label="학생 자세히" hidden></aside>
+          </div>
+        </section>
+        <section id="summary" hidden></section>
+        <section id="records" hidden></section>
+      </main>
+    </div>
+
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

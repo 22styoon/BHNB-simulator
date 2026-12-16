@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <title>접안 시야 점검(개발용)</title>
+  <style>
+    body { margin: 0; padding: 10px 14px; background: #070b16; color: #cfd8ea; font: 13px/1.35 system-ui, "Malgun Gothic", sans-serif; }
+    h1 { font-size: 15px; margin: 0 0 8px; font-weight: 600; }
+    h1 small { font-weight: 400; color: #8696b4; margin-left: 8px; }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 14px; }
+    .cell { background: #0b1222; border: 1px solid #1c2944; border-radius: 6px; padding: 6px 8px; }
+    .cell h2 { font-size: 13px; margin: 0 0 4px; color: #ffe2a0; font-weight: 600; }
+    .row { display: flex; gap: 8px; align-items: flex-start; }
+    .ep { width: 300px; height: 300px; }
+    .pf { width: 200px; height: 157px; }
+    .info { font-size: 11px; color: #94a3c2; margin-top: 2px; white-space: pre-line; }
+    .single .grid { grid-template-columns: 1fr; }
+    .single .ep { width: 820px; height: 820px; }
+    .single .pf { width: 460px; height: 360px; }
+    .single .info { font-size: 14px; }
+    nav a { color: #9fc3ff; margin-right: 8px; }
+  </style>
+</head>
+<body>
+  <h1>접안 시야 점검 <small>dev/eyepiece.html · ?page=1..N · ?case=id · ?animate=1 · ?bench=1</small></h1>
+  <nav id="nav"></nav>
+  <div class="grid" id="grid"></div>
+  <script type="module" src="./eyepiece.ts"></script>
+</body>
+</html>

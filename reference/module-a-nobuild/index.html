@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>별 헤는 밤 천문 시뮬레이터</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2l3.5 10.5L30 16l-10.5 3.5L16 30l-3.5-10.5L2 16l10.5-3.5z' fill='%23ffd479'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three/three.module.js",
+    "three/addons/": "./vendor/three/addons/",
+    "astronomy-engine": "./vendor/astronomy-engine/astronomy.js"
+  }
+}
+</script>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand" title="BHNB-simulator · 모듈 A 이중 시점 천문 시뮬레이터">
+    <span class="brand-mark">✦</span><span class="brand-text">별 헤는 밤 <b>천문 시뮬레이터</b></span>
+  </div>
+  <nav id="lesson-tabs" class="lesson-tabs" role="tablist" aria-label="수업 주제"></nav>
+  <div class="top-actions">
+    <div class="seg" id="layout-seg" role="group" aria-label="화면 배치">
+      <button data-layout="split" class="on" title="두 화면 나란히">나란히</button>
+      <button data-layout="space" title="우주 화면만">우주</button>
+      <button data-layout="sky" title="하늘 화면만">하늘</button>
+    </div>
+    <button id="btn-present" class="btn" title="글씨와 선을 크게 (P)">발표 모드</button>
+    <button id="btn-panel" class="btn" title="설명 패널 열고 닫기 (H)">패널</button>
+  </div>
+</header>
+
+<main class="stage" id="stage" data-layout="split">
+  <section class="view" id="space-view" aria-label="우주에서 본 모습">
+    <canvas class="gl"></canvas>
+    <canvas class="overlay"></canvas>
+    <div class="view-head">
+      <h2>우주에서 본 모습</h2>
+      <div class="view-tools" id="space-tools"></div>
+    </div>
+    <div class="view-note"></div>
+  </section>
+  <section class="view" id="sky-view" aria-label="관측자가 본 하늘">
+    <canvas class="gl"></canvas>
+    <canvas class="overlay"></canvas>
+    <div class="view-head">
+      <h2>관측자가 본 하늘</h2>
+      <div class="view-tools" id="sky-tools"></div>
+    </div>
+    <div class="view-note"></div>
+  </section>
+  <aside class="panel" id="panel">
+    <section class="card lesson" id="lesson-box"></section>
+    <section class="card" id="info-box"></section>
+    <details class="card" id="place-box" open>
+      <summary>관측 위치</summary>
+      <div class="card-body" id="place-body"></div>
+    </details>
+    <details class="card" id="sky-layers-box">
+      <summary>하늘 화면 보기 설정</summary>
+      <div class="card-body" id="sky-layers"></div>
+    </details>
+    <details class="card" id="space-layers-box">
+      <summary>우주 화면 보기 설정</summary>
+      <div class="card-body" id="space-layers"></div>
+    </details>
+    <details class="card" id="help-box">
+      <summary>조작법</summary>
+      <div class="card-body help">
+        <p><b>하늘 화면</b> 드래그: 보는 방향 바꾸기 · 휠: 확대/축소 · 클릭: 천체 선택</p>
+        <p><b>우주 화면</b> 드래그: 돌려 보기 · 오른쪽 드래그: 옮기기 · 휠: 확대/축소</p>
+        <p><b>단축키</b> <kbd>Space</kbd> 재생/정지 · <kbd>←</kbd><kbd>→</kbd> 한 단계 이동 · <kbd>T</kbd> 궤적 · <kbd>C</kbd> 궤적 지우기 · <kbd>P</kbd> 발표 모드 · <kbd>H</kbd> 패널</p>
+      </div>
+    </details>
+    <footer class="credits">
+      천체력 <a href="https://github.com/cosinekitty/astronomy" target="_blank" rel="noopener">Astronomy Engine</a> ·
+      별 목록 <a href="https://github.com/ofrohn/d3-celestial" target="_blank" rel="noopener">d3-celestial</a> ·
+      3D <a href="https://threejs.org" target="_blank" rel="noopener">three.js</a>
+    </footer>
+  </aside>
+</main>
+
+<footer class="timebar" id="timebar">
+  <div class="tb-group">
+    <button class="btn icon" id="tb-back" title="거꾸로 재생">⏪</button>
+    <button class="btn icon primary" id="tb-play" title="재생/정지 (Space)">▶</button>
+    <button class="btn icon" id="tb-prev" title="한 단계 앞으로 (←)">⏮</button>
+    <button class="btn icon" id="tb-next" title="한 단계 뒤로 (→)">⏭</button>
+    <select id="tb-step" title="한 단계 크기"></select>
+  </div>
+  <div class="tb-group">
+    <label class="tb-label" for="tb-speed">속도</label>
+    <select id="tb-speed"></select>
+  </div>
+  <div class="tb-clock" id="tb-clock">
+    <span class="tb-date" id="tb-date"></span>
+    <span class="tb-time" id="tb-time"></span>
+    <span class="tb-sub" id="tb-sub"></span>
+  </div>
+  <div class="tb-group">
+    <input type="datetime-local" id="tb-input" title="날짜와 시각 정하기">
+    <button class="btn" id="tb-now" title="지금 시각으로">지금</button>
+    <button class="btn" id="tb-clear" title="궤적 지우기 (C)">궤적 지우기</button>
+  </div>
+</footer>
+
+<div class="loading" id="loading">별을 불러오는 중…</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

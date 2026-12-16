@@ -1,0 +1,9 @@
+// 미션 등록표. 새 미션은 JSON 파일을 만들고 여기에 한 줄 더한다.
+import type { Mission } from '../mission-types';
+import coord01 from './coord-01.json';
+
+export const MISSIONS: Mission[] = [coord01 as unknown as Mission];
+
+export function findMission(id: string): Mission | undefined {
+  return MISSIONS.find((m) => m.id === id);
+}

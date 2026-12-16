@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>BHNB-simulator 테스트</title>
+<script type="importmap">
+{
+  "imports": {
+    "three": "../vendor/three/three.module.js",
+    "three/addons/": "../vendor/three/addons/",
+    "astronomy-engine": "../vendor/astronomy-engine/astronomy.js"
+  }
+}
+</script>
+<style>
+  body { font: 14px/1.5 system-ui, "Malgun Gothic", sans-serif; background: #10131a; color: #dde; padding: 16px; }
+  .pass { color: #7fd47f; } .fail { color: #ff7a7a; font-weight: bold; }
+  #summary { font-size: 18px; margin-bottom: 12px; }
+</style>
+</head>
+<body>
+<div id="summary">실행 중…</div>
+<ol id="results"></ol>
+<script type="module" src="./tests.js"></script>
+</body>
+</html>

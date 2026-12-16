@@ -1,0 +1,186 @@
+/* 모듈 D · 모형 실험: 탭마다 화면(.d-page)이 따로 있고, 화면의 두 칸은 모듈 작업면 격자에 바로 놓인다. */
+.d-page { display: contents; }
+.d-page[hidden] { display: none; }
+
+/* 공통: 가정 표시, 예측, 탐구 질문, 교사용 설명 */
+.model-badges { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; list-style: none; margin: 0; padding: 0; max-width: 520px; }
+.model-badges li { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; white-space: nowrap; }
+.model-badges .virtual-badge { color: var(--accent); border-color: var(--accent); font-weight: 600; }
+.day-predict { margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.65; }
+.day-predict li + li { margin-top: 4px; }
+.lab-controls .day-predict + .hint { margin-top: 10px; }
+.inquiry, .teacher-notes { border-top: 1px solid var(--line); padding: 9px 0; }
+.inquiry:last-child { padding-bottom: 0; }
+.inquiry summary, .teacher-notes summary { cursor: pointer; font-weight: 600; font-size: 14px; line-height: 1.5; }
+.inquiry p, .teacher-notes p { margin: 7px 0 0; font-size: 13px; line-height: 1.65; color: var(--muted); }
+.teacher-notes { margin-top: 8px; }
+.lab-controls .hint:empty { display: none; }
+.lab-controls .seg + .hint, .lab-controls .lab-check + .seg { margin-top: 10px; }
+.lab-controls .seg button.on { border-color: var(--accent); color: var(--accent); background: var(--surface); }
+#d-mount .lab-controls .seg { margin-top: 12px; }
+#d-mount .lab-controls input[type=range] { display: block; width: 100%; margin: 0 0 10px; }
+#d-mount .lab-controls .chips + .hint { margin-top: 6px; }
+
+/* 아래 시간 막대 */
+.model-timeline { gap: clamp(12px, 1.6vw, 30px); }
+.model-clock { display: grid; gap: 1px; min-width: 128px; }
+.model-clock span { font-size: 12px; color: var(--muted); }
+.model-clock strong { font: 500 19px/1.15 var(--mono); letter-spacing: -.03em; white-space: nowrap; }
+.model-clock small { font: 12px var(--mono); color: var(--accent2); min-height: 14px; }
+.model-timeline .transport select { margin-left: 6px; font-size: 13px; max-width: 128px; }
+.model-timeline .transport .plain { white-space: nowrap; }
+.model-track { flex: 1; min-width: 150px; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
+.model-track input[type=range] { width: 100%; margin: 0; }
+.model-marks { position: relative; height: 30px; margin-inline: 8px; }
+.model-marks i { position: absolute; top: 0; width: 2px; height: 8px; transform: translateX(-50%); }
+.model-marks .mark-sidereal { background: #eef3fc; }
+.model-marks .mark-solar { background: var(--accent); top: 6px; }
+.model-marks span { position: absolute; top: 15px; transform: translateX(-50%); font: 11px var(--mono); color: var(--muted); white-space: nowrap; }
+.model-marks.hours span { top: 2px; }
+.model-marks .mark-key { top: 14px; left: auto; right: 0; transform: none; font-family: inherit; display: flex; gap: 5px; align-items: center; }
+.model-marks .mark-key i { position: static; transform: none; display: inline-block; height: 9px; margin-left: 6px; }
+.model-reset { white-space: nowrap; }
+
+/* TIME-01 · 항성일과 태양일 */
+#d-day .lab-main { grid-template-rows: auto minmax(430px, 1fr) auto; overflow-y: auto; scrollbar-width: thin; }
+#d-day .lab-stage { display: grid; grid-template-rows: minmax(0, 1fr) auto; align-items: stretch; justify-content: stretch; gap: 10px; }
+.day-views { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; min-height: 0; }
+.day-views figure { margin: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; border: 1px solid var(--line); background: #06121f; }
+.day-views figcaption { padding: 7px 12px; font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--line); }
+.day-views figcaption b { font-weight: 600; }
+.c-star { color: #eef3fc; }
+.c-sun { color: #f3c27a; }
+.c-meridian { color: #78bdff; }
+.day-views canvas { display: block; width: 100%; height: 100%; min-height: 260px; }
+#d-day .lab-stage .day-event { margin: 0; min-height: 3.2em; text-align: center; font-size: 14px; color: var(--text); text-wrap: pretty; }
+#d-day .lab-metrics strong, #d-mount .lab-metrics strong { white-space: nowrap; font-size: clamp(15px, 1.3vw, 21px); }
+#d-day .lab-metrics > div, #d-mount .lab-metrics > div { padding-inline: clamp(10px, 1.3vw, 24px); }
+
+/* MOUNT-01 · 적도의·경위대식과 시야 회전 */
+/* 내용 높이만큼 행을 잡는다 (auto 행은 정해진 높이의 격자에서 남은 칸으로 줄어들어 아래 줄과 겹친다) */
+#d-mount .lab-main { grid-template-rows: auto minmax(max-content, 1fr) auto; grid-auto-rows: max-content; overflow-y: auto; scrollbar-width: thin; }
+/* 카메라 높이를 화면 높이에 맞춰 두 카메라·그래프·수치가 한 화면에 들어가게 한다. 넘치면 실습 영역이 스크롤된다. */
+#d-mount { --cam-h: clamp(190px, calc(100dvh - 670px), 560px); }
+#d-mount .lab-stage { justify-content: flex-start; gap: 10px; min-height: max-content; }
+.mount-cams { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; width: min(100%, calc(3 * var(--cam-h) + 24px)); }
+.mount-cam { margin: 0; display: grid; gap: 6px; min-width: 0; }
+.mount-cam figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; font-size: 13px; color: var(--muted); }
+.mount-cam figcaption b { color: var(--text); font-size: 14px; }
+.cam-badge { color: var(--accent2); }
+.cam-capped { position: absolute; right: 6px; bottom: 4px; z-index: 1; font-size: 11px; color: var(--accent); }
+.cam-capped[hidden] { display: none; }
+.cam-frame { position: relative; aspect-ratio: 3 / 2; background: #050b14; }
+.cam-frame canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.cam-msg { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 16px; text-align: center; background: rgba(5, 11, 20, .8); }
+.cam-msg[hidden] { display: none; }
+.lab-stage .cam-msg p { margin: 0; color: var(--accent); font-size: 14px; line-height: 1.6; max-width: 30em; text-wrap: pretty; }
+.cam-fix[hidden] { display: none; }
+#d-mount .lab-stage .mount-note { margin: 0; min-height: 1.6em; text-align: center; font-size: 14px; color: var(--text); }
+.mount-chart { margin: 0; width: 100%; max-width: 900px; min-width: 0; }
+/* 가대 원리 그림: 수치 줄 아래, 카메라와 같은 폭·비율 (선택) */
+.mount-principle { display: flex; flex-direction: column; align-items: center; padding: 14px var(--inset) 18px; }
+.mount-principle[hidden] { display: none; }
+.mount-principle .cam-frame { background: #06121f; }
+.lab-controls .save-note { word-break: break-all; }
+.chart-box svg { display: block; width: 100%; height: auto; touch-action: pan-y; cursor: crosshair; user-select: none; }
+.chart-box text { paint-order: stroke fill; stroke: var(--chart); stroke-width: 3px; stroke-linejoin: round; }
+
+/* DEPTH-01 · 오리온자리의 깊이 */
+#d-orion .lab-main { grid-template-rows: auto minmax(400px, 1fr) auto; overflow-y: auto; scrollbar-width: thin; }
+#d-orion .lab-stage { display: grid; grid-template-rows: minmax(0, 1fr) auto; align-items: stretch; justify-content: stretch; gap: 8px; }
+.orion-views { display: grid; grid-template-columns: minmax(0, 1fr) clamp(200px, 25%, 320px); gap: 12px; min-height: 0; }
+.orion-views figure { margin: 0; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; min-width: 0; border: 1px solid var(--line); background: var(--chart); }
+.orion-views figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; padding: 7px 12px; font-size: 13px; color: var(--text); border-bottom: 1px solid var(--line); }
+.orion-views figcaption small { font-size: 12px; color: var(--muted); }
+.orion-views canvas { display: block; width: 100%; height: 100%; min-height: 0; }
+.orion-space canvas { cursor: grab; touch-action: none; }
+.orion-space canvas:active { cursor: grabbing; }
+.orion-sky canvas { cursor: pointer; }
+.orion-key { display: flex; flex-wrap: wrap; justify-content: center; gap: 3px 16px; padding: 7px 12px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+.orion-key span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.orion-key i { width: 18px; border-top: 2px solid; }
+.orion-key .dot-line { border-top-style: dotted; }
+#d-orion .lab-stage .sky-note { margin: 0; padding: 7px 12px; border-top: 1px solid var(--line); font-size: 12px; line-height: 1.5; text-align: center; }
+#d-orion .lab-stage .day-event { margin: 0; min-height: 1.7em; text-align: center; font-size: 15px; color: var(--text); text-wrap: pretty; }
+#d-orion .lab-metrics strong { white-space: nowrap; font-size: clamp(15px, 1.3vw, 21px); }
+#d-orion .lab-metrics > div { padding-inline: clamp(10px, 1.2vw, 22px); }
+.orion-steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; }
+.orion-steps button { justify-content: flex-start; padding-inline: 10px; }
+.orion-steps button span { font: 12px var(--mono); color: var(--muted); }
+.orion-steps button.on span, .orion-list button.on :is(small, .ly) { color: inherit; opacity: .85; }
+#orion-timeline .model-clock strong { font-family: inherit; font-size: 17px; }
+.orion-steps button:last-child { grid-column: 1 / -1; }
+.orion-list { display: grid; gap: 2px; margin-bottom: 10px; }
+.orion-list button { display: grid; grid-template-columns: 7.2em minmax(0, 1fr) 5.4em; gap: 8px; border-color: transparent; padding: 3px 8px; min-height: 32px; text-align: left; }
+.orion-list button.on { border-color: var(--accent); }
+.orion-list button.compare .name { color: var(--accent2); }
+.orion-list small { color: var(--muted); font-size: 12px; }
+.orion-list .bar { height: 6px; background: var(--surface); align-self: center; }
+.orion-list .bar i { display: block; height: 100%; background: #f3c27a; transition: width .25s; }
+.orion-list .ly { text-align: right; font-size: 12px; color: var(--muted); }
+.orion-detail { margin-top: 12px; }
+.orion-detail .readouts dd { overflow-wrap: anywhere; }
+#d-orion .orion-move input[type=range] { display: block; width: 100%; }
+#d-orion .teacher-notes ul { margin: 6px 0 0; padding-left: 18px; font-size: 12px; line-height: 1.6; color: var(--muted); }
+.orion-marks span { top: 2px; font-family: inherit; }
+.orion-marks span:first-child { transform: none; margin-left: -6px; }
+.orion-marks span:last-child { transform: translateX(-100%); margin-left: 6px; }
+@media (prefers-reduced-motion: reduce) { .orion-list .bar i { transition: none; } }
+/* 설명이 두 줄이 되어도 그림 크기가 흔들리지 않게 자리를 미리 잡는다 */
+@media (max-width: 1380px) { #d-orion .lab-stage .day-event { min-height: 3.5em; } }
+
+@media (min-width: 1020px) and (max-height: 840px) {
+  :is(#d-day, #d-mount, #d-orion) .lab-head { padding-top: 12px; }
+  :is(#d-day, #d-mount, #d-orion) .lab-head p { margin-top: 2px; }
+  :is(#d-day, #d-mount, #d-orion) .lab-metrics { padding-block: 10px; }
+}
+@media (max-width: 1019px) {
+  :is(#d-day, #d-mount, #d-orion) .lab-main { overflow: visible; }
+  :is(#d-day, #d-mount, #d-orion) .lab-stage { height: auto; }
+  .orion-views canvas { height: clamp(300px, 50vw, 460px); }
+  .orion-space canvas { touch-action: pan-y; }
+  .day-views canvas { height: clamp(300px, 46vw, 440px); }
+  .mount-cams { width: 100%; }
+}
+@media (max-width: 919px) {
+  .model-timeline { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "clock transport reset" "track track track"; gap: 2px 14px; padding-block: 6px; }
+  .model-clock { grid-area: clock; }
+  .model-timeline .transport { grid-area: transport; justify-self: center; }
+  .model-track { grid-area: track; }
+  .model-reset { grid-area: reset; }
+}
+@media (max-width: 679px) {
+  :is(#d-day, #d-mount, #d-orion) .lab-head .lab-actions { grid-area: auto; grid-column: 1 / -1; }
+  .model-badges { justify-content: flex-start; max-width: none; }
+  .model-badges li { font-size: 11px; padding: 1px 8px; }
+  .day-views, .mount-cams, .orion-views { grid-template-columns: minmax(0, 1fr); }
+  .orion-views canvas { height: min(70vw, 340px); }
+  /* 설명 줄을 3차원 그림 바로 아래로 */
+  #d-orion .lab-stage { display: flex; align-items: stretch; }
+  .orion-views { display: contents; }
+  .orion-space { order: 1; }
+  #d-orion .lab-stage .day-event { order: 2; font-size: 14px; min-height: 5.3em; }
+  .orion-sky { order: 3; }
+  .orion-views figcaption small { display: none; }
+  .orion-marks span { font-size: 10px; }
+  .day-views canvas { height: min(88vw, 380px); min-height: 0; }
+  #d-day .lab-stage .day-event, #d-mount .lab-stage .mount-note { font-size: 13px; }
+  .model-timeline {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: "clock reset" "transport transport" "track track";
+    padding: 5px 12px max(7px, env(safe-area-inset-bottom));
+    gap: 2px 8px;
+  }
+  .model-clock { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+  .model-clock strong { font-size: 17px; }
+  .model-reset { justify-self: end; padding-inline: 10px; }
+  .model-timeline .transport { justify-self: stretch; justify-content: space-between; gap: 2px; }
+  .model-timeline .transport button { min-height: 38px; padding-inline: 6px; }
+  .model-timeline .transport select { margin-left: 0; max-width: 112px; padding-inline: 4px; }
+  .model-marks { height: 28px; }
+  .model-marks .mark-key { display: none; }
+}
+@media (max-width: 369px) {
+  .model-clock span { display: none; }
+  .model-timeline .transport select { max-width: 96px; font-size: 12px; }
+}

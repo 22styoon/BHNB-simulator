@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<title>천문 실습 화면 검증</title>
+<style>
+  body { margin:0; background:#0b1820; color:#eef5f4; font:14px/1.6 sans-serif; }
+  iframe { display:block; border:0; }
+  pre { padding:0 18px; }
+</style>
+<pre hidden>화면 확인 중…</pre>
+<iframe title="검사용 가상 천문대"></iframe>
+<script type="module">
+  // ?w=390&h=844#celestial 로 한 화면을 재현하거나 ?check 로 전체 검사. &single 은 오프라인 빌드용.
+  const frame = document.querySelector('iframe');
+  const params = new URLSearchParams(location.search);
+  const report = document.querySelector('pre');
+  const check = params.has('check');
+  report.hidden = !check;
+  frame.width = +params.get('w') || 1440;
+  frame.height = +params.get('h') || 900;
+  frame.onload = async () => {
+    const d = frame.contentDocument;
+    const win = frame.contentWindow;
+    const get = selector => d.querySelector(selector);
+    const click = selector => get(selector).click();
+    const input = (selector, value) => {
+      get(selector).value = value;
+      get(selector).dispatchEvent(new win.Event('input',{ bubbles:true }));
+    };
+    const pause = () => new Promise(resolve => setTimeout(resolve, 45));
+    if (!check) {
+      if (params.has('panel')) click('#panel-toggle');
+      if (params.has('settings')) click('#settings-toggle');
+      if (params.has('site')) click('#site-button');
+      if (params.has('sky')) click('[data-enlarge="sky"]');
+      if (params.has('space')) click('[data-enlarge="space"]');
+      if (params.has('blind')) get('.brand').style.visibility = 'hidden';
+      return;
+    }
+    const errors = [];
+    let count = 0;
+    try {
+      const assert = (condition, label) => { if (!condition) throw new Error(label); };
+      const key = (selector, code) => get(selector).dispatchEvent(new win.KeyboardEvent('keydown', { key: code, bubbles: true, cancelable: true }));
+      const state = win.sim.state;
+      key('#compass','Home');
+      key('#compass','ArrowLeft');
+      assert(state.sky.center[0] === 359 && get('#bearing-az').textContent === '359.0°', '나침반 북쪽 경계');
+      const initialField = state.sky.fov;
+      key('.sky-canvas','+');
+      assert(state.sky.fov < initialField,'성도 확대');
+      key('.sky-canvas','-');
+      key('.sky-canvas','ArrowRight');
+      assert(state.sky.center[0] !== 359, '성도 시선 이동');
+      input('#scrub',720);
+      assert(get('#clock-time').textContent === '12:00', '현지 시각');
+      const solarCurve = get('.sun-above').innerHTML;
+      input('#lat',-40);
+      assert(solarCurve !== get('.sun-above').innerHTML, '위도 변경 시 태양 고도 갱신');
+      click('[data-tab="celestial"]');
+      assert(get('#coord-readouts b') && get('#scrub').disabled, '좌표 및 고정 시각');
+      click('#clear-selection');
+      assert(!state.selection && !get('#coord-hint').hidden,'별 선택 해제');
+      click('[data-tab="diurnal"]');
+      if (win.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        assert(!state.clock.playing, '자동 재생 제한');
+        click('#play');
+        assert(state.clock.playing,'수동 재생');
+      }
+      click('[data-tab="free"]');
+      click('[data-module="B"]');
+      click('[data-tab="assembly"]');
+      click('[data-action="large"]');
+      assert(get('#workspace-b [data-key=aperture]').value === '200', '장비 선택과 구경 동기화');
+      click('[data-action="reset"]');
+      click('[data-module="D"]');
+      key('.duration-curve .duration-plot','ArrowRight');
+      key('.duration-altitude .duration-plot','Home');
+      assert(state.duration.decDeg === 30.1 && state.duration.hourDeg === -180, '두 그래프 키보드 조작');
+      click('.duration-reset');
+      click('#panel-toggle');
+      assert(!get('#d-duration-controls').clientWidth, '데스크톱 조작부 닫기');
+      frame.width = 390;
+      frame.height = 844;
+      await pause();
+      assert(get('#d-duration-controls').clientWidth, '휴대폰 조작부 복구');
+      click('#panel-toggle');
+      const top = get('#workspace-d').getBoundingClientRect().top;
+      assert(Math.abs(get('#workspace-d .lab-metrics').getBoundingClientRect().top - top) < 2, '체류 시간 결과와 조건을 함께 표시');
+      assert(get('#panel-toggle').textContent.includes('실습 보기'), '돌아가기 표시');
+      click('#panel-toggle');
+      assert(get('#workspace-d').scrollTop === 0, '그래프로 돌아가기');
+      frame.width = 1440;
+      frame.height = 900;
+      await pause();
+      click('#panel-toggle');
+      for (const [width,height] of [[1440,900],[1280,800],[768,1024],[390,844],[320,720],[1024,768],[420,860],[480,900]]) {
+        frame.width = width;
+        frame.height = height;
+        await pause();
+        for (const id of ['A','B','C','D']) {
+          click('[data-module="'+id+'"]');
+          const tabs = [...d.querySelectorAll('[data-tab]')];
+          for (const tab of tabs.length ? tabs : [null]) {
+            tab?.click();
+            await pause();
+            const label = width+' · '+id+' '+(tab?.textContent||'');
+            count++;
+            const main = get('main:not([hidden])');
+            const nav = get('.modules').getBoundingClientRect();
+            const mark = get('.brand').getBoundingClientRect();
+            const mission = get('#home-button').getBoundingClientRect();
+            if (mission.left < nav.right - 1) errors.push(label+' 활동 고르기 단추 겹침');
+            if (d.documentElement.scrollWidth > width + 1 || mark.right > nav.left + 1) errors.push(label+' 메뉴 너비');
+            for (const el of [main, ...main.querySelectorAll('.panel,.lab-stage,.lab-metrics,.pane-head,.pane-foot'), get('.guide-bar'), get('footer:not([hidden])')]) {
+              if (!el) continue; // 관측 시각을 쓰지 않는 화면에는 시간 막대가 없다
+              if (el.clientWidth && el.scrollWidth > el.clientWidth + 2) errors.push(label+' 가로 넘침 '+el.className+' '+(el.scrollWidth-el.clientWidth));
+            }
+            if (/NaN|undefined|Infinity/.test(main.innerText)) errors.push(label+' 수치');
+            if (id === 'A') {
+              for (const view of ['sky','space']) {
+                const rect = get('#'+view+'-body').getBoundingClientRect();
+                if (rect.width < 100 || rect.height < 95) errors.push(label+' '+view+' '+rect.width+' × '+rect.height);
+              }
+            }
+            if (tab?.dataset.tab === 'eyepiece') {
+              const field = get('.ocular-field canvas');
+              assert(Math.min(field.clientHeight, field.clientWidth) > 90, label+' 접안 시야');
+            }
+          }
+        }
+      }
+      const reduced = win.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      report.textContent = [errors.length ? 'FAIL' : 'PASS',count+'개 화면 · 조작 및 동기화 · 모션 줄이기 '+(reduced ? '켬' : '끔'),...errors].join('\n');
+    } catch (e) { report.textContent = 'FAIL '+e.stack; }
+  };
+  frame.src = (params.has('single') ? '../dist/BHNB-simulator.html' : '../index.html') + (location.hash || '#free');
+</script>
+</html>
