@@ -11,18 +11,20 @@ export interface Pose {
   az: number;
   ra: number;
   dec: number;
-  /** 균형추 위치 (봉의 깃에서 추 아랫면까지, mm) */
+  /** 추 위치 (추봉의 캡에서 추까지, mm) */
   cw: number;
-  /** 밴드 안에서 경통을 앞으로 민 거리 (mm) */
+  /** 안장 위에서 경통을 밴드째 앞으로 민 거리 (mm) */
   slide: number;
   /** 접안부가 나온 거리 (mm) */
   focus: number;
   /** 다리가 벌어진 정도 0~1 */
   legs: number;
-  /** 밴드가 열린 정도 0~1 */
-  rings: number;
+  /** 다리가 늘어난 정도 0~1 */
+  extend: number;
 }
-export const HOME: Pose = { lat: C.LAT, az: 0, ra: 0, dec: 0, cw: 60, slide: 0, focus: 0, legs: 1, rings: 0 };
+export const HOME: Pose = { lat: C.LAT, az: 0, ra: 0, dec: 0, cw: 60, slide: 0, focus: 0, legs: 1, extend: 1 };
+/** 조립할 때의 자세: 대물렌즈가 동쪽을 보고, 경통 고정나사가 위를 향한다 */
+export const BUILD: Pose = { ...HOME, dec: -90 };
 
 const Z = new THREE.Vector3(0, 0, 1);
 const X = new THREE.Vector3(1, 0, 0);
@@ -44,8 +46,8 @@ export class Rig {
   /** 부품을 끼울 자리: 원래 부모와 그 안에서의 자세 */
   private readonly socket = new Map<PartId, { parent: THREE.Object3D; matrix: THREE.Matrix4 }>();
   private readonly home = new Map<string, { p: THREE.Vector3; q: THREE.Quaternion }>();
-  /** 기본 자세로 다 조립했을 때 각 부품의 전체 위치 */
-  readonly homeWorld = new Map<PartId, THREE.Matrix4>();
+  /** 조립할 때의 자세(BUILD)로 다 조립했을 때 각 부품의 전체 위치 */
+  readonly builtWorld = new Map<PartId, THREE.Matrix4>();
   /** 부품 좌표에서 본 경계 상자 (그 부품에 끼우는 다른 부품은 뺀 것) */
   readonly bounds = new Map<PartId, THREE.Box3>();
   private readonly meshes = new Map<PartId, THREE.Mesh[]>();
@@ -71,11 +73,14 @@ export class Rig {
       const o = this.node(id);
       this.meshes.set(id, this.collect(id));
       this.socket.set(id, { parent: o.parent!, matrix: o.matrix.clone() });
-      this.homeWorld.set(id, o.matrixWorld.clone());
       this.bounds.set(id, this.ownBounds(id));
     }
     for (const [name, o] of this.nodes) if (/^[jshpk]_/.test(name)) this.home.set(name, { p: o.position.clone(), q: o.quaternion.clone() });
-    this.apply();
+    this.apply(BUILD);
+    root.updateMatrixWorld(true);
+    for (const id of PART_IDS) this.builtWorld.set(id, this.node(id).matrixWorld.clone());
+    this.apply(HOME);
+    root.updateMatrixWorld(true);
   }
 
   static async load(): Promise<Rig> {
@@ -164,12 +169,18 @@ export class Rig {
     if (this.attached('p_tube')) m('p_tube').x = (C.TUBE_X + p.slide) / 1000;
     m('j_focus').x = -p.focus / 1000;
     this.spin('j_focus_knob', Y, -p.focus / 10 / D2R); // 톱니가 접안부 아래에 있어, 나올 때 이쪽으로 돈다
-    for (const i of [1, 2, 3]) this.spin(`h_leg_${i}`, Y, (1 - p.legs) * (C.LEG_ANGLE - 1.2));
-    for (const r of ['f', 'r']) this.spin(`h_ring_${r}`, X, -112 * p.rings);
+    for (const i of [1, 2, 3]) {
+      this.spin(`h_leg_${i}`, Y, (1 - p.legs) * (C.LEG_ANGLE - 1.2));
+      m(`s_leg_${i}`).z = ((1 - p.extend) * C.LEG_EXT) / 1000;
+    }
   }
-  /** 조임 나사를 돌린 모양 (도) */
-  turnScrew(name: string, deg: number): void {
-    this.spin(name, Z, deg);
+  /** 조임 나사를 푼 모양. loose = 0이면 다 조인 자리, 1이면 한 바퀴 반 풀려 물러난 자리 */
+  turnScrew(name: string, loose: number): void {
+    // 은색 너트는 아래에서 위로 조이므로, 풀면 아래로 내려온다. 나머지는 손잡이 쪽으로 물러난다
+    const [turn, back] = name === 'k_center_nut' ? [-540, -14] : [540, 3];
+    this.spin(name, Z, turn * loose);
+    const h = this.home.get(name)!;
+    this.node(name).position.copy(h.p).add(new THREE.Vector3(0, 0, (back * loose) / 1000).applyQuaternion(h.q));
   }
 
   // ---------- 무게와 균형 ----------
@@ -218,8 +229,9 @@ export class Rig {
     const near = (node: string, parts: [Vec3, Vec3, number][]) =>
       Math.min(...parts.flatMap(([a, b, r]) => fixed.map(([p, e, s]) => segmentDistance(at(node, a), at(node, b), p, e) - r - s)));
     return {
-      // 통, 이슬막이, 접안부, 천정 미러와 접안렌즈
-      tube: near('p_tube', [[[-300, 0, 0], [280, 0, 0], C.TUBE_R], [[280, 0, 0], [400, 0, 0], 62], [[-430, 0, 0], [-300, 0, 0], 34], [[-454, 0, 0], [-454, 0, 76], 21]]),
+      // 통, 밴드 둘, 밴드 아래의 도브테일 바, 이슬막이, 접안부, 천정미러와 접안렌즈
+      tube: near('p_tube', [[[-300, 0, 0], [280, 0, 0], C.TUBE_R], [[15, 0, 0], [16, 0, 0], 63], [[-156, 0, 0], [-155, 0, 0], 63],
+        [[-181, 15, -75], [41, 15, -75], 7], [[-181, -15, -75], [41, -15, -75], 7], [[280, 0, 0], [400, 0, 0], 62], [[-430, 0, 0], [-300, 0, 0], 34], [[-454, 0, 0], [-454, 76 * Math.sin(C.DIAG_TURN * D2R), 76 * Math.cos(C.DIAG_TURN * D2R)], 21]]),
       cw: near('p_cw_shaft', [[[0, 0, this.pose.cw + 20], [0, 0, this.pose.cw + 30], C.CW_R], [[0, 0, 0], [0, 0, C.SHAFT_L], 17]]),
     };
   }

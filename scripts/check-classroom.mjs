@@ -298,7 +298,7 @@ try {
     return document.querySelector('#b-build').t3d.build.asm.done;
   }, { timeout: 30_000, polling: 60 });
   check(await a.$eval('#b-build-controls', (x) => x.innerText.includes('조립을 마쳤습니다')), '안내대로 끝까지 조립됨');
-  check(await until(desk, () => /부품 14\/14/.test(document.querySelector('#groups').innerText)), '조립한 부품 수가 관리자 페이지에 보임');
+  check(await until(desk, () => /부품 13\/13/.test(document.querySelector('#groups').innerText)), '조립한 부품 수가 관리자 페이지에 보임');
   await shot(a, 'student-build');
 
   section('다른 실습 기록');

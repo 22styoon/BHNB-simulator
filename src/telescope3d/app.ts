@@ -88,7 +88,7 @@ export class App {
   /** 다 조립한 모습으로 */
   showAll(): void {
     for (const id of PART_IDS) this.rig.attach(id);
-    this.rig.apply({ legs: 1, rings: 0 });
+    this.rig.apply({ legs: 1, extend: 1 });
     this.stage.draw(true);
   }
   partCenter(id: PartId): THREE.Vector3 {
@@ -109,6 +109,6 @@ export class App {
 export const VIEWS: { name: string; view: View }[] = [
   { name: '전체', view: { at: [0.05, 0.74, 0], dist: 3.5, yaw: 34, pitch: 12 } },
   { name: '가대', view: { at: [0, 1.07, -0.02], dist: 1.35, yaw: 62, pitch: 12 } },
-  { name: '접안부', view: { at: [-0.01, 1.06, 0.3], dist: 1.0, yaw: 36, pitch: 20 } },
+  { name: '접안부', view: { at: [-0.02, 1.03, 0.34], dist: 1.1, yaw: -28, pitch: 24 } },
   { name: '동쪽 옆', view: { at: [0, 0.78, 0], dist: 3.4, yaw: 90, pitch: 3 } },
 ];

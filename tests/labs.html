@@ -28,6 +28,8 @@
       return found;
     };
     const lab = () => get('main.lab:not([hidden])');
+    // 계산이 깨진 흔적. 부품 카드 그림의 base64 글자에는 NaN이 우연히 들어 있을 수 있어 빼고 본다
+    const hasNaN = () => lab().innerHTML.replace(/data:image\/png;base64,[\w+/=]*/g, '').includes('NaN');
     const click = (key) => get(`main:not([hidden]) [data-action="${key}"]`).click();
     const tab = (id) => get(`[data-tab="${id}"]`).click();
     const input = (key, value) => {
@@ -58,13 +60,13 @@
       click('assembly');
       for (const design of ['galileo','newton','cassegrain','kepler']) {
         input('design', design);
-        check(!lab().innerHTML.includes('NaN'), design + ' 단면도');
+        check(!hasNaN(), design + ' 단면도');
       }
       check(get('#timeline').hidden && get('#site-button').hidden, '시각과 관계없는 화면에는 시간 막대 없음');
       click('build');
       const build = get('#b-build');
       for (let i = 0; i < 200 && !build.t3d; i++) await new Promise((r) => setTimeout(r, 100));
-      check(!!build.t3d && build.querySelectorAll('.card img').length === 14, '3D 조립 모형과 부품 14개');
+      check(!!build.t3d && build.querySelectorAll('.card img').length === 13, '3D 조립 모형과 부품 13개');
       checkWidth();
       click('eye');
       check(!get('#timeline').hidden && build.hidden && !build.t3d.stage.active, '접안 시야에서는 시간 막대가 돌아오고 3D는 쉼');
@@ -132,7 +134,7 @@
         && get('#workspace-b [data-key="mission"] option[value="b1"]').textContent.includes('✓'), '과제 끝내기로 장비 복원');
       tab('assembly');
       input('focusOffset', 2);
-      check(lab().innerText.includes('바깥으로 2.0 mm') && !lab().innerHTML.includes('NaN'), '초점 조절 슬라이더');
+      check(lab().innerText.includes('바깥으로 2.0 mm') && !hasNaN(), '초점 조절 슬라이더');
       click('refocus');
       check(bValue('focusOffset') === '0' && lab().innerHTML.includes('평행'), '초점 맞추기');
       get('#workspace-b [data-key="chromatic"]').click();

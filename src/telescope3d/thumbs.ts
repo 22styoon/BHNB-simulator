@@ -8,8 +8,8 @@ const W = 184;
 const H = 132;
 /** 그림에서 부품을 보는 방향 (부품 좌표) */
 const DIR: Partial<Record<PartId, [number, number, number]>> = {
-  p_tripod: [1, -2.4, 0.6], p_tray: [0.5, -1, 1.1], p_mount: [1.6, -1.6, 0.8], p_bolt: [1, -1.4, 0.6], p_tube: [-0.5, -1.5, 0.7],
-  p_rings: [0.9, -1.4, 0.9], p_finder: [-0.7, -1.5, 0.6], p_diagonal: [-0.4, -1.6, 0.6], p_cw_shaft: [0.2, -1.6, 0.3],
+  p_tripod: [1, -2.4, 0.6], p_tray: [0.5, -1, 1.1], p_mount: [1.6, -1.6, 0.8], p_tube: [-0.5, -1.5, 0.7],
+  p_center_shaft: [0.2, -1.6, -0.5], p_finder: [-0.7, -1.5, 0.6], p_diagonal: [-0.4, -1.6, 0.6], p_cw_shaft: [0.2, -1.6, 0.3],
 };
 
 export function thumbnails(rig: Rig): Map<PartId, string> {
@@ -28,7 +28,7 @@ export function thumbnails(rig: Rig): Map<PartId, string> {
   cam.up.set(0, 0, 1);
   const out = new Map<PartId, string>();
   for (const id of PART_IDS) {
-    const inv = rig.homeWorld.get(id)!.clone().invert();
+    const inv = rig.node(id).matrixWorld.clone().invert();
     const g = new THREE.Group();
     const box = new THREE.Box3();
     for (const m of rig.meshesOf(id)) {
@@ -38,7 +38,7 @@ export function thumbnails(rig: Rig): Map<PartId, string> {
       box.union(m.geometry.boundingBox!.clone().applyMatrix4(c.matrix));
     }
     // 기다란 봉과 손잡이는 비스듬히 눕힌다
-    const tilt = id === 'p_cw_shaft' || id === 'p_slow_ra' || id === 'p_slow_dec' ? 62 : 0;
+    const tilt = id === 'p_center_shaft' || id === 'p_cw_shaft' || id === 'p_slow_ra' || id === 'p_slow_dec' ? 62 : 0;
     const holder = new THREE.Group();
     const mid = box.getCenter(new THREE.Vector3());
     g.position.copy(mid).negate();

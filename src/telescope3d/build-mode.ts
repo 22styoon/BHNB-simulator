@@ -4,7 +4,7 @@ import type { App, Mode } from './app';
 import { Assembly, RULES, TWIN, type Problem, type Task } from './assembly';
 import { h, josa, store } from './dom';
 import { INFO } from './info';
-import { HOME } from './rig';
+import { BUILD } from './rig';
 import { PART_IDS, partMass, type PartId } from './spec';
 import type { View } from './stage';
 
@@ -20,8 +20,8 @@ const OVERVIEW: View = { at: [0.62, 0.5, 0.02], dist: 4.3, yaw: 20, pitch: 21 };
 const ALONE: View = { at: [0.04, 0.76, 0], dist: 3.7, yaw: 32, pitch: 12 };
 /** 스스로 조립에서는 차례가 드러나지 않게 섞어 놓는다 */
 const SHUFFLED: PartId[] = [
-  'p_tube', 'p_cw_cap', 'p_mount', 'p_eyepiece', 'p_bolt', 'p_counterweight', 'p_tripod',
-  'p_finder', 'p_slow_dec', 'p_rings', 'p_tray', 'p_diagonal', 'p_cw_shaft', 'p_slow_ra',
+  'p_tube', 'p_cw_cap', 'p_mount', 'p_eyepiece', 'p_center_shaft', 'p_counterweight', 'p_tripod',
+  'p_finder', 'p_slow_dec', 'p_tray', 'p_diagonal', 'p_cw_shaft', 'p_slow_ra',
 ];
 const KIND: Record<Problem['kind'], string> = {
   socket: '끼울 자리가 아직 없습니다',
@@ -94,7 +94,7 @@ export class BuildMode implements Mode {
     this.active = true;
     this.problem = null;
     this.mat.visible = true;
-    this.app.rig.apply({ ...HOME });
+    this.app.rig.apply(BUILD);
     this.settle();
     this.selectNext();
     this.render();
@@ -103,6 +103,7 @@ export class BuildMode implements Mode {
   leave(): void {
     if (this.drag) void this.drop(false);
     this.active = false;
+    this.setScrews(() => false);
     this.visit++;
     this.mat.visible = this.ghost.visible = this.arrow.visible = false;
     this.app.pins.set([]);
@@ -123,10 +124,16 @@ export class BuildMode implements Mode {
     const { rig, stage } = this.app;
     const { on, tight } = this.asm;
     for (const id of PART_IDS) if (on.has(id)) rig.attach(id);
-    rig.apply({ legs: on.has('p_tripod') ? 1 : 0, rings: on.has('p_rings') && tight.has('p_rings') && !on.has('p_tube') ? 1 : 0 });
+    const standing = on.has('p_tripod') ? 1 : 0;
+    rig.apply({ legs: standing, extend: standing });
+    this.setScrews((id) => !tight.has(id));
     // 매트로 옮길 때는 안쪽 부품부터: 큰 부품에 딸려 가지 않게
     for (const id of [...PART_IDS].reverse()) if (!on.has(id)) this.toMat(id);
     stage.draw(true);
+  }
+  /** 나사를 풀거나 조인 모양으로 */
+  private setScrews(loose: (id: PartId) => boolean): void {
+    for (const id of PART_IDS) for (const k of RULES[id].screws ?? []) this.app.rig.turnScrew(k, loose(id) ? 1 : 0);
   }
   /** 매트 위의 자리 */
   private matPose(id: PartId): { p: THREE.Vector3; q: THREE.Quaternion } {
@@ -168,7 +175,7 @@ export class BuildMode implements Mode {
   /** 끼울 자리. off = 1이면 끼우기 직전의 자리 */
   private target(id: PartId, off = 0): THREE.Matrix4 {
     const f = INFO[id].from;
-    const m = this.app.rig.homeWorld.get(id)!.clone();
+    const m = this.app.rig.builtWorld.get(id)!.clone();
     return m.multiply(new THREE.Matrix4().makeTranslation((f[0] * off) / 1000, (f[1] * off) / 1000, (f[2] * off) / 1000));
   }
   private center(id: PartId, off = 0): THREE.Vector3 {
@@ -179,8 +186,8 @@ export class BuildMode implements Mode {
     this.ghost.visible = this.arrow.visible = !!id;
     if (id) {
       const { rig } = this.app;
-      const { legs } = rig.pose;
-      if (id === 'p_tripod') rig.apply({ legs: 1 });
+      const { legs, extend } = rig.pose;
+      if (id === 'p_tripod') rig.apply({ legs: 1, extend: 1 });
       const node = rig.node(id);
       node.updateWorldMatrix(true, true);
       const toSocket = this.target(id).multiply(node.matrixWorld.clone().invert());
@@ -191,7 +198,7 @@ export class BuildMode implements Mode {
           this.ghost.add(g);
         }
       }
-      if (id === 'p_tripod') rig.apply({ legs });
+      if (id === 'p_tripod') rig.apply({ legs, extend });
       const a = this.center(id, 1);
       const d = this.center(id).sub(a);
       const len = d.length();
@@ -215,8 +222,16 @@ export class BuildMode implements Mode {
     } else if (!next || (next.id === 'p_tripod' && next.kind === 'attach')) {
       void stage.fly(narrow ? ALONE : OVERVIEW, ms);
     } else {
+      const { view, screwView } = INFO[next.id];
+      if (next.kind === 'tighten' && screwView) {
+        const screws = RULES[next.id].screws!;
+        const at = new THREE.Vector3();
+        for (const k of screws) at.addScaledVector(this.app.rig.node(k).getWorldPosition(new THREE.Vector3()), 1 / screws.length);
+        void stage.fly({ at: at.toArray(), ...screwView }, ms);
+        return;
+      }
       const at = this.center(next.id, next.kind === 'attach' ? 0.45 : 0);
-      void stage.fly({ at: at.toArray(), ...INFO[next.id].view }, ms);
+      void stage.fly({ at: at.toArray(), ...view }, ms);
     }
   }
   private selectNext(): void {
@@ -246,12 +261,12 @@ export class BuildMode implements Mode {
     this.app.pins.set([]);
     this.app.hover(null);
     await this.insert(id);
-    this.finish(this.asm.needsTightening(id) && this.guided ? '이제 나사를 조입니다. 빛나는 나사를 누르세요.' : `${josa(INFO[id].name, '을', '를')} 끼웠습니다.`);
+    this.finish(this.asm.needsTightening(id) && this.guided ? `이제 ${josa(INFO[id].screw!, '을', '를')} 조입니다. 빛나는 곳을 누르세요.` : `${josa(INFO[id].name, '을', '를')} 끼웠습니다.`);
     return true;
   }
   private async insert(id: PartId): Promise<void> {
     const { rig } = this.app;
-    const { from, turns = 0 } = INFO[id];
+    const { from, turns = 0, thread } = INFO[id];
     const o = rig.node(id);
     const move = this.mover();
     // 1) 끼우기 직전의 자리까지 들어 옮긴다
@@ -269,13 +284,16 @@ export class BuildMode implements Mode {
     }
     // 2) 방향에 맞춰 밀어 넣는다 (오른나사는 들어갈 때 시계 방향)
     const sign = Math.sign(from[2]) || 1;
-    await move(turns ? 1000 : 620, (t) => {
-      const k = 1 - t;
-      rig.attach(id, [from[0] * k, from[1] * k, from[2] * k], sign * turns * 360 * k);
-    });
-    // 3) 마무리
-    if (id === 'p_tripod') await move(700, (t) => rig.apply({ legs: t }));
-    if (id === 'p_tube') await move(600, (t) => rig.apply({ rings: 1 - t }));
+    const put = (k: number, turn: number) => rig.attach(id, [from[0] * k, from[1] * k, from[2] * k], sign * turns * 360 * turn);
+    // 나사를 낸 곳이 짧은 긴 축은, 나사가 닿을 때까지 곧게 민 다음에 돌린다
+    const bite = thread ? thread / Math.hypot(...from) : 1;
+    if (bite < 1) await move(900, (t) => put(1 - (1 - bite) * t, 1));
+    await move(turns ? 1000 : 620, (t) => put(bite * (1 - t), 1 - t));
+    // 3) 마무리: 다리를 늘인 다음 펼친다
+    if (id === 'p_tripod') {
+      await move(600, (t) => rig.apply({ extend: t }));
+      await move(700, (t) => rig.apply({ legs: t }));
+    }
   }
   async tighten(id: PartId): Promise<void> {
     if (this.busy || !this.asm.needsTightening(id)) return;
@@ -287,10 +305,9 @@ export class BuildMode implements Mode {
     const { rig } = this.app;
     const move = this.mover();
     await move(750, (t) => {
-      for (const k of RULES[id].screws!) rig.turnScrew(k, 540 * (1 - t));
+      for (const k of RULES[id].screws!) rig.turnScrew(k, 1 - t);
     });
-    if (id === 'p_rings') await move(600, (t) => rig.apply({ rings: t }));
-    this.finish(id === 'p_rings' ? '단단히 조였습니다. 경통을 받도록 밴드를 열었습니다.' : '단단히 조였습니다.');
+    this.finish('단단히 조였습니다.');
   }
   private finish(message: string): void {
     this.busy = false;
@@ -364,7 +381,7 @@ export class BuildMode implements Mode {
     const screws = this.asm.loose().flatMap((id) => RULES[id].screws!.flatMap((k) => rig.node(k).children as THREE.Mesh[]));
     const hit = stage.ray(x, y).intersectObjects([...free, ...screws], false)[0];
     if (!hit) return null;
-    // 안장 나사는 가대에 달려 있지만 밴드를 조이는 나사다: 주인은 규칙에서 찾는다
+    // 경통 고정나사는 가대에 달려 있지만 경통을 조이는 나사다: 주인은 규칙에서 찾는다
     const owner = this.asm.loose().find((id) => RULES[id].screws!.includes(hit.object.parent!.name));
     return owner ? { kind: 'screw', id: owner } : { kind: 'part', id: rig.partOf(hit.object)! };
   }
@@ -492,6 +509,7 @@ export class BuildMode implements Mode {
           ? `스스로 조립하면서 순서가 어긋난 적이 ${asm.mistakes}번 있었습니다. 다시 해 보며 줄여 봅시다.`
           : '가대, 추, 경통을 안전한 순서로 올렸습니다.'),
         h('p', {}, '아직 남은 일이 있습니다. 추와 경통의 자리를 옮겨 두 축의 균형을 맞춰야 합니다.'),
+        h('p', { class: 'care' }, h('strong', {}, '주의'), ' 망원경을 태양 쪽으로 향하게 하지 않습니다. 눈을 다치거나 불이 날 수 있습니다.'),
         h('div', { class: 'actions' },
           h('button', { class: 'main', onclick: () => this.app.go('motion') }, '균형 맞추러 가기'),
           h('button', { onclick: () => this.undo() }, '되돌리기'),
@@ -504,7 +522,7 @@ export class BuildMode implements Mode {
         title = '조이지 않은 나사가 있습니다';
         text = `부품은 모두 끼웠습니다. ${loose.map((id) => INFO[id].name).join(', ')}의 빛나는 나사를 누르세요.`;
       } else if (info) {
-        title = tightening ? `${info.name} 조이기` : info.name;
+        title = tightening ? `${info.screw} 조이기` : info.name;
         text = tightening ? info.tighten! : info.role;
       }
       body = [
@@ -514,9 +532,10 @@ export class BuildMode implements Mode {
         !info || placed ? null : h('dl', {},
           h('dt', {}, '끼우는 법'), h('dd', {}, info.how),
           guided && h('dt', {}, '까닭'), guided && h('dd', {}, info.why)),
+        info?.care && (tightening || !placed) ? h('p', { class: 'care' }, h('strong', {}, '주의'), ` ${info.care}`) : null,
         h('div', { class: 'actions' },
           tightening
-            ? h('button', { class: 'main', id: 'do', onclick: () => void this.tighten(selected!) }, '나사 조이기')
+            ? h('button', { class: 'main', id: 'do', onclick: () => void this.tighten(selected!) }, '조이기')
             : !selected || placed ? null : h('button', { class: 'main', id: 'do', onclick: () => void this.attempt(selected) }, guided ? '자동으로 끼우기' : '이 부품 끼우기'),
           h('button', { id: 'undo', disabled: !asm.log.length, onclick: () => this.undo() }, '되돌리기'),
           h('button', { id: 'reset', disabled: !asm.log.length, onclick: () => this.reset() }, '처음부터')),
@@ -574,7 +593,8 @@ export class BuildMode implements Mode {
     app.light(screws.flatMap((k) => rig.node(k).children as THREE.Mesh[]));
     app.pins.set(screws.map((k) => ({
       el: h('button', { class: 'pin', onclick: () => void this.tighten(toTighten!) }, '조이기'),
-      at: () => rig.node(k).localToWorld(new THREE.Vector3(0, 0, 0.05)),
+      // 나사의 바깥쪽에 띄운다. 은색 너트는 흰색 손잡이 아래에 띄워 둘 다 보이게 한다
+      at: () => rig.node(k).localToWorld(new THREE.Vector3(0, 0, k === 'k_center_nut' ? -0.085 : 0.05)),
     })));
   }
 }

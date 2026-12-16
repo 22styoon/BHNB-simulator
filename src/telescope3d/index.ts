@@ -1,5 +1,6 @@
 // 망원경 조립(3D): 모듈 B의 탭 하나. 부품을 끼우고(조립하기), 하는 일을 읽고(살펴보기), 두 축을 움직여 본다(움직이기).
-// 모형과 조립 규칙은 따로 만든 프로젝트 BHNB-telescope3d(6bba337)에서 가져왔다. 모형을 고치려면 그쪽의 CAD에서 다시 뽑는다.
+// 모형과 조립 규칙은 따로 만든 프로젝트 BHNB-telescope3d와 같다. 모형을 고치려면 그쪽의 CAD에서 다시 뽑는다.
+// 부품 이름, 순서, 나사는 '별 헤는 밤 실습용 망원경 학생 매뉴얼'(2026.01)을 따른다.
 import type { LabPage } from '../modules/types';
 import { App, VIEWS, type Mode, type ModeName } from './app';
 import { BuildMode, type Progress } from './build-mode';

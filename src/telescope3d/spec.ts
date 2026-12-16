@@ -10,9 +10,10 @@ export interface NodeMass {
 export const C = data.constants;
 export const MASSES = data.nodes as unknown as Record<string, NodeMass>;
 
+/** 조립하는 순서. '별 헤는 밤 실습용 망원경 학생 매뉴얼'(2026.01)을 따른다 */
 export const PART_IDS = [
-  'p_tripod', 'p_tray', 'p_mount', 'p_bolt', 'p_slow_ra', 'p_slow_dec', 'p_cw_shaft',
-  'p_counterweight', 'p_cw_cap', 'p_rings', 'p_tube', 'p_finder', 'p_diagonal', 'p_eyepiece',
+  'p_tripod', 'p_mount', 'p_tray', 'p_center_shaft', 'p_cw_shaft', 'p_counterweight', 'p_cw_cap',
+  'p_tube', 'p_diagonal', 'p_eyepiece', 'p_finder', 'p_slow_ra', 'p_slow_dec',
 ] as const;
 export type PartId = (typeof PART_IDS)[number];
 

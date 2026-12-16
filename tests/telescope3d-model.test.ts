@@ -16,7 +16,7 @@ describe('3D 망원경 모형', () => {
   it('glb 파일이고 부품, 축, 경첩, 나사 마디가 모두 있다', () => {
     expect(view.getUint32(0, true)).toBe(0x46546c67);
     const need = ['telescope', ...PART_IDS, 'j_az', 'j_alt', 'j_ra', 'j_dec', 'j_focus', 'j_focus_knob', 's_jack_n', 's_jack_s', 's_az_e', 's_az_w',
-      'h_leg_1', 'h_leg_2', 'h_leg_3', 'h_ring_f', 'h_ring_r', ...PART_IDS.flatMap((id) => RULES[id].screws ?? [])];
+      'h_leg_1', 'h_leg_2', 'h_leg_3', 's_leg_1', 's_leg_2', 's_leg_3', ...PART_IDS.flatMap((id) => RULES[id].screws ?? [])];
     expect(need.filter((n) => !names.has(n))).toEqual([]);
     expect(Object.keys(MASSES).filter((n) => !names.has(n))).toEqual([]);
   });
@@ -25,6 +25,7 @@ describe('3D 망원경 모형', () => {
     for (const id of PART_IDS) {
       expect(INFO[id].role.length, id).toBeGreaterThan(5);
       expect(partMass(id), id).toBeGreaterThan(0);
+      expect(!!INFO[id].tighten, id).toBe(!!RULES[id].screws);
     }
     const parts = new Set([...names].map((n) => n.split('__')[0]));
     expect(Object.keys(FEATURES).filter((k) => !parts.has(k))).toEqual([]);

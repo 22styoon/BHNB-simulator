@@ -114,13 +114,13 @@ export class MotionMode implements Mode {
     this.update();
     this.app.stage.draw();
   }
-  /** 봉(적경) 또는 경통(적위)을 수평으로 두고 클램프를 푼다 */
+  /** 봉(적경) 또는 경통(적위)을 수평으로 두고 고정레버를 푼다 */
   private async release(axis: 'ra' | 'dec'): Promise<void> {
     const { lat } = this.app.rig.pose;
     const ok = await this.goTo(axis === 'ra' ? { ra: 90, dec: 0 } : { ra: 90, dec: -lat }, 1200);
     if (!ok) return;
     this.free = { axis, speed: 0, still: 0, moved: false };
-    this.app.notice(`${axis === 'ra' ? '적경' : '적위'} 클램프를 풀었습니다.`, 'info', 2000);
+    this.app.notice(`${axis === 'ra' ? '적경축' : '적위축'} 고정레버를 풀었습니다.`, 'info', 2000);
     this.app.stage.draw();
   }
   private tick(dt: number): boolean {
@@ -175,7 +175,7 @@ export class MotionMode implements Mode {
   private verdict(f: Free): void {
     const b = this.app.rig.balance()[f.axis];
     if (Math.abs(b) < BALANCED) this.app.notice('손을 놓아도 움직이지 않습니다. 균형이 맞았습니다.', 'good', 5000);
-    else if (f.axis === 'ra') this.app.notice(b > 0 ? '추 쪽이 내려갔습니다. 추를 가대 쪽으로 당기세요.' : '경통 쪽이 내려갔습니다. 추를 봉 끝 쪽으로 미세요.', 'warn', 6000);
+    else if (f.axis === 'ra') this.app.notice(b > 0 ? '추 쪽이 내려갔습니다. 추를 가대 쪽으로 당기세요.' : '경통 쪽이 내려갔습니다. 추를 추봉 끝 쪽으로 미세요.', 'warn', 6000);
     else this.app.notice(b > 0 ? '경통 앞쪽이 내려갔습니다. 경통을 뒤로 미세요.' : '접안부 쪽이 내려갔습니다. 경통을 앞으로 미세요.', 'warn', 6000);
   }
 
@@ -219,16 +219,16 @@ export class MotionMode implements Mode {
 
       h('section', { id: 's-balance' },
         h('h3', {}, '1. 균형 맞추기'),
-        h('p', { class: 'hint' }, '추와 경통을 옮긴 다음 클램프를 풀어 봅니다. 움직이지 않으면 성공입니다.'),
-        this.slider('cw', '균형추 위치', C.CW_MIN, C.CW_MAX, 1),
+        h('p', { class: 'hint' }, '추는 추봉을 따라, 경통은 밴드째 안장 위에서 옮깁니다. 그다음 고정레버를 풀어 움직이지 않으면 성공입니다.'),
+        this.slider('cw', '추 위치', C.CW_MIN, C.CW_MAX, 1),
         gauge('g-ra', '경통', '추'),
         say('b-ra'),
         this.slider('slide', '경통 앞뒤', -C.TUBE_SLIDE, C.TUBE_SLIDE, 1),
         gauge('g-dec', '접안부', '앞쪽'),
         say('b-dec'),
         h('div', { class: 'actions' },
-          h('button', { id: 'free-ra', onclick: () => void this.release('ra') }, '적경 클램프 풀기'),
-          h('button', { id: 'free-dec', onclick: () => void this.release('dec') }, '적위 클램프 풀기'))),
+          h('button', { id: 'free-ra', onclick: () => void this.release('ra') }, '적경축 레버 풀기'),
+          h('button', { id: 'free-dec', onclick: () => void this.release('dec') }, '적위축 레버 풀기'))),
 
       h('section', { id: 's-polar' },
         h('h3', {}, '2. 극축 맞추기'),
@@ -309,7 +309,7 @@ export class MotionMode implements Mode {
 
     const near = rig.clearance();
     out.hit.textContent = Math.min(near.tube, near.cw) < 0
-      ? `${near.tube < near.cw ? '경통이' : '균형추가'} 삼각대나 가대에 닿는 자세입니다. 실제라면 여기서 멈춰야 합니다.`
+      ? `${near.tube < near.cw ? '경통이' : '추가'} 삼각대나 가대에 닿는 자세입니다. 실제라면 여기서 멈춰야 합니다.`
       : real.alt < 0 ? '경통이 지평선 아래를 향하고 있습니다.' : '';
     out.hit.classList.toggle('warn', !!out.hit.textContent);
 
