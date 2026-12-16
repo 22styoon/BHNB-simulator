@@ -1,0 +1,15 @@
+// 인터넷 수업 서버의 배포 설정. 올리는 법은 docs/online-class.md
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "bhnb-class",
+  // scripts/build-cloud.mjs가 cloud/worker.ts를 묶어 만든다 (교사용 풀이가 들어갈 수 있어 깃에 올리지 않는다)
+  "main": "dist/worker.js",
+  "no_bundle": true,
+  "compatibility_date": "2026-12-01",
+  "durable_objects": { "bindings": [{ "name": "CLASS", "class_name": "ClassRoom" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ClassRoom"] }],
+  // 강사 암호를 마구 넣어 보는 것을 막는다: 한 곳에서 1분에 30번 (학교는 모두가 주소 하나를 함께 쓴다)
+  "ratelimits": [{ "name": "OPEN_LIMIT", "namespace_id": "8027", "simple": { "limit": 30, "period": 60 } }],
+  // 오류만 남긴다. 요청 기록에는 학생의 접속 주소(IP)와 수업 코드가 들어가므로 끈다
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } }
+}

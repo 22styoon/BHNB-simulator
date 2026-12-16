@@ -71,6 +71,12 @@ export class MissionController {
   readonly runs: RunStore;
   /** [수업 모드] 수업에 들어올 때 쓴 이름. 있으면 시작 화면에서 이름을 묻지 않는다 */
   learner: string | null = null;
+  /** [수업 모드] 다른 수업에서 쓴 기록인가. 이름이 같아도 다른 학생의 것일 수 있어 보이지도 이어서 하지도 않는다 */
+  foreign: (runId: string) => boolean = () => false;
+  private ownRuns(learner: string): MissionRun[] {
+    const a = this.active;
+    return a ? this.runs.forLearner(a.mission.id, learner).filter((r) => !this.foreign(r.runId)) : [];
+  }
   setLearner(learner: string | null): void {
     if (learner === this.learner) return;
     this.learner = learner;
@@ -131,18 +137,17 @@ export class MissionController {
   inProgressFor(learner: string): MissionRun | null {
     const a = this.active;
     if (!a || !normName(learner)) return null;
-    const list = this.runs.forLearner(a.mission.id, learner).filter((r) => r.status === 'in-progress' && r.missionVersion === a.mission.version);
+    const list = this.ownRuns(learner).filter((r) => r.status === 'in-progress' && r.missionVersion === a.mission.version);
     return list[list.length - 1] ?? null;
   }
   completedFor(learner: string): boolean {
-    const a = this.active;
-    return !!a && this.runs.forLearner(a.mission.id, learner).some((r) => r.status === 'completed');
+    return this.ownRuns(learner).some((r) => r.status === 'completed');
   }
   /** 이 학생의 이 미션 기록 전부 (내보내기용) */
   learnerRuns(): MissionRun[] {
     const a = this.active;
     if (!a?.run) return [];
-    return this.runs.forLearner(a.mission.id, a.run.learner);
+    return this.ownRuns(a.run.learner);
   }
 
   // ---------- 진입·종료 ----------
@@ -273,14 +278,14 @@ export class MissionController {
     const a = this.active;
     const name = normName(learner).slice(0, 20);
     if (!a || !name) return;
-    for (const old of this.runs.forLearner(a.mission.id, name)) {
+    for (const old of this.ownRuns(name)) {
       if (old.status === 'in-progress') {
         old.status = 'abandoned';
         old.updatedAt = nowIso();
         this.runs.put(old);
       }
     }
-    const attempt = this.runs.forLearner(a.mission.id, name).length + 1;
+    const attempt = this.ownRuns(name).length + 1;
     a.run = newRun(a.mission, a.cond, name, attempt, this.host.sessionId, this.host.appVersion);
     this.writeSession();
     this.event('begin');
@@ -291,7 +296,7 @@ export class MissionController {
   resume(runId: string): void {
     const a = this.active;
     const r = this.runs.get(runId);
-    if (!a || !r || r.missionId !== a.mission.id || r.status !== 'in-progress') return;
+    if (!a || !r || r.missionId !== a.mission.id || r.status !== 'in-progress' || this.foreign(runId)) return;
     // 저장(save)이 기록의 단계를 지금 화면 단계로 덮어쓰므로, 이어 갈 단계를 먼저 정해 둔다
     const target = r.stageId === 'intro' ? a.mission.stages[1].id : r.stageId;
     a.run = r;

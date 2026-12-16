@@ -262,7 +262,8 @@
       "label": "기록",
       "view": { "stars": "all", "targets": ["A", "B"], "select": "A", "arcs": "both", "tint": "none", "hover": "full", "pointer": "pick", "revealNames": ["A", "B"], "bodies": true, "starNames": true, "resetView": false },
       "title": "나의 미션 기록",
-      "note": "기록은 이 컴퓨터에만 저장돼요. [선생님께 낼 파일 저장]을 눌러 그 파일을 선생님께 내 주세요. 이제 다른 별도 눌러서 두 좌표를 살펴볼 수 있어요."
+      "note": "기록은 이 컴퓨터에만 저장돼요. [선생님께 낼 파일 저장]을 눌러 그 파일을 선생님께 내 주세요. 이제 다른 별도 눌러서 두 좌표를 살펴볼 수 있어요.",
+      "classNote": "이제 다른 별도 눌러서 두 좌표를 살펴볼 수 있어요."
     }
   ],
   "leakWords": {

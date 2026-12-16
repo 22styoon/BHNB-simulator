@@ -6,6 +6,8 @@ import type { MissionRun, Reading, RunStatus, Side, StepRecord, Verdict } from '
 export const PROTOCOL = 1;
 /** 학생 화면이 소식을 보내는 간격 */
 export const BEAT_MS = 3000;
+/** 인터넷 수업에서 실시간 연결(WebSocket)이 막혀 요청을 하나씩 보낼 때의 간격. 서버의 하루 한도를 아낀다 */
+export const SLOW_BEAT_MS = 9000;
 export const NAME_MAX = 12;
 export const GROUP_MAX = 20;
 /** 이만큼 조작이 없으면 '멈춤'으로 본다 */
@@ -25,6 +27,8 @@ export interface ClassInfo {
   paused: boolean;
   /** [모두에게 열기]를 누른 횟수. 늘어나면 학생 화면이 activity로 옮겨 간다 */
   openRev: number;
+  /** 새로 들어오는 학생을 막음 (이미 들어온 학생은 다시 들어올 수 있다) */
+  closed?: boolean;
 }
 
 export interface DeviceInfo {
@@ -47,6 +51,8 @@ export interface JoinRequest {
 export interface JoinResponse {
   token: string;
   cls: ClassInfo;
+  /** 서버가 켜질 때마다 바뀐다 */
+  epoch: string;
 }
 
 export interface BeatRequest {
@@ -65,10 +71,27 @@ export interface BeatResponse {
   cls: ClassInfo;
   /** 선생님이 확인한 도움 요청 번호 */
   helpCleared: number;
+  /** 도우러 가는 사람 */
+  helpBy: string;
+  /** 서버가 켜질 때마다 바뀐다. 바뀌면 학생 화면이 기록을 처음부터 다시 보낸다 (저장하기 전에 꺼졌어도 잃지 않게) */
+  epoch: string;
 }
 
 /** 서버가 거절한 까닭. 학생 화면이 문구를 정한다 */
-export type ApiError = 'bad-request' | 'bad-name' | 'name-in-use' | 'class-full' | 'old-app' | 'unknown-student' | 'bad-pin' | 'too-many-tries' | 'unauthorized' | 'not-found' | 'too-large';
+export type ApiError = 'bad-request' | 'bad-name' | 'name-in-use' | 'class-full' | 'old-app' | 'unknown-student' | 'bad-pin' | 'too-many-tries' | 'unauthorized' | 'not-found' | 'too-large'
+  /** 새 학생을 받지 않는 중 */
+  | 'entry-closed'
+  // ---- 인터넷 수업 ----
+  /** 그 코드의 수업이 없거나 끝났다 */
+  | 'no-class'
+  /** 강사 암호나 조교 코드가 틀렸다 */
+  | 'bad-pass'
+  /** 강사만 할 수 있는 일 */
+  | 'lead-only'
+  /** 서버에 강사 암호를 아직 정하지 않았다 */
+  | 'not-ready'
+  /** 마지막으로 받아 간 뒤에 새 기록이 들어왔다 (수업을 마치기 전에 다시 저장해야 한다) */
+  | 'changed';
 
 // ---------- 관리자 페이지 ----------
 
@@ -91,6 +114,8 @@ export interface StudentView {
   idleSec: number;
   help: boolean;
   helpAt: number;
+  /** 도우러 가는 사람. 없으면 빈 글 */
+  helpBy: string;
   /** 지금 단계에 들어온 때 (서버 시계) */
   stageSince: number;
   device: DeviceInfo | null;
@@ -114,6 +139,73 @@ export interface AdminState {
   records: StudentRecords[];
   addresses: string[];
   app: string;
+  /** 인터넷 수업일 때만 */
+  online?: OnlineInfo;
+}
+
+// ---------- 인터넷 수업: 수업 코드, 강사와 조교 ----------
+
+/** lead: 강사, assistant: 조교. 조교는 기록을 지우거나 학생을 빼거나 수업을 마칠 수 없다 */
+export type StaffRole = 'lead' | 'assistant';
+export const ROLE_KO: Record<StaffRole, string> = { lead: '강사', assistant: '조교' };
+
+export interface StaffView {
+  id: string;
+  name: string;
+  role: StaffRole;
+  joinedAt: number;
+  lastSeen: number;
+}
+/** 누가 무엇을 했는지 */
+export interface LogEntry {
+  at: number;
+  by: string;
+  text: string;
+}
+export interface OnlineInfo {
+  code: string;
+  me: { id: string; name: string; role: StaffRole };
+  staff: StaffView[];
+  log: LogEntry[];
+  /** 조교가 들어올 때 쓰는 코드. 강사에게만 준다 */
+  assistantKey: string | null;
+  /** 아무도 쓰지 않으면 저절로 지워지는 때 */
+  expiresAt: number;
+}
+export interface StaffSession {
+  token: string;
+  role: StaffRole;
+  name: string;
+}
+export interface NewClass extends StaffSession {
+  code: string;
+}
+
+/** 관리자 페이지가 이 탭에 두는 열쇠와 수업 코드의 이름. 수업 화면에 다녀와도 다시 로그인하지 않는다 */
+export const STAFF_KEY = 'bhnb.admin.key';
+export const STAFF_CODE = 'bhnb.admin.code';
+
+/** 학생이 친 수업 코드. 띄어 쓰거나 전각 숫자로 쳐도 받는다. 여덟 자리가 아니면 빈 글 */
+export function cleanCode(v: unknown): string {
+  if (typeof v !== 'string') return '';
+  const digits = v.normalize('NFKC').replace(/[\s-]/g, '');
+  return /^\d{8}$/.test(digits) ? digits : '';
+}
+/** '4827 1936' */
+export const showCode = (code: string): string => `${code.slice(0, 4)} ${code.slice(4)}`;
+/** 조교 코드: 헷갈리는 글자(0·O, 1·I·L)를 뺐다 */
+export const KEY_LETTERS = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
+export const cleanKey = (v: unknown): string => (typeof v === 'string' ? v.normalize('NFKC').toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 40) : '');
+export const showKey = (key: string): string => key.match(/.{1,4}/g)?.join('-') ?? '';
+export interface Invite {
+  code: string;
+  key: string;
+}
+/** 조교에게 보낸 링크의 #c=코드&k=열쇠 */
+export function readInvite(hash: string): Invite | null {
+  const q = new URLSearchParams(hash.replace(/^#/, ''));
+  const code = cleanCode(q.get('c'));
+  return code ? { code, key: q.get('k') ?? '' } : null;
 }
 
 /** 근거 선택 유형(진단 코드) 풀이. 서버가 관리자에게만 준다 */

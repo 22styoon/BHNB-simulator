@@ -17,12 +17,16 @@
       <p id="login-problem" role="alert"></p>
     </form>
 
+    <section id="gate" hidden></section>
+
     <div id="app" hidden>
       <header>
         <strong class="brand">수업 관리</strong>
         <label class="title"><span class="sr-only">수업 이름</span><input id="class-title" maxlength="40" placeholder="수업 이름 (예: 4회차 적도좌표계)" autocomplete="off" /></label>
         <button id="address" class="address" type="button" title="프로젝터에 크게 보이기"></button>
         <label class="check"><input id="hide-names" type="checkbox" /> 이름 가리기</label>
+        <span id="staff" class="staff" hidden></span>
+        <a id="to-lesson" class="to-lesson" href="../" title="수업은 그대로 열려 있습니다. 첫 화면의 [수업 관리로 돌아가기]로 되돌아옵니다" hidden>수업 화면으로</a>
       </header>
 
       <section class="control" aria-label="수업 조작">

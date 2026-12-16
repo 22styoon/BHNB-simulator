@@ -7,8 +7,8 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { gzipSync } from 'node:zlib';
-import { isActivity } from '../src/classroom/activities';
 import { parseRoster, readImport, type AdminState, type ApiError, type TeacherNotes } from '../src/classroom/protocol';
+import { markClass, studentFileConfig } from '../src/classroom/mark';
 import { Room, RoomError } from './room';
 import type { Storage } from './storage';
 
@@ -18,7 +18,7 @@ const TYPES: Record<string, string> = {
 };
 const STATUS: Record<ApiError, number> = {
   'bad-request': 400, 'bad-name': 400, 'old-app': 400, 'name-in-use': 409, 'class-full': 409, 'unknown-student': 401, 'bad-pin': 401, unauthorized: 401,
-  'too-many-tries': 429, 'not-found': 404, 'too-large': 413,
+  'too-many-tries': 429, 'not-found': 404, 'too-large': 413, 'entry-closed': 403, 'no-class': 404, 'bad-pass': 401, 'lead-only': 403, 'not-ready': 503, changed: 409,
 };
 const STUDENT_LIMIT = 3 * 1024 * 1024;
 const ADMIN_LIMIT = 48 * 1024 * 1024;
@@ -44,14 +44,6 @@ interface Asset {
   fixed: boolean;
 }
 
-const escapeAttr = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-/** 학생 화면에 '수업용'이라는 표시를 넣는다 (src/classroom/class-ui.ts의 readConfig가 읽는다) */
-export function markClass(html: string, config: object): string {
-  const meta = `<meta name="bhnb-class" content="${escapeAttr(JSON.stringify(config))}" />`;
-  const out = html.replace(/<meta charset="UTF-8" \/>/i, (m) => `${m}\n    ${meta}`);
-  if (out === html) throw new Error('index.html에서 수업 표시를 넣을 자리를 찾지 못했습니다.');
-  return out;
-}
 
 function readAssets(dir: string, prefix: string, into: Map<string, Asset>): void {
   for (const e of readdirSync(dir, { withFileTypes: true })) {
@@ -146,9 +138,7 @@ export function createClassServer(o: HttpOptions): Server {
   /** 서버 없이 쓰는 학생용 파일: 한 파일짜리 앱에 활동과 잠금을 적어 넣는다 */
   function studentFile(body: Record<string, unknown>): Buffer {
     if (!existsSync(single)) throw new RoomError('not-found');
-    const activity = isActivity(body.activity) ? body.activity : null;
-    const config = { mode: 'file', title: String(body.title ?? '').slice(0, 40), activity, locked: activity !== null && body.locked === true };
-    return Buffer.from(markClass(readFileSync(single, 'utf8'), config));
+    return Buffer.from(markClass(readFileSync(single, 'utf8'), studentFileConfig(body)));
   }
 
   const common = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'x-frame-options': 'SAMEORIGIN' };

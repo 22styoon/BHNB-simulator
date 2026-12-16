@@ -24,7 +24,8 @@ import { createModuleC } from './modules/module-c';
 import { createModuleD } from './modules/module-d';
 import type { ModuleController } from './modules/types';
 import { HOME, activityLabel } from './classroom/activities';
-import { readConfig, setupClassroom, type Classroom } from './classroom/class-ui';
+import { STAFF_CODE, STAFF_KEY, cleanCode } from './classroom/protocol';
+import { ONLINE, readConfig, setupClassroom, type Classroom } from './classroom/class-ui';
 import { setupAppInstall } from './ui/app-install';
 import { version as appVersion } from '../package.json';
 import { MissionController } from './education/mission-controller';
@@ -128,7 +129,7 @@ function showHelp(forTeacher = false): void {
 }
 const home = setupHome($<HTMLDialogElement>('home'), {
   go: (screen) => goTo(screen),
-  join: (group, name) => classroom!.join(group, name),
+  join: (group, name, code) => classroom!.join(group, name, code),
   student: () => {
     const c = classroom?.client;
     if (!c?.joined) return null;
@@ -138,6 +139,10 @@ const home = setupHome($<HTMLDialogElement>('home'), {
       note: c.serverMode ? (c.online ? '선생님과 연결됐어요. 활동을 고르세요.' : '연결이 끊겼어요. 그대로 해도 돼요.')
         : n ? `기록 ${n}개가 이 컴퓨터에 있어요. 끝날 때 파일로 저장해 선생님께 내세요.` : '이제 활동을 고르세요. 기록은 이 컴퓨터에 모여요.',
     };
+  },
+  last: () => {
+    const c = classroom?.client;
+    return c && !c.joined && c.name ? { group: c.group, name: c.name, code: c.code } : null;
   },
   saveFile: () => classroom!.saveFile(),
   leave: () => classroom!.leave(),
@@ -149,6 +154,9 @@ const home = setupHome($<HTMLDialogElement>('home'), {
   help: showHelp,
   toggled: () => updateHash(),
   persistent: localStore.persistent,
+  // 관리자 페이지는 이 앱 옆(admin/)에 있다. 파일로 연 앱에는 없다
+  staffUrl: ONLINE && classConfig.mode === 'web' && location.protocol !== 'file:' ? './admin/' : null,
+  staffCode: () => (sessionStore.store.getItem(STAFF_KEY) ? cleanCode(sessionStore.store.getItem(STAFF_CODE)) : ''),
 });
 function openHome(atStart = false): void {
   if (!allowed(HOME)) return classroom!.refuse();
@@ -739,6 +747,10 @@ state.clock.onChange(() => updateSnapshot(state));
 if (classConfig.mode !== 'web') $('offline-file').hidden = true;
 else setupAppInstall($<HTMLButtonElement>('install-app'), $<HTMLAnchorElement>('offline-file'));
 $('app-version').textContent = `버전 ${__BUILD__}`;
+if (ONLINE && classConfig.mode === 'web') {
+  document.querySelectorAll<HTMLElement>('[data-online]').forEach((x) => (x.hidden = location.protocol === 'file:'));
+  document.querySelectorAll<HTMLElement>('[data-offline]').forEach((x) => (x.hidden = true));
+}
 
 let last = performance.now();
 let readoutTimer = 0;
@@ -873,6 +885,7 @@ classroom = setupClassroom(classConfig, {
     syncLocks();
   },
   home: () => landing && openHome(true),
+  front: () => openHome(true),
   forget: () => {
     landing = true;
     localStore.store.removeItem(BUILD_SAVE);
@@ -886,7 +899,7 @@ classroom.client.onChange(() => {
   // 마지막 화면의 '보냈어요'는 전송이 끝나면 바뀐다
   if (missions.stage?.kind === 'record') missionPanel.sync();
 });
-if (landing && classConfig.mode === 'web' && !classConfig.required) openHome(true);
+if (landing && classConfig.mode === 'web' && !classConfig.required && !classConfig.code) openHome(true);
 
 /** [수업 모드] 잠긴 활동과 관계없는 모듈·미션 버튼을 끈다 */
 function syncLocks(): void {

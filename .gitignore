@@ -7,3 +7,6 @@ release
 # 정답과 지도 자료는 비공개 저장소 BHNB-teacher에만 둔다
 teacher-notes*.json
 teacher-guide-*
+cloud/dist
+.wrangler
+.dev.vars*

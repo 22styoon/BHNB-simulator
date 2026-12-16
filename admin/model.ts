@@ -82,7 +82,7 @@ export function rowView(s: Student, now: number): RowView {
   let flagText = '';
   if (p === 'left') flagText = '나감';
   else if (p === 'file') flagText = '파일로 받음';
-  else if (s.help) [flag, flagText] = ['help', `도움 요청 ${duration(now - s.helpAt)}`];
+  else if (s.help) [flag, flagText] = ['help', `도움 요청 ${duration(now - s.helpAt)}${s.helpBy ? ` · ${s.helpBy} 가는 중` : ''}`];
   else if (p === 'lost') [flag, flagText] = ['lost', `연결 끊김 ${duration(now - s.lastSeen)}`];
   else if (p === 'away') [flag, flagText] = ['away', '다른 창 보는 중'];
   else if (idleMs >= IDLE_SEC * 1000 && !done) [flag, flagText] = ['idle', `조작 없음 ${duration(idleMs)}`];

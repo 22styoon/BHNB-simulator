@@ -32,7 +32,8 @@ for (const p of [join(teacher, 'app'), join(teacher, 'admin'), join(teacher, '�
 mkdirSync(student, { recursive: true });
 mkdirSync(teacher, { recursive: true });
 
-const define = { __BUILD__: JSON.stringify(label) };
+// 교실 안의 수업 서버로 쓰는 관리자 페이지는 인터넷 수업 서버를 모른다
+const define = { __BUILD__: JSON.stringify(label), __CLASS_SERVER__: '""' };
 await build({
   configFile: false, root: at('admin'), base: './', logLevel: 'warn', define,
   build: { outDir: join(teacher, 'admin'), emptyOutDir: true, chunkSizeWarningLimit: 2000 },
@@ -41,7 +42,8 @@ await build({
   configFile: false, root, logLevel: 'warn', define, publicDir: false,
   build: { ssr: 'server/main.ts', outDir: teacher, emptyOutDir: false, target: 'node18', rolldownOptions: { output: { entryFileNames: 'server.mjs' } } },
 });
-cpSync(dist, join(teacher, 'app'), { recursive: true });
+// 웹에 올리는 관리자 페이지(dist/admin)는 빼고 앱만
+cpSync(dist, join(teacher, 'app'), { recursive: true, filter: (f) => f !== join(dist, 'admin') });
 
 // ---------- 학생용 ----------
 const studentHtml = '별헤는밤-가상천문대.html';

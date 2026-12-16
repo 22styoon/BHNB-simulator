@@ -1,19 +1,23 @@
 {
   "name": "bhnb-simulator",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "license": "MIT",
   "type": "module",
   "description": "가상 천문대 · 천문 현상, 망원경 광학, 천체 사진과 측광 실습",
   "scripts": {
     "dev": "vite",
-    "build": "npm run typecheck && vite build && node scripts/build-single.mjs",
+    "build": "npm run typecheck && vite build && node scripts/build-single.mjs && node scripts/build-web-admin.mjs",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit && tsc -p tsconfig.server.json",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.server.json && tsc -p tsconfig.cloud.json",
     "test": "vitest run",
     "build:classroom": "npm run build && node scripts/build-classroom.mjs",
     "class": "node release/교사용/server.mjs",
-    "check:classroom": "node scripts/check-classroom.mjs"
+    "check:classroom": "node scripts/check-classroom.mjs",
+    "build:cloud": "node scripts/build-cloud.mjs",
+    "class:dev": "npm run build:cloud && wrangler dev -c cloud/wrangler.jsonc",
+    "class:deploy": "npm run build:cloud && wrangler deploy -c cloud/wrangler.jsonc",
+    "check:online": "node scripts/check-online.mjs"
   },
   "dependencies": {
     "astronomy-engine": "^2.1.19",
@@ -22,6 +26,7 @@
     "world-atlas": "^2.0.2"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261214.1",
     "@types/node": "^26.6.12",
     "@types/three": "^0.187.0",
     "@types/topojson-client": "^3.1.5",
@@ -29,6 +34,7 @@
     "puppeteer-core": "^26.2.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.2",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wrangler": "^4.174.0"
   }
 }

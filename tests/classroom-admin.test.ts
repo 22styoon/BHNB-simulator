@@ -8,7 +8,7 @@ import { sampleRun } from './class-fixture';
 
 const NOW = 100_000_000;
 const view = (id: string, group: number | null, name: string, patch: Partial<StudentView> = {}): StudentView => ({
-  id, group, name, source: 'live', joinedAt: 0, lastSeen: NOW, left: false, screen: 'mission/coord-01', hidden: false, idleSec: 0, help: false, helpAt: 0, stageSince: NOW, device: null, ...patch,
+  id, group, name, source: 'live', joinedAt: 0, lastSeen: NOW, left: false, screen: 'mission/coord-01', hidden: false, idleSec: 0, help: false, helpAt: 0, helpBy: '', stageSince: NOW, device: null, ...patch,
 });
 const student = (id: string, group: number | null, name: string, runs: MissionRun[] = [], patch: Partial<StudentView> = {}, labs: LabRecord[] = []): Student => ({ ...view(id, group, name, patch), runs, labs });
 const lab = (patch: Partial<LabRecord> = {}): LabRecord => ({

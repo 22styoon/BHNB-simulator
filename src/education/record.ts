@@ -84,11 +84,11 @@ export class RunStore {
     return this.all().filter((r) => normName(r.learner) === name);
   }
 
-  /** 수업을 마친 학생이 공용 노트북에서 자기 기록을 지울 때 */
-  removeLearner(learner: string): void {
+  /** 수업을 마친 학생이 공용 노트북에서 자기 기록을 지울 때. keep이 참인 것은 남긴다 (아직 보내지 못한 다른 수업의 기록) */
+  removeLearner(learner: string, keep: (id: string) => boolean = () => false): void {
     const name = normName(learner);
     try {
-      this.store.setItem(RUNS_KEY, JSON.stringify(this.all().filter((r) => normName(r.learner) !== name)));
+      this.store.setItem(RUNS_KEY, JSON.stringify(this.all().filter((r) => normName(r.learner) !== name || keep(r.runId))));
     } catch {
       /* 저장소를 쓸 수 없으면 지울 것도 없다 */
     }

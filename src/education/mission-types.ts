@@ -176,6 +176,8 @@ export interface RecordStage {
   view: StageView;
   title: string;
   note: string;
+  /** [수업 모드] 기록이 어디로 가는지는 화면이 따로 알리므로, 저장과 제출 이야기를 뺀 안내 */
+  classNote?: string;
 }
 
 export type Stage = IntroStage | PredictStage | ExperimentStage | VerifyStage | ReflectStage | TransferStage | ConcludeStage | RecordStage;

@@ -54,6 +54,9 @@ body[data-class] .modules button:disabled { opacity: .35; }
   border-radius: 3px;
   padding: 6px 10px;
 }
+.cls-gate .cls-code { margin-top: 14px; }
+.cls-gate .cls-code input { font: 600 24px var(--mono); letter-spacing: .08em; text-align: center; }
+.cls-gate .cls-code small { font-size: 13px; }
 .cls-gate .cls-problem { color: var(--copper); font-weight: 600; min-height: 1.75em; }
 .cls-gate button.primary, .cls-bye button.primary { background: var(--accent); color: white; border: 0; font-weight: 700; }
 .cls-gate button.primary { width: 100%; min-height: 46px; font-size: 17px; margin-bottom: 12px; }

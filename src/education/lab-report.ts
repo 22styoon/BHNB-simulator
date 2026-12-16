@@ -71,6 +71,8 @@ export class LabStore {
   put(learner: string, draft: LabDraft, now = new Date()): boolean {
     const list = this.all();
     const i = list.findIndex((r) => r.recordId === draft.recordId);
+    // 앞 학생이 하던 실습이 화면에 남아 있어도 다음 학생의 기록으로 바꾸지 않는다
+    if (i >= 0 && normName(list[i].learner) !== normName(learner)) return false;
     if (i >= 0 && sameDraft(list[i], draft)) return false;
     const at = now.toISOString();
     const rec: LabRecord = { format: 'bhnb-lab-record', formatVersion: 1, learner, startedAt: i >= 0 ? list[i].startedAt : at, ...draft, updatedAt: at };
@@ -84,8 +86,8 @@ export class LabStore {
     return this.all().filter((r) => normName(r.learner) === name);
   }
 
-  removeLearner(learner: string): void {
+  removeLearner(learner: string, keep: (id: string) => boolean = () => false): void {
     const name = normName(learner);
-    this.save(this.all().filter((r) => normName(r.learner) !== name));
+    this.save(this.all().filter((r) => normName(r.learner) !== name || keep(r.recordId)));
   }
 }

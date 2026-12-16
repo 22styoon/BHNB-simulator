@@ -16,3 +16,10 @@ export function buildLabel() {
     return version;
   }
 }
+
+/** 인터넷 수업 서버의 주소. 정하지 않으면 빈 글이고, 앱에 수업 코드 칸이 나오지 않는다 (docs/online-class.md) */
+export function classServer() {
+  const url = (process.env.BHNB_CLASS_SERVER ?? '').trim().replace(/\/+$/, '');
+  if (url && !/^https?:\/\/[^/]+$/.test(url)) throw new Error(`BHNB_CLASS_SERVER는 https://이름.workers.dev 처럼 씁니다: ${url}`);
+  return url;
+}

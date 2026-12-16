@@ -467,7 +467,7 @@ export function setupMissionPanel(ctl: MissionController, skyView: SkyView, deps
         ),
       ),
       h('div', { class: 'm-goal' }, h('b', {}, '이 미션의 목표 '), m.goal),
-      para(st.note, 'hint'),
+      para(deps.sentNote() === null ? st.note : st.classNote ?? '', 'hint'),
     );
     const msg = h('p', { class: 'hint', 'aria-live': 'polite' });
     const learnerRuns = () => ctl.learnerRuns();

@@ -32,6 +32,10 @@ jobs:
       - name: 천체 계산 테스트
         run: npm test
       - name: 빌드 (웹용 + 파일 한 개짜리 HTML)
+        # 저장소 Settings → Secrets and variables → Actions → Variables의 CLASS_SERVER.
+        # 정하면 수업 코드 칸과 관리자 페이지(admin/)가 생긴다 (docs/online-class.md)
+        env:
+          BHNB_CLASS_SERVER: ${{ vars.CLASS_SERVER }}
         run: npm run build
       - name: 파일 한 개짜리 HTML 보관
         uses: actions/upload-artifact@v4

@@ -57,6 +57,8 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== self.location.origin) return;
+  // 관리자 페이지는 인터넷이 있어야 쓰는 것이라 저장해 두지 않는다 (옛 화면이 열리지 않게)
+  if (url.pathname.startsWith(new URL('./admin/', self.registration.scope).pathname)) return;
 
   if (req.mode === 'navigate') {
     const shell = isShell(url);

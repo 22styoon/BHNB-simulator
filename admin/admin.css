@@ -46,6 +46,28 @@ input[type=checkbox] { width: 17px; height: 17px; margin: 0; accent-color: var(-
 #pin { font: 600 26px Consolas, monospace; letter-spacing: .3em; text-align: center; min-height: 52px; background: #fff; }
 #login-problem { color: var(--copper); font-weight: 600; min-height: 1.5em; }
 
+/* 인터넷 수업: 들어가기와 새 수업 열기 */
+#gate { width: min(760px, calc(100vw - 32px)); margin: 10vh auto 40px; display: grid; gap: 14px; }
+#gate h1 { font-size: 26px; letter-spacing: -.04em; }
+#gate .problem { color: var(--copper); font-weight: 600; min-height: 1.5em; }
+#gate .gates { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 18px; align-items: start; }
+#gate form { display: grid; gap: 12px; padding: 24px; background: var(--card); border: 1px solid var(--line); border-radius: 6px; }
+#gate form:only-child { max-width: 400px; }
+#gate label { display: grid; gap: 4px; color: var(--muted); font-size: 13px; }
+#gate input { min-height: 42px; font-size: 16px; color: var(--ink); background: #fff; }
+#gate #in-code, #gate .code { font: 600 22px Consolas, monospace; letter-spacing: .08em; }
+#gate .code { font-size: 30px; color: var(--accent); }
+#gate #in-code::placeholder { font: 400 15px 'Segoe UI', Pretendard, 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif; letter-spacing: 0; }
+#gate button { min-height: 42px; margin-top: 4px; }
+#gate .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
+/* 학생이 보는 수업 화면으로 나가는 단추 */
+.to-lesson { display: inline-flex; align-items: center; min-height: 36px; padding: 5px 14px; font-weight: 600; white-space: nowrap; color: var(--accent); text-decoration: none; background: var(--card); border: 1px solid var(--accent); border-radius: 3px; }
+.to-lesson::before { content: '←'; margin-right: 7px; font-weight: 400; }
+.to-lesson:hover { background: #dfe4db; }
+header .to-lesson { color: var(--gold); background: none; border-color: var(--gold); }
+header .to-lesson:hover { background: #1b3342; }
+
 /* 위쪽 */
 header { display: flex; align-items: center; gap: 10px 20px; flex-wrap: wrap; padding: 10px 24px; background: var(--night); color: #f1f3ed; }
 header .brand { font-size: 18px; letter-spacing: -.04em; color: var(--gold); white-space: nowrap; }
@@ -58,11 +80,15 @@ header .address b { font: 600 17px Consolas, monospace; color: #fff; }
 header .address small { color: #abc0cd; margin-right: 8px; }
 header :focus-visible { outline-color: var(--gold); }
 
+header .staff { font-weight: 600; white-space: nowrap; }
+header .staff small { font-weight: 400; color: #abc0cd; }
+
 .control { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; padding: 12px 24px; background: #dcddd0; border-bottom: 1px solid var(--line); }
 .control label:first-child { font-weight: 700; }
 .control select { margin-left: 8px; max-width: 320px; }
 #now-open { color: var(--muted); flex: 1 1 200px; }
 #now-open b { color: var(--ink); }
+#now-open .last { display: block; }
 #pause[aria-pressed=true] { background: var(--copper); border-color: var(--copper); color: #fff; font-weight: 700; }
 #banner { padding: 10px 24px; background: var(--copper); color: #fff; font-weight: 600; }
 
@@ -107,6 +133,7 @@ button.row:hover:enabled { background: #eef0e8; }
 
 .empty { max-width: 640px; padding: 24px; background: var(--card); border: 1px solid var(--line); border-radius: 6px; display: grid; gap: 12px; grid-column: 1 / -1; }
 .empty ol { list-style: decimal; padding-left: 20px; display: grid; gap: 6px; }
+.empty .acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .empty code { font: 600 16px Consolas, monospace; color: var(--accent); }
 
 /* 학생 자세히 */
@@ -160,6 +187,15 @@ th { color: var(--muted); font-weight: 500; }
 .box { background: var(--card); border: 1px solid var(--line); border-radius: 5px; padding: 16px 20px 20px; display: grid; gap: 11px; justify-items: start; }
 .box textarea { width: 100%; min-height: 130px; background: #fff; resize: vertical; }
 .box .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.box code { font: 600 15px Consolas, monospace; color: var(--accent); }
+.box > div { display: grid; gap: 8px; }
+@media (min-width: 840px) { #staff-box { grid-row: span 2; } }
+.box h3 { margin-top: 4px; }
+.box .people { width: 100%; }
+.box .people li { display: flex; align-items: center; justify-content: space-between; min-height: 34px; border-bottom: 1px solid var(--line); color: var(--muted); }
+.box .people li.here { color: var(--ink); }
+.box .people li > span::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 8px; border-radius: 50%; border: 2px solid var(--border); }
+.box .people li.here > span::before { background: var(--accent); border-color: var(--accent); }
 .box .said { color: var(--accent); font-weight: 600; }
 .box .said:empty { display: none; }
 
@@ -170,6 +206,7 @@ dialog .acts { display: flex; justify-content: flex-end; gap: 10px; margin-top: 
 dialog.board { width: min(1100px, calc(100vw - 32px)); background: var(--night); color: #f1f3ed; text-align: center; padding: 6vh 4vw; border: 0; }
 dialog.board p { font-size: clamp(17px, 2vw, 26px); color: #abc0cd; }
 dialog.board .big { font: 700 clamp(30px, 6.2vw, 84px)/1.25 Consolas, monospace; color: var(--gold); margin: 3vh 0; word-break: break-all; }
+dialog.board .site { font: 600 clamp(20px, 3vw, 40px)/1.35 Consolas, monospace; color: #fff; margin: 1vh 0 4vh; word-break: break-all; }
 dialog.board .other { font-size: 17px; }
 dialog.board .acts { justify-content: center; }
 dialog.board button { background: transparent; border-color: #526b77; }

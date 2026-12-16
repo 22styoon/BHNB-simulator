@@ -1,18 +1,21 @@
-// 관리자 페이지: 2초마다 수업 서버의 상태를 받아 그린다.
+// 관리자 페이지: 2초마다 수업 서버의 상태를 받아 그린다. 인터넷 수업이면 서버가 알려 줄 때도 바로 받는다.
 // 바뀐 부분만 다시 그려서 누르던 단추, 열어 둔 풀이, 스크롤이 그대로 있게 한다.
 import { ACTIVITY_GROUPS, activityLabel, allowedScreen } from '../src/classroom/activities';
-import { learnerLabel, presence, type TeacherNotes } from '../src/classroom/protocol';
+import { ROLE_KO, learnerLabel, presence, readInvite, showCode, showKey, type Invite, type OnlineInfo, type TeacherNotes } from '../src/classroom/protocol';
 import { SIDE_KO, meridianReading } from '../src/education/geometry';
 import type { LabRecord } from '../src/education/lab-report';
 import type { ConcludeStage, ExperimentStage, MissionRun, PredictStage, TransferStage } from '../src/education/mission-types';
 import { findMission } from '../src/education/missions';
 import { downloadFile, runsToCsv } from '../src/education/record';
 import { h, type Child } from '../src/ui/dom';
-import { ApiFailure, Mirror, notes as fetchNotes, post, signIn, signOut, signedIn, studentFile } from './api';
+import { ApiFailure, Mirror, ONLINE, notes as fetchNotes, post, realtime, signIn, signOut, signedIn, studentFile, whenPushed } from './api';
+import { rememberClass, setupGate } from './gate';
 import { currentRun, duration, groupRows, labsToCsv, merge, missionsInUse, notOnRoster, rowView, stageText, summarize, type Bar, type Flag, type RowView, type Student } from './model';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const POLL_MS = 2000;
+/** 실시간 연결이 막힌 망에서는 천천히 묻는다 (서버의 하루 한도를 아낀다) */
+const SLOW_POLL_MS = 8000;
 
 const mirror = new Mirror();
 let teacherNotes: TeacherNotes = {};
@@ -88,14 +91,37 @@ function ask(lines: string[], ok = '', danger = false): Promise<boolean> {
   });
 }
 
+/** 학생이 여는 앱의 주소 (이 페이지의 한 칸 위) */
+const studentUrl = () => new URL('../', location.href.split(/[?#]/)[0]).href;
+const inviteUrl = (key: string) => `${location.href.split(/[?#]/)[0]}#c=${mirror.state!.online!.code}&k=${key}`;
+const studentLink = () => `${studentUrl()}?class=${mirror.state!.online!.code}`;
+
+/** 눌러서 복사하는 단추. 복사했다고 잠깐 알린다 */
+function copyBtn(label: string, text: () => string, attrs: Record<string, string> = {}) {
+  const b = btn(label, async () => {
+    const ok = await navigator.clipboard.writeText(text()).then(() => true, () => false);
+    if (!ok) return void ask(['아래 주소를 복사하세요.', text()]);
+    b.textContent = '복사했습니다';
+    setTimeout(() => (b.textContent = label), 1600);
+  }, attrs);
+  return b;
+}
+
 function showBoard() {
   const list = mirror.state?.addresses ?? [];
-  const d = h('dialog', { class: 'board', 'aria-label': '학생이 칠 주소' },
+  const o = mirror.state?.online;
+  const d = o ? h('dialog', { class: 'board', 'aria-label': '학생이 쓸 수업 코드' },
+    h('p', {}, '인터넷이 되는 곳이면 어디서나 이 주소를 엽니다'),
+    h('p', { class: 'site' }, studentUrl().replace(/^https?:\/\//, '').replace(/\/$/, '')),
+    h('p', {}, '수업 코드'),
+    h('p', { class: 'big' }, showCode(o.code)),
+    h('p', {}, '수업 코드와 조, 이름이나 별명을 쓴 뒤 [수업에 들어가기]를 누르세요')) as HTMLDialogElement
+    : h('dialog', { class: 'board', 'aria-label': '학생이 칠 주소' },
     h('p', {}, '크롬이나 엣지를 열고 주소창에 그대로 치세요'),
     h('p', { class: 'big' }, list[0] ?? '연결된 네트워크가 없습니다'),
     list.length > 1 && h('p', { class: 'other' }, `열리지 않으면: ${list.slice(1).join(' , ')}`),
     h('p', {}, '조를 고르고 이름이나 별명을 쓴 뒤 [들어가기]를 누르세요')) as HTMLDialogElement;
-  d.append(h('div', { class: 'acts' }, btn('닫기', () => d.close())));
+  d.append(h('div', { class: 'acts' }, o && copyBtn('학생용 링크 복사', studentLink), btn('닫기', () => d.close())));
   d.addEventListener('close', () => d.remove());
   document.body.append(d);
   d.showModal();
@@ -138,24 +164,50 @@ function renderTop() {
   const st = mirror.state!;
   const { cls } = st;
   if (document.activeElement !== title) title.value = cls.title;
-  redraw($('address'), st.addresses, () => (st.addresses.length ? [h('small', {}, '학생 주소'), h('b', {}, st.addresses[0])] : [h('b', {}, '네트워크에 연결되지 않았습니다')]));
+  const o = st.online;
+  if (o) {
+    redraw($('address'), o.code, () => [h('small', {}, '수업 코드'), h('b', {}, showCode(o.code))]);
+    $('staff').hidden = $('to-lesson').hidden = false;
+    const here = people(o).filter((s) => s.here);
+    redraw($('staff'), [o.me, here.map((s) => [s.role, s.name])], () => [`${ROLE_KO[o.me.role]} ${o.me.name}`, here.length > 1 && h('small', {}, ` · 함께 ${here.length - 1}명`)]);
+    $('staff').title = here.map((s) => `${ROLE_KO[s.role]} ${s.name}`).join(', ');
+  } else redraw($('address'), st.addresses, () => (st.addresses.length ? [h('small', {}, '학생 주소'), h('b', {}, st.addresses[0])] : [h('b', {}, '네트워크에 연결되지 않았습니다')]));
   // 다른 창을 보고 있어도 브라우저 탭에서 도움 요청이 보이게
   const asking = students.filter((s) => s.help && presence(s, now()) !== 'left').length;
   document.title = `${asking ? `(도움 요청 ${asking}) ` : ''}수업 관리 · 별 헤는 밤`;
   const here = cls.activity ? students.filter((s) => ['on', 'away'].includes(presence(s, now())) && allowedScreen(cls.activity, true, s.screen)).length : 0;
-  redraw($('now-open'), [cls.activity, cls.locked, here], () => (cls.activity
-    ? ['지금 활동: ', h('b', {}, activityLabel(cls.activity)), ` · ${cls.locked ? '잠금' : '잠그지 않음'} · ${here}명이 이 화면에 있음`]
-    : ['지금은 학생이 자유롭게 둘러봅니다.']));
+  const lastAct = o?.log.at(-1);
+  redraw($('now-open'), [cls.activity, cls.locked, here, cls.closed, lastAct], () => [
+    ...(cls.activity ? ['지금 활동: ', h('b', {}, activityLabel(cls.activity)), ` · ${cls.locked ? '잠금' : '잠그지 않음'} · ${here}명이 이 화면에 있음`] : ['지금은 학생이 자유롭게 둘러봅니다.']),
+    cls.closed && h('b', {}, ' · 새 학생을 받지 않는 중'),
+    lastAct && h('small', { class: 'last' }, `${hourMinute(lastAct.at)} ${lastAct.by}: ${lastAct.text}`)]);
   const pause = $('pause');
   pause.setAttribute('aria-pressed', String(cls.paused));
   pause.textContent = cls.paused ? '멈춤 풀기' : '학생 화면 멈추기';
   const banner = $('banner');
-  const text = offline ? '수업 서버와 연결이 끊겼습니다. 검은 창(수업 서버)이 켜져 있는지 확인하세요. 학생들의 기록은 각자 노트북에 남아 있습니다.'
+  const text = offline && ONLINE ? '수업 서버와 연결이 끊겼습니다. 이 컴퓨터의 인터넷을 확인하세요. 다시 이어지면 저절로 돌아옵니다. 학생들의 기록은 각자 노트북에도 남아 있습니다.'
+    : offline ? '수업 서버와 연결이 끊겼습니다. 검은 창(수업 서버)이 켜져 있는지 확인하세요. 학생들의 기록은 각자 노트북에 남아 있습니다.'
+    : st.problem && ONLINE ? `수업 서버가 기록을 저장하지 못하고 있습니다. 수업은 계속할 수 있지만, 마치기 전에 [기록과 설정 → 전체 저장]으로 이 컴퓨터에 꼭 저장하세요. (${st.problem})`
     : st.problem ? `기록을 파일로 저장하지 못했습니다. 디스크 공간과 폴더 권한을 확인하세요. (${st.problem})`
     : cls.paused ? "학생 화면에 '선생님을 봐 주세요'가 떠 있습니다." : '';
   banner.hidden = !text;
   banner.textContent = text;
   document.querySelectorAll<HTMLButtonElement>('nav [data-tab]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === tab)));
+}
+
+const hourMinute = (at: number) => new Date(at).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false });
+/** 관리자 페이지를 열어 두고 있는가 (가려진 탭은 1분에 한 번만 소식을 보낸다) */
+const staffHere = (s: { lastSeen: number }) => now() - s.lastSeen < 90_000;
+/** 함께 관리하는 사람. 같은 이름으로 여러 기기에서 들어와 있으면 한 줄로 묶는다 */
+function people(o: OnlineInfo) {
+  const byName = new Map<string, OnlineInfo['staff'][number] & { here: boolean; devices: number }>();
+  for (const s of o.staff) {
+    const key = `${s.role}|${s.name}`;
+    const old = byName.get(key);
+    const id = s.id === o.me.id || !old ? s.id : old.id;
+    byName.set(key, { ...s, id, devices: (old?.devices ?? 0) + 1, joinedAt: Math.min(s.joinedAt, old?.joinedAt ?? s.joinedAt), lastSeen: Math.max(s.lastSeen, old?.lastSeen ?? 0), here: staffHere(s) || !!old?.here });
+  }
+  return [...byName.values()].sort((a, b) => Number(b.here) - Number(a.here) || a.joinedAt - b.joinedAt);
 }
 
 // ---------- 학생 ----------
@@ -224,6 +276,18 @@ function btnRow(r: RowView, parts: Child[]): HTMLElement {
 }
 
 function emptyGuide(addresses: string[]): HTMLElement {
+  const o = mirror.state!.online;
+  if (o) {
+    return h('div', { class: 'empty' },
+      h('h2', {}, '아직 들어온 학생이 없습니다'),
+      h('ol', {},
+        h('li', {}, '학생이 인터넷이 되는 곳에서 ', h('code', {}, studentUrl()), ' 를 엽니다.'),
+        h('li', {}, '수업 코드 ', h('code', {}, showCode(o.code)), ' 와 조, 이름이나 별명을 쓰면 여기에 나타납니다.'),
+        h('li', {}, '링크로 보내면 수업 코드가 미리 채워집니다.')),
+      h('div', { class: 'acts' }, btn('수업 코드 크게 보이기', showBoard, { class: 'primary', 'data-key': 'board' }), copyBtn('학생용 링크 복사', studentLink, { 'data-key': 'copy' }),
+        o.assistantKey && copyBtn('조교용 링크 복사', () => inviteUrl(o.assistantKey!), { 'data-key': 'copy-ta' })),
+      h('p', { class: 'hint' }, '수업 코드는 화면 위쪽에도 있고, 누르면 크게 보입니다. 조교용 링크는 학생에게 보이지 않게 조교에게만 보내세요.'));
+  }
   return h('div', { class: 'empty' },
     h('h2', {}, '아직 들어온 학생이 없습니다'),
     h('ol', {},
@@ -248,7 +312,8 @@ function renderDetail() {
   const run = runs.find((x) => x.runId === shownRun) ?? currentRun(s) ?? runs[0];
   const stay = s.source === 'live' && r.presence !== 'left' ? duration(now() - s.stageSince) : '';
   const labs = [...s.labs].sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1));
-  redraw(el, [s.id, r, stay, run, runs.length, labs, hideNames, s.device, mirror.state!.app], () => [
+  const me = mirror.state!.online?.me;
+  redraw(el, [s.id, r, stay, run, runs.length, labs, hideNames, s.device, mirror.state!.app, me], () => [
     h('div', { class: 'top' }, h('h2', {}, fullName(s)), btn('닫기', () => {
       selected = null;
       render();
@@ -256,9 +321,12 @@ function renderDetail() {
     h('p', { class: 'where' }, r.where || '아직 화면 정보가 없습니다', stay && h('span', { class: 'hint' }, ` · 이 화면에서 ${stay}`)),
     r.flagText && h('p', { class: 'hint' }, r.flagText),
     h('div', { class: 'acts' },
+      s.help && me && (s.helpBy === me.name
+        ? btn('다른 사람에게 맡기기', () => void act(() => post('student', { id: s.id, action: 'not-going' })), { 'data-key': 'going' })
+        : btn(s.helpBy ? '대신 갈게요' : '내가 갈게요', () => void act(() => post('student', { id: s.id, action: 'going' })), { class: s.helpBy ? '' : 'primary', 'data-key': 'going' })),
       s.help && btn('도와줬음', () => void act(() => post('student', { id: s.id, action: 'helped' })), { class: 'primary', 'data-key': 'helped' }),
-      btn('명단에서 빼기', async () => {
-        if (await ask([`${fullName(s)} 학생을 이 수업에서 뺄까요?`, '이 컴퓨터에 있는 이 학생의 기록이 지워집니다. 접속해 있으면 들어가기 화면으로 돌아갑니다.'], '빼기', true)) {
+      me?.role !== 'assistant' && btn('명단에서 빼기', async () => {
+        if (await ask([`${fullName(s)} 학생을 이 수업에서 뺄까요?`, (ONLINE ? '수업 서버에 있는' : '이 컴퓨터에 있는') + ' 이 학생의 기록이 지워집니다. 접속해 있으면 들어가기 화면으로 돌아갑니다.'], '빼기', true)) {
           selected = null;
           await act(() => post('student', { id: s.id, action: 'remove' }));
         }
@@ -270,10 +338,15 @@ function renderDetail() {
   ]);
 }
 
+/**
+ * 학생 화면이 이 버전이어야 한다. 교실 수업 서버는 학생 화면을 함께 내주므로 서버의 버전이고,
+ * 인터넷 수업은 학생 앱과 이 페이지를 함께 올리므로 이 페이지의 버전이다 (수업 서버는 따로 빌드한다).
+ */
+const currentApp = () => (ONLINE ? __BUILD__ : mirror.state!.app);
 function deviceNote(s: Student): Child {
   const d = s.device;
   if (!d) return null;
-  const bad = [!d.storage && '기록이 이 노트북에 저장되지 않음(시크릿 창)', !d.webgl && '3차원 화면을 쓸 수 없음', d.app !== mirror.state!.app && `앱 버전이 다름(${d.app}) → 새로 고침 필요`].filter(Boolean);
+  const bad = [!d.storage && '기록이 이 노트북에 저장되지 않음(시크릿 창)', !d.webgl && '3차원 화면을 쓸 수 없음', d.app !== currentApp() && `앱 버전이 다름(${d.app}) → 새로 고침 필요`].filter(Boolean);
   return bad.length ? h('p', { class: 'tip' }, h('b', {}, '노트북 확인 '), bad.join(' · ')) : h('p', { class: 'hint' }, `${d.browser} · 화면 ${d.width} × ${d.height}`);
 }
 
@@ -402,17 +475,23 @@ function renderSummary() {
 
 // ---------- 기록과 설정 ----------
 
-const said = { export: h('p', { class: 'said', role: 'status' }), import: h('p', { class: 'said', role: 'status' }), file: h('p', { class: 'said', role: 'status' }), roster: h('p', { class: 'said', role: 'status' }), finish: h('p', { class: 'said', role: 'status' }) };
+const said = { staff: h('p', { class: 'said', role: 'status' }), export: h('p', { class: 'said', role: 'status' }), import: h('p', { class: 'said', role: 'status' }), file: h('p', { class: 'said', role: 'status' }), roster: h('p', { class: 'said', role: 'status' }), finish: h('p', { class: 'said', role: 'status' }) };
 let rosterText: HTMLTextAreaElement;
 
 function buildRecords() {
-  const save = (kind: string, ext: string, text: string, type: string) => {
+  const save = (kind: string, ext: string, text: string, type: string): boolean => {
     const d = new Date();
     const p2 = (n: number) => String(n).padStart(2, '0');
     const t = (mirror.state?.cls.title || '수업').replace(/[\\/:*?"<>|\s]+/g, '_');
     const name = `별헤는밤_${t}_${kind}_${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}.${ext}`;
-    said.export.textContent = downloadFile(name, text, type) ? `저장했습니다: ${name}` : '파일을 저장하지 못했습니다.';
+    const ok = downloadFile(name, text, type);
+    said.export.textContent = ok ? `저장했습니다: ${name}` : '파일을 저장하지 못했습니다.';
+    return ok;
   };
+  const saveAll = () => save('전체기록', 'json', JSON.stringify({
+    format: 'bhnb-class', formatVersion: 1, app: mirror.state!.app, cls: mirror.state!.cls, endedAt: null, roster: mirror.state!.roster,
+    students: students.map(({ group, name, joinedAt, runs: r, labs }) => ({ group, name, joinedAt, runs: r, labs })),
+  }, null, 1), 'application/json');
   const runs = (id: string) => students.flatMap((s) => s.runs.filter((r) => r.missionId === id));
 
   const files = h('input', { type: 'file', multiple: true, accept: '.json', 'aria-label': '학생이 낸 파일 고르기' }) as HTMLInputElement;
@@ -432,6 +511,76 @@ function buildRecords() {
 
   rosterText = h('textarea', { 'aria-label': '명단', placeholder: '3조 별하나\n3조 김은하\n4조 이오로라', spellcheck: 'false' }) as HTMLTextAreaElement;
 
+  /** 인터넷 수업: 서버에는 남기지 않는다. 필요한 것은 먼저 이 컴퓨터에 파일로 저장한다 */
+  let finishing = false;
+  const finishOnline = async (close: boolean) => {
+    // 답을 기다리는 사이에 또 눌러 확인 창이 겹치지 않게
+    if (finishing) return;
+    finishing = true;
+    for (const b of $('finish-box').querySelectorAll('button')) b.disabled = true;
+    said.finish.textContent = '기록을 받는 중입니다…';
+    let done = '';
+    try {
+      done = await finishSteps(close);
+    } finally {
+      finishing = false;
+      for (const b of $('finish-box').querySelectorAll('button')) b.disabled = false;
+      said.finish.textContent = done;
+    }
+  };
+  /** 저장하고, 확인받고, 지운다. 한 번 누를 때 파일은 하나만 저장한다 (브라우저가 이어진 내려받기를 막을 수 있다) */
+  const finishSteps = async (close: boolean): Promise<string> => {
+    const failed = (...lines: string[]) => ask([close ? '수업을 마치지 못했습니다.' : '새로 시작하지 못했습니다.', ...lines, '기록은 서버에 그대로 있습니다.']).then(() => '');
+    let kept = { epoch: '', rev: -1 };
+    let files = 0;
+    /** 지금 서버에 있는 것을 받아, 앞에 저장한 것과 다르면 파일로 저장한다. 저장하지 못했으면 false */
+    const keep = async (): Promise<boolean> => {
+      await mirror.pull();
+      const { epoch, rev } = mirror.state!;
+      students = merge(mirror.state!.students, mirror.records);
+      if (students.length && (epoch !== kept.epoch || rev !== kept.rev)) {
+        if (!saveAll()) return false;
+        files++;
+      }
+      kept = { epoch, rev };
+      return true;
+    };
+    const unsaved = '이 컴퓨터에 파일을 저장하지 못했습니다. 브라우저의 내려받기 설정을 확인하세요.';
+    const unreachable = '수업 서버에 닿지 않습니다. 인터넷을 확인하고 다시 눌러 주세요.';
+    try {
+      if (!(await keep())) return await failed(unsaved);
+    } catch {
+      return failed(unreachable);
+    }
+    const n = students.length;
+    let note = n ? `방금 학생 ${n}명의 전체 기록을 파일로 저장했습니다. 다운로드 폴더에 있는지 먼저 확인하세요. ${said.export.textContent}` : '';
+    for (;;) {
+      const ok = await ask([close ? '수업을 마치고 모두 지울까요?' : '기록을 지우고 같은 코드로 새 수업을 시작할까요?', ...(note ? [note] : []),
+        `누르면 수업 서버에 있는 학생 이름과 기록이 지워지고 되돌릴 수 없습니다. ${close ? '수업 코드도 없어져서 학생과 조교가 모두 나가게 됩니다.' : '수업 코드, 조교, 명단은 그대로이고 학생은 다시 들어와야 합니다.'}`],
+        close ? '지우고 수업 마치기' : '지우고 새로 시작', true);
+      if (!ok) return '';
+      selected = null;
+      try {
+        // 확인하는 사이에 들어온 답이 있으면 지우기 전에 한 번 더 저장한다
+        if (!(await keep())) return await failed(unsaved);
+        await post('finish', { close, ...kept });
+        break;
+      } catch (err) {
+        const why = err instanceof ApiFailure ? err.code : '';
+        if (why === 'no-class' && close) break;
+        if (why !== 'changed') return failed(unreachable);
+        note = '저장하는 사이에 새 답이 또 들어와서 아직 지우지 않았습니다. 학생들이 계속 쓰고 있으면 [취소]를 누르고 [학생 화면 멈추기]를 먼저 누르세요. 다시 누르면 새 답까지 저장하고 지웁니다.';
+      }
+    }
+    const where = files > 1 ? '확인하는 사이에 들어온 기록이 있어 한 번 더 저장했습니다. 다운로드 폴더의 가장 새 파일에 모두 들어 있습니다.' : files ? '기록 파일은 다운로드 폴더에 있습니다.' : '';
+    if (close) {
+      showLogin(`수업을 마쳤습니다. ${where}`);
+      return '';
+    }
+    await poll();
+    return `새 수업을 시작했습니다. ${where}`;
+  };
+
   const finish = async (keep: boolean) => {
     const ok = keep
       ? await ask(['수업을 마치고 새 수업을 시작할까요?', '지금까지의 기록은 이 컴퓨터의 기록 폴더에 파일로 남습니다. 접속해 있는 학생은 들어가기 화면으로 돌아갑니다. 명단은 그대로 둡니다.'], '수업 마치기')
@@ -445,6 +594,7 @@ function buildRecords() {
   };
 
   $('records').append(
+    ...(ONLINE ? [h('div', { class: 'box', id: 'staff-box' })] : []),
     h('div', { class: 'box' }, h('h2', {}, '기록 내보내기'),
       h('p', { class: 'hint' }, '표는 엑셀에서 바로 열립니다. 미션 표는 한 줄이 한 번의 시도입니다.'),
       h('div', { class: 'acts' },
@@ -452,11 +602,8 @@ function buildRecords() {
           const used = missionsInUse(students);
           for (const m of used) save(m.id, 'csv', runsToCsv(m, runs(m.id)), 'text/csv;charset=utf-8');
         }),
-        btn('다른 실습 표로 저장 (CSV)', () => save('실습', 'csv', labsToCsv(students), 'text/csv;charset=utf-8')),
-        btn('전체 저장 (JSON)', () => save('전체기록', 'json', JSON.stringify({
-          format: 'bhnb-class', formatVersion: 1, app: mirror.state!.app, cls: mirror.state!.cls, endedAt: null, roster: mirror.state!.roster,
-          students: students.map(({ group, name, joinedAt, runs: r, labs }) => ({ group, name, joinedAt, runs: r, labs })),
-        }, null, 1), 'application/json'))),
+        btn('다른 실습 표로 저장 (CSV)', () => void save('실습', 'csv', labsToCsv(students), 'text/csv;charset=utf-8')),
+        btn('전체 저장 (JSON)', () => void saveAll())),
       said.export),
     h('div', { class: 'box' }, h('h2', {}, '학생 파일 불러오기'),
       h('p', { class: 'hint' }, '연결이 안 되어 파일로 낸 학생의 기록을 더합니다. 여러 파일을 한 번에 고를 수 있고, 같은 파일을 또 골라도 겹치지 않습니다. 앞 수업의 기록 파일도 열 수 있습니다.'),
@@ -478,14 +625,53 @@ function buildRecords() {
         drawnRoster = '';
       })),
       said.roster),
-    h('div', { class: 'box' }, h('h2', {}, '수업 마치기'),
+    ONLINE ? h('div', { class: 'box', id: 'finish-box' }, h('h2', {}, '수업 마치기'),
+      h('p', { class: 'hint', id: 'expires' }),
+      h('div', { class: 'acts' }, btn('수업 마치기', () => void finishOnline(true), { class: 'primary' }), btn('같은 코드로 새 수업', () => void finishOnline(false))),
+      said.finish)
+    : h('div', { class: 'box' }, h('h2', {}, '수업 마치기'),
       h('p', { class: 'hint' }, '학생 이름과 글이 들어 있으니 필요 없어진 기록은 지워 주세요. 남긴 파일은 기록 폴더에서 직접 지우면 됩니다.'),
       h('div', { class: 'acts' }, btn('기록을 남기고 마치기', () => void finish(true), { class: 'primary' }), btn('기록을 지우고 마치기', () => void finish(false), { class: 'danger' })),
       said.finish),
   );
 }
 let drawnRoster = '';
+/** 함께 관리하는 사람, 조교 코드, 새 학생 받기, 최근에 한 일 */
+function renderStaff() {
+  const st = mirror.state!;
+  const o = st.online;
+  if (!o) return;
+  const lead = o.me.role === 'lead';
+  $('finish-box').hidden = !lead;
+  $('expires').textContent = `학생 이름과 글이 들어 있으니 수업이 끝나면 마쳐 주세요. 잊어도 아무도 쓰지 않으면 ${new Date(o.expiresAt).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' })}에 수업 서버에서 저절로 지워집니다.`;
+  const list = people(o);
+  redraw($('staff-box'), [o.me, o.assistantKey, st.cls.closed, list.map((s) => [s.id, s.here, s.devices]), o.log], () => [
+    h('h2', {}, '함께 관리하는 사람'),
+    h('ul', { class: 'people' }, ...list.map((s) => h('li', { class: s.here ? 'here' : '' },
+      h('span', {}, `${ROLE_KO[s.role]} `, h('b', {}, s.name), s.id === o.me.id ? ` (나)${s.devices > 1 ? ` · 다른 기기 ${s.devices - 1}대` : ''}` : s.here ? '' : ` · ${duration(now() - s.lastSeen)} 전`),
+      s.id === o.me.id && s.devices > 1 && btn('다른 기기에서 나가기', () => void act(() => post('leave', { others: true })), { class: 'plain', 'data-key': 'others' }),
+      lead && s.id !== o.me.id && btn('빼기', async () => {
+        if (await ask([`${ROLE_KO[s.role]} ${s.name} 님을 뺄까요?`, '이 사람의 화면에서 수업이 닫히고, 조교 코드가 새로 바뀝니다. 다른 조교는 그대로 쓸 수 있습니다.'], '빼기', true)) await act(() => post('staff', { action: 'remove', id: s.id }));
+      }, { class: 'plain', 'data-key': `x-${s.id}` })))),
+    lead && o.assistantKey && h('div', {},
+      h('p', { class: 'hint' }, '조교에게 링크를 보내면 이름만 쓰고 들어옵니다. 조교는 활동 열기, 멈추기, 도움 요청, 명단, 기록 보기와 저장을 할 수 있고, 학생을 빼거나 수업을 마칠 수는 없습니다.'),
+      h('p', {}, '조교 코드 ', h('code', {}, showKey(o.assistantKey))),
+      h('div', { class: 'acts' }, copyBtn('조교용 링크 복사', () => inviteUrl(mirror.state!.online!.assistantKey!), { class: 'primary', 'data-key': 'invite' }),
+        btn('조교 코드 새로 만들기', async () => {
+          if (await ask(['조교 코드를 새로 만들까요?', '앞서 보낸 링크로는 더 들어올 수 없습니다. 이미 들어와 있는 조교는 그대로입니다.'], '새로 만들기')) await act(() => post('staff', { action: 'new-key' }));
+        }, { 'data-key': 'new-key' }))),
+    h('h3', {}, '학생 들어오기'),
+    h('p', { class: 'hint' }, st.cls.closed ? '새 학생은 들어올 수 없습니다. 이미 들어왔던 학생은 같은 조와 이름으로 다시 들어올 수 있습니다.' : '수업 코드를 아는 사람은 누구나 들어올 수 있습니다. 모두 들어왔으면 닫아 두세요.'),
+    h('div', { class: 'acts' }, btn(st.cls.closed ? '새 학생 다시 받기' : '새 학생 그만 받기', () => void act(() => post('class', { closed: !st.cls.closed })), { 'data-key': 'door' }), copyBtn('학생용 링크 복사', studentLink, { 'data-key': 'copy' })),
+    o.log.length > 0 && h('details', { 'data-key': 'log' }, h('summary', {}, '최근에 한 일'), h('table', {}, ...[...o.log].reverse().slice(0, 30).map((e) => h('tr', {}, h('td', {}, hourMinute(e.at)), h('td', {}, e.by), h('td', {}, e.text))))),
+    h('div', { class: 'acts' }, btn('이 화면에서 나가기', async () => {
+      await post('leave', {}).catch(() => {});
+      showLogin('나왔습니다.');
+    }, { 'data-key': 'leave' })),
+  ]);
+}
 function renderRecords() {
+  renderStaff();
   const list = mirror.state!.roster;
   const key = JSON.stringify(list);
   if (key !== drawnRoster && document.activeElement !== rosterText) {
@@ -506,20 +692,30 @@ function render() {
 }
 
 let timer = 0;
+/** 나가면 늘어난다: 나가기 전에 보낸 요청의 답이 늦게 와도 그리지 않는다 */
+let visit = 0;
+/** 관리 화면을 열었는가. 로그인한 뒤 첫 상태를 받으면 연다 */
+let opened = false;
 async function poll() {
   clearTimeout(timer);
+  const mine = visit;
   try {
     await mirror.pull();
+    if (mine !== visit) return mirror.clear();
     offline = false;
     students = merge(mirror.state!.students, mirror.records);
     refreshAliases();
+    if (!opened) openApp();
     render();
   } catch (err) {
-    if (err instanceof ApiFailure && err.code === 'unauthorized') return showLogin('수업 서버를 다시 켠 것 같습니다. 번호를 한 번 더 넣어 주세요.');
+    if (mine !== visit) return;
+    if (err instanceof ApiFailure && err.code === 'unauthorized') return showLogin(ONLINE ? SIGNED_OUT : '수업 서버를 다시 켠 것 같습니다. 번호를 한 번 더 넣어 주세요.');
+    if (err instanceof ApiFailure && err.code === 'no-class') return showLogin('수업이 끝났습니다.');
     offline = true;
     if (mirror.state) renderTop();
   }
-  timer = window.setTimeout(() => void poll(), POLL_MS);
+  clearTimeout(timer);
+  timer = window.setTimeout(() => void poll(), ONLINE && !realtime() ? SLOW_POLL_MS : POLL_MS);
 }
 
 /** 조작을 보내고 바로 새 상태를 받는다 */
@@ -527,17 +723,27 @@ async function act(fn: () => Promise<unknown>) {
   try {
     await fn();
   } catch (err) {
-    if (err instanceof ApiFailure && err.code === 'unauthorized') return showLogin('번호를 다시 넣어 주세요.');
-    await ask(['보내지 못했습니다.', err instanceof ApiFailure && err.code === 'offline' ? '수업 서버가 켜져 있는지 확인하세요.' : '다시 한 번 눌러 보세요.']);
+    const code = err instanceof ApiFailure ? err.code : '';
+    if (code === 'unauthorized') return showLogin(ONLINE ? SIGNED_OUT : '번호를 다시 넣어 주세요.');
+    if (code === 'no-class') return showLogin('수업이 끝났습니다.');
+    await ask(['보내지 못했습니다.', code === 'lead-only' ? '강사만 할 수 있는 일입니다.' : code !== 'offline' ? '다시 한 번 눌러 보세요.' : ONLINE ? '이 컴퓨터의 인터넷을 확인하세요.' : '수업 서버가 켜져 있는지 확인하세요.']);
   }
   await poll();
 }
 
+const SIGNED_OUT = '다시 들어와 주세요. 하루 넘게 쓰지 않았거나, 다른 탭이나 기기에서 나갔거나, 강사가 이 수업에서 뺐습니다.';
 const LOGIN_ERRORS: Record<string, string> = { 'bad-pin': '번호가 맞지 않습니다.', 'too-many-tries': '너무 여러 번 틀렸습니다. 1분 뒤에 다시 해 주세요.', offline: '수업 서버에 연결하지 못했습니다.' };
-function showLogin(note = '') {
+const gate = setupGate($('gate'), start);
+function showLogin(note = '', invite: Invite | null = null) {
   clearTimeout(timer);
+  visit++;
+  opened = false;
   signOut();
+  mirror.clear();
+  students = [];
   $('app').hidden = true;
+  for (const d of document.querySelectorAll('dialog')) d.close();
+  if (ONLINE) return gate.show(note, invite);
   $('login').hidden = false;
   $('login-problem').textContent = note;
   $<HTMLInputElement>('pin').value = '';
@@ -552,19 +758,28 @@ async function enter(pin: string) {
   await start();
 }
 async function start() {
-  $('login').hidden = true;
+  $('login').hidden = $('gate').hidden = true;
   await poll();
-  if (!mirror.state) {
-    if (signedIn()) showLogin('수업 서버에 연결하지 못했습니다.');
-    return;
-  }
-  const { activity: a, locked } = mirror.state.cls;
+  if (opened || !signedIn()) return;
+  // 인터넷 수업에서 잠깐 끊긴 것으로 로그아웃시키면 조교는 링크를, 강사는 암호를 다시 찾아야 한다. poll이 계속 다시 해 본다
+  if (ONLINE) gate.wait(() => showLogin());
+  else showLogin('수업 서버에 연결하지 못했습니다.');
+}
+function openApp() {
+  opened = true;
+  // 다시 로그인해야 할 때 수업 코드를 찾지 않아도 되게
+  const o = mirror.state!.online;
+  if (o) rememberClass(o.me.name, o.code);
+  const { activity: a, locked } = mirror.state!.cls;
   activity.value = a ?? '';
   if (a) lock.checked = locked;
   syncOpen();
+  $('login').hidden = $('gate').hidden = true;
   $('app').hidden = false;
-  teacherNotes = await fetchNotes().catch(() => ({}));
-  render();
+  void fetchNotes().then((n) => {
+    teacherNotes = n;
+    render();
+  }, () => {});
 }
 $<HTMLFormElement>('login').addEventListener('submit', (e) => {
   e.preventDefault();
@@ -573,8 +788,31 @@ $<HTMLFormElement>('login').addEventListener('submit', (e) => {
 
 buildRecords();
 // 수업 서버가 연 첫 화면은 주소에 번호가 들어 있다. 읽고 바로 지운다
-const pin = /^#pin=(\d{6})$/.exec(location.hash)?.[1];
+const pin = ONLINE ? undefined : /^#pin=(\d{6})$/.exec(location.hash)?.[1];
+// 조교용 링크에는 조교 코드가 들어 있다. 마찬가지로 읽고 바로 지운다
+const invite = ONLINE ? readInvite(location.hash) : null;
 if (location.hash) history.replaceState(null, '', location.pathname);
+// 여러 학생이 한꺼번에 들어와 알림이 몰려도 한 번에 받는다
+let pushed = 0;
+whenPushed(() => {
+  pushed ||= window.setTimeout(() => {
+    pushed = 0;
+    if (mirror.state) void poll();
+  }, 120);
+});
 if (pin) void enter(pin);
+else if (invite) showLogin('', invite);
 else if (signedIn()) void start();
 else showLogin();
+// 이미 열어 둔 관리자 페이지의 주소창에 조교용 링크를 붙여 넣은 경우
+addEventListener('hashchange', () => {
+  const link = ONLINE ? readInvite(location.hash) : null;
+  if (!link) return;
+  history.replaceState(null, '', location.pathname);
+  const now = mirror.state?.online?.code;
+  if (now === link.code) return;
+  if (!now) return showLogin('', link);
+  void ask(['지금 관리하는 수업에서 나가고 링크의 수업으로 갈까요?', `수업 ${showCode(now)}은 그대로 열려 있습니다. 돌아오려면 수업 코드와 강사 암호(조교는 링크)가 필요합니다.`], '링크의 수업으로').then((ok) => {
+    if (ok) showLogin('', link);
+  });
+});
