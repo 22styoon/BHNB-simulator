@@ -108,7 +108,7 @@ export class App {
 
 export const VIEWS: { name: string; view: View }[] = [
   { name: '전체', view: { at: [0.05, 0.74, 0], dist: 3.5, yaw: 34, pitch: 12 } },
-  { name: '가대', view: { at: [0, 1.07, -0.02], dist: 1.35, yaw: 62, pitch: 12 } },
-  { name: '접안부', view: { at: [-0.02, 1.03, 0.34], dist: 1.1, yaw: -28, pitch: 24 } },
+  { name: '가대', view: { at: [0, 1.1, -0.02], dist: 1.35, yaw: 62, pitch: 12 } },
+  { name: '접안부', view: { at: [-0.02, 1.07, 0.34], dist: 1.1, yaw: -28, pitch: 24 } },
   { name: '동쪽 옆', view: { at: [0, 0.78, 0], dist: 3.4, yaw: 90, pitch: 3 } },
 ];

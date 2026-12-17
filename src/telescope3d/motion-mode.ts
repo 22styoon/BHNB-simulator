@@ -3,21 +3,24 @@ import * as THREE from 'three';
 import type { App, Mode, Pin } from './app';
 import { h } from './dom';
 import { altAz, axesToSky, haText, polarError, polarToHorizon, signed, skyToAxes, tubeDirection, type Axes, type Sky } from './kinematics';
+import { PolarScope } from './polar-scope';
+import { ALIGNED, FIELD, kst, polarSky, tooBright, type PolarSky, type Site } from './polar-sky';
 import { HOME, type Pose } from './rig';
 import { C } from './spec';
+import type { View } from './stage';
 
-const SITES = [
-  { name: '서울', lat: 37.6 },
-  { name: '대전', lat: 36.4 },
-  { name: '부산', lat: 35.2 },
-  { name: '제주', lat: 33.5 },
+const SITES: Site[] = [
+  { name: '서울', lat: 37.6, lon: 127.0 },
+  { name: '대전', lat: 36.4, lon: 127.4 },
+  { name: '부산', lat: 35.2, lon: 129.1 },
+  { name: '제주', lat: 33.5, lon: 126.5 },
 ];
 /** 이 안에 들면 균형이 맞은 것으로 본다 (kg·cm). 축의 마찰이 버티는 정도 */
 export const BALANCED = 2;
 /** 초점이 맞는 접안부 위치 (mm): 빛길 = 초점거리 */
 const IN_FOCUS = C.FOCAL - 796;
-/** 극축이 맞은 것으로 보는 오차 (도) */
-const ALIGNED = 0.15;
+/** 이 화면에 들어올 때의 카메라 */
+const LOOK: View = { at: [0.08, 0.89, -0.06], dist: 4.2, yaw: 34, pitch: 12 };
 const POLAR = '#efc27f';
 const DEC = '#90d4cb';
 const OPTIC = '#7fc4ff';
@@ -33,6 +36,11 @@ export class MotionMode implements Mode {
   private readonly rods: { o: THREE.Object3D; name: string; color: string; tip: THREE.Vector3 }[] = [];
   private readonly pole = new THREE.Group();
   private axes = true;
+  private readonly scope: PolarScope;
+  /** 극축 망원경으로 보는 날짜(한국 표준시)와 그날 0시부터 센 분 */
+  private day = new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
+  private minutes = 21 * 60;
+  private aligned = true;
   private out: Record<string, HTMLElement> = {};
   private inputs: Partial<Record<keyof Pose, HTMLInputElement>> = {};
 
@@ -53,6 +61,8 @@ export class MotionMode implements Mode {
     this.pole.visible = false;
     this.pole.position.set(0, (C.HUB_Z + C.PIVOT_H) / 1000, 0);
     stage.scene.add(this.pole);
+    this.scope = new PolarScope((alt, az) => this.turn(alt, az), () => this.peek(false));
+    stage.host.append(this.scope.el);
     stage.tickers.push((dt) => this.tick(dt));
   }
 
@@ -62,7 +72,7 @@ export class MotionMode implements Mode {
     this.app.rig.apply({ ...HOME, lat: this.app.rig.pose.lat });
     this.build();
     this.showAxes(this.axes);
-    this.app.stage.look({ at: [0.08, 0.86, -0.06], dist: 4.1, yaw: 34, pitch: 12 });
+    this.app.stage.look(LOOK);
     this.update();
   }
   leave(): void {
@@ -70,18 +80,70 @@ export class MotionMode implements Mode {
     this.slew++;
     this.tracking = false;
     this.free = null;
+    this.scope.show(false);
     this.showAxes(false);
     this.pole.visible = false;
     this.app.pins.set([]);
   }
 
   private showAxes(on: boolean): void {
-    for (const r of this.rods) r.o.visible = on && this.active;
-    const pins: Pin[] = on && this.active ? this.rods.map((r) => ({
+    const peeking = this.scope.open;
+    const shown = on && this.active && !peeking;
+    for (const r of this.rods) r.o.visible = shown;
+    const pins: Pin[] = shown ? this.rods.map((r) => ({
       el: h('span', { class: 'axis', style: `--c:${r.color}` }, r.name),
       at: () => r.o.parent!.localToWorld(r.tip.clone()),
     })) : [];
+    // 극축 망원경을 보는 동안에는 축 대신 들여다보는 곳을 가리킨다
+    if (peeking && !this.app.narrow) pins.push({ el: h('span', { class: 'axis', style: `--c:${POLAR}` }, '극축 망원경'), at: () => this.eyeEnd().add(new THREE.Vector3(0, -0.05, 0)) });
     this.app.pins.set(pins);
+  }
+
+  // ---------- 극축 망원경 ----------
+  /** 극축 망원경에 눈을 대는 곳 */
+  private eyeEnd(): THREE.Vector3 {
+    return this.app.rig.node('j_alt').localToWorld(new THREE.Vector3(0, 0, -C.SCOPE_END / 1000));
+  }
+  private sky(): PolarSky {
+    const { lat, az } = this.app.rig.pose;
+    return polarSky(this.site, kst(this.day, this.minutes), { alt: lat, az });
+  }
+  /** 극축 망원경을 들여다보거나 그만 본다 */
+  private peek(on: boolean): void {
+    if (!this.active || this.scope.open === on) return;
+    const { stage, narrow } = this.app;
+    this.stop();
+    if (on) this.app.rig.apply({ ra: 0, dec: 0 });
+    // 시야 안의 단추로 닫으면 초점이 사라지므로 여는 단추로 돌려준다. 다른 단추를 눌러 닫혔으면 그대로 둔다
+    const refocus = !on && this.scope.el.contains(document.activeElement);
+    this.scope.show(on);
+    this.aligned = this.sky().error < ALIGNED;
+    this.showAxes(this.axes);
+    this.update();
+    if (!on) {
+      void stage.fly(LOOK);
+      if (refocus) this.out.peek.focus({ preventScroll: true });
+      return;
+    }
+    // 오른쪽에 시야가 놓이므로, 가대는 왼쪽에 오게 본다. 좁은 화면에서는 시야가 무대를 덮는다
+    const yaw = 62;
+    const side = narrow ? 0 : 0.36;
+    const a = (yaw * Math.PI) / 180;
+    void stage.fly({ at: [side * Math.cos(a), 1.06, 0.04 - side * Math.sin(a)], dist: 1.75, yaw, pitch: 10 });
+  }
+  /** 고도·방위 조절 나사를 돌린다 */
+  private turn(alt: number, az: number): void {
+    const { pose } = this.app.rig;
+    const to = (v: number, min: number, max: number) => Math.round(Math.max(min, Math.min(max, v)) * 100) / 100;
+    this.set({ lat: to(pose.lat + alt, C.LAT_MIN, C.LAT_MAX), az: to(pose.az + az, -C.AZ_MAX, C.AZ_MAX) });
+  }
+  /** 연습: 북극성이 시야에는 들되 제자리에서는 벗어나게 극축을 흐트러뜨린다 */
+  private upset(): void {
+    const off = () => (Math.random() < 0.5 ? -1 : 1) * (0.7 + Math.random() * 1.1);
+    this.stop();
+    this.aligned = false;
+    this.app.rig.apply({ lat: this.site.lat, az: 0 });
+    this.turn(off(), off());
   }
 
   // ---------- 움직임 ----------
@@ -106,9 +168,11 @@ export class MotionMode implements Mode {
     return this.slew === token && this.active;
   }
   private point(sky: Sky): void {
+    this.peek(false);
     void this.goTo(skyToAxes(sky));
   }
   private track(on: boolean): void {
+    this.peek(false);
     this.stop();
     this.tracking = on;
     this.update();
@@ -116,6 +180,7 @@ export class MotionMode implements Mode {
   }
   /** 봉(적경) 또는 경통(적위)을 수평으로 두고 고정레버를 푼다 */
   private async release(axis: 'ra' | 'dec'): Promise<void> {
+    this.peek(false);
     const { lat } = this.app.rig.pose;
     const ok = await this.goTo(axis === 'ra' ? { ra: 90, dec: 0 } : { ra: 90, dec: -lat }, 1200);
     if (!ok) return;
@@ -242,7 +307,38 @@ export class MotionMode implements Mode {
         }, ...SITES.map((s) => h('option', { selected: s === this.site }, `${s.name} (북위 ${s.lat}°)`)))),
         this.slider('lat', '극축 고도', C.LAT_MIN, C.LAT_MAX, 0.1),
         this.slider('az', '극축 방위', -C.AZ_MAX, C.AZ_MAX, 0.1),
-        say('polar')),
+        say('polar'),
+        h('div', { class: 'actions' }, (this.out.peek = h('button', { id: 'peek', class: 'main', 'aria-pressed': 'false', onclick: () => this.peek(!this.scope.open) }, '극축 망원경 들여다보기'))),
+        (this.out.night = h('div', { class: 'night', hidden: true },
+          h('p', { class: 'hint' }, '북극성은 하늘의 북극에서 조금 떨어져 하루에 한 바퀴 돕니다. 눈금이 있는 붉은 원이 그 길이고, 원 위의 작은 노란 동그라미가 이 시각에 북극성이 와야 할 자리입니다. 나사를 돌려 북극성을 그 안에 넣으세요.'),
+          h('p', { class: 'hint' }, '극축 망원경의 상은 위아래와 좌우가 뒤집혀 있습니다. 그래서 극축을 동쪽으로 돌리면 별은 시야의 서쪽, 곧 오른쪽으로 갑니다. 단추의 화살표가 별이 움직이는 쪽입니다.'),
+          (this.out.bright = h('p', { class: 'hint', hidden: true }, '이 시각에는 하늘이 밝아 실제로는 북극성을 보기 어렵습니다.')),
+          h('div', { class: 'field' }, h('label', { for: 'day' }, '날짜'), h('input', {
+            id: 'day', type: 'date', value: this.day, min: '2000-01-01', max: '2099-12-31',
+            // 연도를 치는 동안에는 '0002년'처럼 범위를 벗어난 값이 잠깐씩 들어온다. 다 칠 때까지 건드리지 않는다
+            onchange: (e: Event) => {
+              const el = e.target as HTMLInputElement;
+              if (!el.value || !el.checkValidity()) return;
+              this.day = el.value;
+              this.update();
+            },
+            onblur: (e: Event) => ((e.target as HTMLInputElement).value = this.day),
+          })),
+          h('div', { class: 'field' }, h('label', { for: 'clock' }, '시각'), (this.out.clock = h('output', { for: 'clock' })), (this.out.clockBar = h('input', {
+            id: 'clock', type: 'range', min: String(18 * 60), max: String(30 * 60), step: '10', value: String(this.minutes),
+            oninput: (e: Event) => {
+              this.minutes = Number((e.target as HTMLInputElement).value);
+              this.update();
+            },
+          }))),
+          h('label', { class: 'check' }, h('input', {
+            type: 'checkbox', checked: this.scope.names,
+            onchange: (e: Event) => {
+              this.scope.names = (e.target as HTMLInputElement).checked;
+              this.update();
+            },
+          }), '이름과 하늘의 북극 보기'),
+          h('div', { class: 'actions' }, h('button', { id: 'upset', onclick: () => this.upset() }, '연습: 극축 흐트러뜨리기'))))),
 
       h('section', { id: 's-point' },
         h('h3', {}, '3. 천체 겨누기'),
@@ -274,8 +370,10 @@ export class MotionMode implements Mode {
     for (const [k, el] of Object.entries(this.inputs)) if (document.activeElement !== el || this.tracking || this.free || this.app.stage.busy) el!.value = String(p[k as keyof Pose]);
     out.cw.textContent = `${Math.round(p.cw)} mm`;
     out.slide.textContent = `${signed(p.slide, 0)} mm`;
-    out.lat.textContent = `${p.lat.toFixed(1)}°`;
-    out.az.textContent = Math.abs(p.az) < 0.05 ? '정북' : `${p.az > 0 ? '동' : '서'}쪽 ${Math.abs(p.az).toFixed(1)}°`;
+    const peeking = this.scope.open;
+    const digits = peeking ? 2 : 1; // 나사로는 더 조금씩 움직인다
+    out.lat.textContent = `${p.lat.toFixed(digits)}°`;
+    out.az.textContent = Math.abs(p.az) < 0.5 * 10 ** -digits ? '정북' : `${p.az > 0 ? '동' : '서'}쪽 ${Math.abs(p.az).toFixed(digits)}°`;
     out.ra.textContent = `${signed(p.ra, 1)}°`;
     out.dec.textContent = `${signed(p.dec, 1)}°`;
     out.focus.textContent = `${p.focus.toFixed(1)} mm`;
@@ -294,6 +392,23 @@ export class MotionMode implements Mode {
 
     const err = polarError(p.lat, p.az, this.site.lat);
     out.polar.textContent = err < ALIGNED ? '극축이 하늘의 북극을 향합니다.' : `극축이 하늘의 북극에서 ${err.toFixed(1)}° 벗어났습니다.`;
+    out.peek.setAttribute('aria-pressed', String(peeking));
+    out.peek.textContent = peeking ? '그만 보기' : '극축 망원경 들여다보기';
+    out.night.hidden = !peeking;
+    if (peeking) {
+      const sky = this.sky();
+      this.scope.draw(sky);
+      const [hh, mm] = [Math.floor(this.minutes / 60), this.minutes % 60];
+      out.clock.textContent = `${hh >= 24 ? '다음 날 ' : ''}${String(hh % 24).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+      out.clockBar.setAttribute('aria-valuetext', out.clock.textContent);
+      out.bright.hidden = !tooBright(this.site, kst(this.day, this.minutes));
+      if (err >= ALIGNED && Math.hypot(sky.polaris.x, sky.polaris.y) > FIELD) {
+        out.polar.textContent = `북극성이 시야 밖에 있습니다. 먼저 극축 고도를 ${this.site.name}의 위도 ${this.site.lat}°에, 방위를 정북에 가깝게 맞추세요.`;
+      }
+      if (err < ALIGNED && !this.aligned) this.app.notice('북극성이 제자리에 왔습니다. 극축이 하늘의 북극을 향합니다.', 'good', 5000);
+      else if (err >= ALIGNED && this.aligned) this.app.hush(); // 다시 어긋났으면 맞았다는 알림을 거둔다
+      this.aligned = err < ALIGNED;
+    }
     this.pole.visible = this.axes && err >= ALIGNED;
     this.pole.rotation.x = Math.PI + (this.site.lat * Math.PI) / 180; // 로컬 z를 북쪽 하늘로
 

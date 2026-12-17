@@ -67,6 +67,15 @@
       const build = get('#b-build');
       for (let i = 0; i < 200 && !build.t3d; i++) await new Promise((r) => setTimeout(r, 100));
       check(!!build.t3d && build.querySelectorAll('.card img').length === 13, '3D 조립 모형과 부품 13개');
+      build.querySelector('[data-mode="motion"]').click();
+      build.querySelector('#peek').click();
+      // 시야에서 가장 밝은 별이 북극성이다
+      const polaris = () => [...build.querySelectorAll('.t3d-scope g circle:not([class])')].map((c) => ['cx', 'cy', 'r'].map((k) => Number(c.getAttribute(k)))).sort((a, b) => b[2] - a[2])[0];
+      const press = (label) => { const a = polaris(); for (let i = 0; i < 20; i++) build.querySelector(`.t3d-scope [aria-label="${label}"]`).click(); const b = polaris(); return [b[0] - a[0], b[1] - a[1]]; };
+      check(press('극축을 위로')[1] < -5 && press('극축을 동쪽으로')[0] > 5, '극축 망원경: 극축을 올리면 북극성이 위로, 동쪽으로 돌리면 오른쪽으로');
+      check(build.querySelector('#s-polar .say').innerText.includes('벗어났습니다'), '극축이 벗어난 각을 알려 줌');
+      build.querySelector('#peek').click();
+      build.querySelector('[data-mode="build"]').click();
       checkWidth();
       click('eye');
       check(!get('#timeline').hidden && build.hidden && !build.t3d.stage.active, '접안 시야에서는 시간 막대가 돌아오고 3D는 쉼');

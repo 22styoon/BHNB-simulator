@@ -26,6 +26,8 @@ export const HOME: Pose = { lat: C.LAT, az: 0, ra: 0, dec: 0, cw: 60, slide: 0, 
 /** 조립할 때의 자세: 대물렌즈가 동쪽을 보고, 경통 고정나사가 위를 향한다 */
 export const BUILD: Pose = { ...HOME, dec: -90 };
 
+/** 고도·방위 조절 나사가 한 바퀴에 나아가는 거리 (mm) */
+const SCREW_PITCH = 2;
 const Z = new THREE.Vector3(0, 0, 1);
 const X = new THREE.Vector3(1, 0, 0);
 const Y = new THREE.Vector3(0, 1, 0);
@@ -159,12 +161,14 @@ export class Rig {
     this.spin('j_alt', X, p.lat - C.LAT);
     this.spin('j_ra', Z, p.ra);
     this.spin('j_dec', Z, p.dec);
+    // 고도·방위 조절 나사: 한쪽이 나오는 만큼 맞은편이 들어가고, 그만큼 돈다
     const jack = (C.JACK_Z * Math.tan((p.lat - C.TONGUE) * D2R)) / 1000;
     m('s_jack_n').y = this.home.get('s_jack_n')!.p.y + jack;
     m('s_jack_s').y = this.home.get('s_jack_s')!.p.y + jack;
     const peg = (C.PEG_Y * Math.sin(-p.az * D2R)) / 1000;
     m('s_az_e').x = this.home.get('s_az_e')!.p.x + peg;
     m('s_az_w').x = this.home.get('s_az_w')!.p.x + peg;
+    for (const [name, out] of [['s_jack_n', jack], ['s_jack_s', -jack], ['s_az_e', peg], ['s_az_w', -peg]] as const) this.spin(name, Z, (out * 1000 * 360) / SCREW_PITCH);
     if (this.attached('p_counterweight')) m('p_counterweight').z = p.cw / 1000;
     if (this.attached('p_tube')) m('p_tube').x = (C.TUBE_X + p.slide) / 1000;
     m('j_focus').x = -p.focus / 1000;
@@ -226,6 +230,7 @@ export class Rig {
     fixed.push([at('p_mount', [0, 0, -32]), at('p_mount', [0, 0, 0]), 66]);
     fixed.push([at('p_mount', [0, 0, 14]), at('p_mount', [0, 0, C.PIVOT_H]), 46]);
     fixed.push([at('p_slow_ra', [0, 0, 20]), at('p_slow_ra', [0, 0, 54]), 12.5]);
+    fixed.push([at('j_alt', [0, 0, -44]), at('j_alt', [0, 0, 14 - C.SCOPE_END]), 25]); // 극축 망원경
     const near = (node: string, parts: [Vec3, Vec3, number][]) =>
       Math.min(...parts.flatMap(([a, b, r]) => fixed.map(([p, e, s]) => segmentDistance(at(node, a), at(node, b), p, e) - r - s)));
     return {
