@@ -117,11 +117,38 @@ export function canvasPng(canvas: HTMLCanvasElement, meta: ExportMeta): Promise<
   });
 }
 
+/**
+ * SVG 문서를 캔버스에 그린다 (PNG로 내보낼 때). width·height는 SVG의 크기, scale배로 그린다.
+ * 그림으로 불러오므로 바깥 글꼴은 못 쓰고 컴퓨터에 깔린 글꼴로 그린다. 실패하면 null.
+ */
+export function svgCanvas(svg: string, width: number, height: number, scale: number): Promise<HTMLCanvasElement | null> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const c = document.createElement('canvas');
+        c.width = Math.round(width * scale);
+        c.height = Math.round(height * scale);
+        c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
+        resolve(c);
+      } catch {
+        resolve(null);
+      }
+    };
+    img.onerror = () => resolve(null);
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  });
+}
+
+/** SVG 문서 맨 앞에 설명(JSON)을 넣는다. 바탕과 글자 테두리를 이미 갖춘 문서(성도)는 이것만 쓴다 */
+export function svgAddMeta(svg: string, meta: ExportMeta, extra = ''): string {
+  const json = JSON.stringify(meta, null, 1).replace(/]]>/g, ']]]]><![CDATA[>');
+  return svg.replace(/^(<svg[^>]*>)/, `$1<metadata><![CDATA[${json}]]></metadata>${extra}`);
+}
+
 /** SVG 문서에 설명(JSON)과 글자 테두리 스타일을 넣는다 (화면에서는 CSS가 맡던 것) */
 export function svgWithMeta(svg: string, meta: ExportMeta, background: string): string {
-  const json = JSON.stringify(meta, null, 1).replace(/]]>/g, ']]]]><![CDATA[>');
-  const extra = `<metadata><![CDATA[${json}]]></metadata>`
-    + `<style>text{paint-order:stroke fill;stroke:${background};stroke-width:3px;stroke-linejoin:round}</style>`
-    + `<rect x="0" y="0" width="100%" height="100%" fill="${background}"/>`;
-  return svg.replace(/^(<svg[^>]*>)/, `$1${extra}`);
+  return svgAddMeta(svg, meta,
+    `<style>text{paint-order:stroke fill;stroke:${background};stroke-width:3px;stroke-linejoin:round}</style>`
+    + `<rect x="0" y="0" width="100%" height="100%" fill="${background}"/>`);
 }

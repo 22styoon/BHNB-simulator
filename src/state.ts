@@ -6,6 +6,8 @@ import { BODY_INFO, computeSky, PARALLAX_STARS, type BodyId, type PlanetId, type
 import { DEFAULT_LOCATION, type Location } from './engine/locations';
 import { createInstrument } from './engine/observation';
 import type { DistanceOverrides, DistanceSource, OrionId } from './engine/orion';
+import { DEFAULT_LAYERS, type ChartKind, type ChartLayers } from './engine/star-chart';
+import type { ChartStyle } from './charts/star-chart';
 import { EARTH_VIEW, type View, type ViewId } from './views/orion-camera';
 
 export type PhenomenonId = 'free' | 'celestial' | 'equatorial' | 'diurnal' | 'sun' | 'parallax' | 'retro';
@@ -55,7 +57,7 @@ export interface SpaceOptions {
   zodiac: boolean;
 }
 
-/** A 천문 현상 · B 망원경 · C 천체 사진 · D 모형 실험 (체류 시간, 항성일과 태양일, 가대와 시야 회전, 오리온자리의 깊이) */
+/** A 천문 현상 · B 망원경 · C 천체 사진 · D 모형 실험 (체류 시간, 항성일과 태양일, 가대와 시야 회전, 오리온자리의 깊이, 성도 만들기) */
 export type ModuleId = 'A' | 'B' | 'C' | 'D';
 
 /** 날짜 없이 한 주기를 실험한다. A~C에서 설정한 관측지와 시각은 보존한다. */
@@ -168,6 +170,50 @@ export function defaultOrionLab(): OrionLabState {
   };
 }
 
+/** CHART-01 성도 만들기 · ANNUAL-01 네 계절 성도. 관측지·시계를 A~C와 따로 둔다. */
+export interface ChartLabState {
+  /** 성도 한 장 / 네 계절 나란히 */
+  view: 'one' | 'four';
+  kind: ChartKind;
+  /** season: 이상화한 계절(태양 황경)과 지방 태양시, date: 실제 날짜·시각과 장소, manual: 위도와 지방항성시 */
+  mode: 'season' | 'date' | 'manual';
+  latDeg: number;
+  /** 태양 황경 [°] */
+  sunLonDeg: number;
+  /** 지방 겉보기 태양시: 한밤중에서 몇 시간 (−6 ~ +6) */
+  hoursFromMidnight: number;
+  /** 지방항성시 [시] (manual) */
+  lstHours: number;
+  /** 장소 (LOCATIONS의 id, date) */
+  place: string;
+  /** 관측 시각 [UTC ms] (date) */
+  time: number;
+  magLimit: number;
+  layers: ChartLayers;
+  /** 적도 지도의 가운데: 12h에 고정하거나(0h에서 자름) 자오선을 가운데로 */
+  center: 'fixed' | 'meridian';
+  style: ChartStyle;
+  /** 성도 위에 조건(날짜·계절·항성시)을 쓴다. 학생에게 줄 때는 끈다 */
+  caption: boolean;
+  /** 네 계절 성도의 순서를 섞는 씨앗 */
+  seed: number;
+  /** 네 계절 보기에서 글자마다 계절 보이기 */
+  answers: boolean;
+  /** 학생용 활동지에 태양 적경 표 넣기 */
+  sunTable: boolean;
+  playing: boolean;
+  /** 아래 막대가 실제 1초에 움직이는 양 (계절은 °, 시각은 분) */
+  speed: number;
+}
+
+export function defaultChartLab(now = Date.now()): ChartLabState {
+  return {
+    view: 'one', kind: 'horizon', mode: 'season', latDeg: 37.5, sunLonDeg: 270, hoursFromMidnight: 0, lstHours: 6,
+    place: 'seoul', time: now, magLimit: 5, layers: { ...DEFAULT_LAYERS }, center: 'fixed', style: 'print', caption: true,
+    seed: 1000 + Math.floor(Math.random() * 9000), answers: false, sunTable: false, playing: false, speed: 1,
+  };
+}
+
 export interface AppState {
   /** 지금 보이는 모듈 */
   module: ModuleId;
@@ -185,6 +231,7 @@ export interface AppState {
   dayLab: DayLabState;
   mountLab: MountLabState;
   orionLab: OrionLabState;
+  chartLab: ChartLabState;
   snapshot: SkySnapshot;
 }
 
@@ -252,6 +299,7 @@ export function createState(): AppState {
     dayLab: defaultDayLab(),
     mountLab: defaultMountLab(),
     orionLab: defaultOrionLab(),
+    chartLab: defaultChartLab(clock.time),
     snapshot: undefined as unknown as SkySnapshot,
   };
   updateSnapshot(state);

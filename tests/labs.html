@@ -487,10 +487,71 @@
       orionFoot('.model-reset').click();
       settle();
       check(orion.step === 0 && orion.source === 'modern' && pageMetrics('d-orion')[0] === '?' && orion.view.dist === 1, '오리온자리 실습 초기화');
+      // CHART-01 · ANNUAL-01 성도 만들기
+      tab('star-chart');
+      const chart = frame.contentWindow.sim.state.chartLab;
+      const chartFoot = (selector) => get('#chart-timeline ' + selector);
+      const chartIn = (selector) => inPage('d-chart', selector);
+      const chartSet = (key, value) => {
+        const el = chartIn(`[data-key="${key}"]`);
+        el.value = value;
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      };
+      check(frame.contentWindow.location.hash === '#D/star-chart' && !get('#chart-timeline').hidden && get('#orion-timeline').hidden, 'D 탭 전환: 성도 만들기');
+      check(pageMetrics('d-chart')[0] === '6h 00m' && pageMetrics('d-chart')[1] === '18h 00m · −23.4°' && pageMetrics('d-chart')[2].includes('(밤)') &&
+        chartIn('.chart-one svg').textContent.includes('자오선'), '동지 한밤중: 자오선 적경 6h, 태양 18h');
+      chartIn('[data-action="season-90"]').click();
+      check(pageMetrics('d-chart')[0] === '18h 00m' && chartFoot('.model-clock strong').textContent === '90°', '하지를 고르면 자오선 적경 18h');
+      const footRange = chartFoot('input[type=range]');
+      footRange.value = 180;
+      footRange.dispatchEvent(new Event('input', { bubbles: true }));
+      check(pageMetrics('d-chart')[0] === '0h 00m' && chart.sunLonDeg === 180, '아래 막대로 계절 바꾸기 (추분 → 0h)');
+      chartFoot('.play').click();
+      for (let i = 0; i < 10; i++) D.render(0.1);
+      chartFoot('.play').click();
+      check(chart.sunLonDeg > 180 && !chart.playing && !/NaN/.test(pageMetrics('d-chart').join()), '계절 재생과 멈춤');
+      chartIn('[data-action="kind-equatorial"]').click();
+      check(chartIn('.chart-one svg').textContent.includes('지평선 아래') && !chartIn('[data-key="center"]').closest('[data-show]').hidden, '적도 지도와 지평선 아래 표시');
+      chartIn('[data-action="mode-manual"]').click();
+      chartSet('latDeg', 0);
+      check(chartFoot('.model-clock span').textContent === '지방항성시' && pageMetrics('d-chart').length === 2, '위도·항성시 조건 (태양 없음)');
+      chartIn('[data-action="mode-date"]').click();
+      chartIn('[data-action="kind-horizon"]').click();
+      check(chartIn('[data-key="place"]').closest('[data-show]').hidden === false && pageMetrics('d-chart').some((t) => /°/.test(t)) &&
+        !chartIn('[data-key="layer-bodies"]').closest('[data-show]').hidden, '날짜와 시각 조건 (실제 천문력, 달과 행성)');
+      chartIn('[data-action="view-four"]').click();
+      chart.seed = 2027;
+      chartSet('fourLat', 37.5);
+      const fourText = () => Array.from(chartIn('.chart-four').querySelectorAll('figure'), (f) => f.querySelector('figcaption').textContent).join('|');
+      check(chartIn('.chart-four').querySelectorAll('svg').length === 4 && !chartIn('.chart-four').textContent.includes('태양') && fourText() === 'A|B|C|D', '네 계절 비교: 정답 전에는 계절과 태양을 감춤');
+      chartIn('[data-key="answers"]').click();
+      check(fourText().startsWith('A동지 무렵 · 자오선 6h|B추분 무렵 · 자오선 0h|C춘분 무렵'), '정답 보이기 (씨앗 2027: A 동지, B 추분, C 춘분)');
+      chartIn('[data-key="answers"]').click();
+      blob = await saveOne('d-chart', 'sheet-student');
+      const sheet = await blob.text();
+      check(blob.fileName.startsWith('annual01-student-') && sheet.includes('data-chart="D"') && !/"seed"|동지 무렵|하지 무렵/.test(sheet), 'ANNUAL-01 학생용 활동지 (씨앗·정답 없음)');
+      blob = await saveOne('d-chart', 'sheet-json');
+      meta = JSON.parse(await blob.text());
+      check(blob.fileName.startsWith('annual01-answers-') && meta.experiment === 'ANNUAL-01' && meta.seed === 2027 && meta.answers.map((a) => a.season).join() === 'winter,autumn,spring,summer' &&
+        meta.url.includes('seed=2027') && meta.url.endsWith('#D/star-chart'), 'ANNUAL-01 정답 JSON');
+      blob = await saveOne('d-chart', 'sheet-teacher');
+      check(blob.fileName.startsWith('annual01-teacher-') && (await blob.text()).includes('동지 무렵'), 'ANNUAL-01 교사용 정답지');
+      chartIn('[data-action="view-one"]').click();
+      chartIn('[data-action="mode-season"]').click();
+      blob = await saveOne('d-chart', 'save-png');
+      png = await pngInfo(blob);
+      check(blob.fileName.startsWith('chart01-') && png.width === 2400 && png.meta?.experiment === 'CHART-01' && png.meta.inputs.mode === 'season', 'CHART-01 성도 PNG (2400 화소, 설정 포함)');
+      blob = await saveOne('d-chart', 'save-svg');
+      const chartSvgText = await blob.text();
+      check(/^<svg[^>]*><metadata><!\[CDATA\[\{/.test(chartSvgText) && chartSvgText.includes('"experiment": "CHART-01"') && blob.fileName.endsWith('.svg'), 'CHART-01 성도 SVG (설정 포함)');
+      check(!/NaN|Infinity|undefined/.test(get('#d-chart').innerText + chartIn('.lab-stage').innerHTML), '성도 수치 유효');
+      checkWidth();
+      chartFoot('.model-reset').click();
+      check(chart.view === 'one' && chart.mode === 'season' && chart.sunLonDeg === 270 && pageMetrics('d-chart')[0] === '6h 00m', '성도 실습 초기화');
       tab('duration');
-      check(!get('#duration-timeline').hidden && get('#mount-timeline').hidden && get('#orion-timeline').hidden, 'D 첫 탭으로 돌아오기');
+      check(!get('#duration-timeline').hidden && get('#mount-timeline').hidden && get('#orion-timeline').hidden && get('#chart-timeline').hidden, 'D 첫 탭으로 돌아오기');
       get('[data-module=C]').click();
-      check(get('#day-timeline').hidden && get('#mount-timeline').hidden && get('#orion-timeline').hidden && get('#duration-timeline').hidden, 'D를 떠나면 모형 시간 막대 숨김');
+      check(get('#day-timeline').hidden && get('#mount-timeline').hidden && get('#orion-timeline').hidden && get('#duration-timeline').hidden && get('#chart-timeline').hidden, 'D를 떠나면 모형 시간 막대 숨김');
       check(values().join() === initial && get('#clock-text').textContent === oldTime &&
         get('#site-button').textContent === oldPlace && get('#timeline').hidden, 'D 실습 뒤 관측지·시각·촬영 결과 유지 (측정 탭에는 시간 막대 없음)');
       tab('expose');

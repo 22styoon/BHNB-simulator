@@ -1,6 +1,7 @@
 // 모듈 D · 모형 실험: 관측지·시계를 A~C와 공유하지 않는 이상화 모형 실습 모음.
 // 탭마다 자기 화면(.d-page)과 아래 시간 막대를 가진다. 화면은 처음 열 때 만든다.
 import type { AppState } from '../state';
+import { createChartLab } from './chart-lab';
 import { createDayLab } from './day-lab';
 import { createDurationLab } from './duration-lab';
 import { createMountLab } from './mount-lab';
@@ -12,6 +13,7 @@ const PAGES = [
   { id: 'sidereal-solar-day', label: '항성일과 태양일', page: 'd-day', footer: 'day-timeline', make: createDayLab },
   { id: 'field-rotation', label: '적도의·경위대식과 시야 회전', page: 'd-mount', footer: 'mount-timeline', make: createMountLab },
   { id: 'orion-depth', label: '오리온자리의 깊이', page: 'd-orion', footer: 'orion-timeline', make: createOrionLab },
+  { id: 'star-chart', label: '성도 만들기', page: 'd-chart', footer: 'chart-timeline', make: createChartLab },
 ] as const;
 type PageId = (typeof PAGES)[number]['id'];
 

@@ -57,6 +57,7 @@ export const ACTIVITY_GROUPS: ActivityGroup[] = [
       { id: 'D/sidereal-solar-day', label: '항성일과 태양일' },
       { id: 'D/field-rotation', label: '적도의·경위대식과 시야 회전' },
       { id: 'D/orion-depth', label: '오리온자리의 깊이' },
+      { id: 'D/star-chart', label: '성도 만들기' },
     ],
   },
 ];
