@@ -33,6 +33,7 @@ import { newId, pickStorage } from './education/record';
 import { GUIDES, setupGuide, stepText } from './ui/guide';
 import { setupHome } from './ui/home';
 import { setupMissionPanel } from './ui/mission-panel';
+import { runTour, shown } from './ui/spotlight';
 import { PHENOMENA, applyPreset, centerSkyForPreset, retroRate, retroStartTime, setLocation, sunConstellation } from './ui/presets';
 import { ARC_COLORS, SkyView } from './views/sky-view';
 import { SpaceView } from './views/space-view';
@@ -102,8 +103,71 @@ const currentScreen = () => (home.isOpen ? HOME : activeScreen());
 const missionPanel = setupMissionPanel(missions, skyView, { resize: () => resize(), sentNote: () => classroom?.sentNote() ?? null, home: () => openHome() });
 
 // ---------- 활동 고르기와 할 일 ----------
-const guide = setupGuide($('guide'));
+const guide = setupGuide($('guide'), {
+  part: guidePart,
+  scope: () => [...document.querySelectorAll('main.workspace:not([hidden]), footer.timeline:not([hidden])'), document.querySelector('.topbar')!],
+  reveal: revealControl,
+  allowed,
+  go: (screen) => goTo(screen),
+});
+/** 할 일이 가리키는 화면 부분 */
+function guidePart(name: string): HTMLElement | null {
+  const id = state.module;
+  const root = id === 'A' ? null : moduleRoots[id];
+  const foot = document.querySelector<HTMLElement>('footer.timeline:not([hidden])');
+  switch (name) {
+    case 'stage': return root ? labPart(root, '.lab-stage') : $('sky-body');
+    case 'space': return root ? null : $('space-body');
+    case 'panel': return root ? labPart(root, '.lab-controls') : $('notes');
+    case 'metrics': return root ? labPart(root, '.lab-metrics') : $('readings');
+    case 'play': return foot?.querySelector<HTMLElement>('.play') ?? null;
+    case 'track': return foot?.querySelector<HTMLElement>('input[type="range"]') ?? null;
+    case 'site': return $('site-button');
+    case 'questions': return document.querySelector<HTMLElement>('#notes .questions');
+  }
+  return null;
+}
+/** 짚을 조작이 접힌 패널 안에 있으면 패널을 열고, 좁은 화면에서 패널에 가려진 우주 시점이면 패널을 닫는다 */
+function revealControl(target: HTMLElement): void {
+  const el = target.closest<HTMLElement>('select') ?? target;
+  if (el.getClientRects().length) return;
+  const id = state.module;
+  if (el.closest('.panel')) {
+    if (id === 'A') settingsOpen = !!el.closest('#settings');
+    panelOpen[id] = true;
+  } else if (id === 'A' && el.closest('#space-pane')) panelOpen.A = false;
+  else return;
+  syncUI();
+  requestAnimationFrame(resize);
+}
+/** 화면 안내: 지금 화면의 큰 부분을 차례로 짚는다 */
+function startTour(): void {
+  const id = state.module;
+  const root = id === 'A' ? null : moduleRoots[id];
+  const a = !root;
+  const panel = root ? labPart(root, '.lab-controls') : $('panel');
+  const panelInView = shown(panel) && panel.getBoundingClientRect().top < innerHeight - 80;
+  const toggleName = panelToggle.textContent!.trim();
+  runTour([
+    { el: $('modules'), title: '주제 고르기', text: '천문 현상, 망원경, 천체 사진, 모형 실험 가운데 하나를 골라요.' },
+    { el: shown($('tabs')) ? $('tabs') : $('lesson-select'), title: '주제 안의 활동', text: a ? '고른 주제 안의 활동이에요. 왼쪽부터 차례로 해 보세요.' : '고른 주제 안의 활동이에요. 번호 차례로 하면 돼요.' },
+    { el: $('guide'), title: '질문과 할 일', text: `이 화면에서 알아볼 질문과 할 일 세 가지예요.${$('guide-steps').hidden ? ' ‘할 일 보기’를 누르면 펼쳐져요.' : ''} 할 일을 누르면 어디를 만지면 되는지 빛나는 테두리로 짚어 줘요. 다 하면 끝에 있는 다음 활동으로 넘어가요.` },
+    { el: a ? $('sky-body') : labPart(root, '.lab-stage'), title: a ? '하늘' : '실험 화면', text: a ? '끌면 하늘이 돌아가고, 휠이나 두 손가락으로 확대해요. 별이나 행성을 누르면 골라요.' : '조건을 바꾸면 결과가 여기 그려져요. 끌거나 눌러서 움직이는 그림도 있어요.' },
+    { el: a ? $('space-body') : null, title: '우주 시점', text: '같은 순간을 우주에서 본 모습이에요. 끌어 돌려 볼 수 있어요. 크기와 거리는 실제와 달라요.' },
+    panelInView
+      ? { el: panel, title: a ? '관측 노트' : '조작 패널', text: a ? '고른 천체의 좌표, 관측값, 탐구 질문을 여기서 읽어요.' : '막대를 끌고 단추를 눌러 조건을 바꿔요. 위에서부터 차례로 보면 돼요.' }
+      : { el: panelToggle, title: toggleName, text: scrolls(id) ? '누르면 값을 바꾸는 칸으로 내려가요. 다시 누르면 그림으로 돌아와요.' : '누르면 값을 바꾸는 칸과 탐구 질문이 열려요.' },
+    { el: document.querySelector<HTMLElement>('footer.timeline:not([hidden])'), title: '시간 막대', text: a || id === 'B' || id === 'C' ? '재생 단추(스페이스 바)로 시간을 흐르게 하고, 막대를 끌어 시각을 바꿔요. 시계를 누르면 날짜를 고를 수 있어요.' : '재생 단추로 움직여 보고, 막대를 끌어 조건을 바꿔요.' },
+    { el: $('site-button'), title: '관측 장소', text: '눌러서 관측하는 곳과 위도를 바꿔요.' },
+    { el: $('home-button'), title: '활동 고르기', text: '모든 활동을 질문으로 보고 골라요. 학생 등록도 여기서 해요.' },
+    { el: $('help'), title: '사용 안내', text: '막히면 여기를 눌러요. 화면 안내도 여기서 다시 볼 수 있어요.' },
+  ]);
+}
 const about = $<HTMLDialogElement>('about');
+$('tour-start').addEventListener('click', () => {
+  about.close();
+  requestAnimationFrame(startTour);
+});
 function showHelp(forTeacher = false): void {
   const screen = activeScreen();
   const g = home.isOpen ? null : GUIDES[screen];
@@ -113,12 +177,25 @@ function showHelp(forTeacher = false): void {
     const title = document.createElement('h3');
     title.textContent = g.ask;
     const list = document.createElement('ol');
-    for (const s of g.steps) {
+    g.steps.forEach((s, i) => {
+      // 누르면 사용 안내를 닫고 화면에서 그곳을 짚는다
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'help-step';
+      b.title = '화면에서 짚어 보기';
+      b.append(...stepText(s));
+      b.addEventListener('click', () => {
+        about.close();
+        requestAnimationFrame(() => guide.point(i));
+      });
       const li = document.createElement('li');
-      li.append(...stepText(s));
+      li.append(b);
       list.append(li);
-    }
-    now.replaceChildren(title, list);
+    });
+    const tip = document.createElement('p');
+    tip.className = 'hint';
+    tip.textContent = '단계를 누르면 화면에서 그곳을 짚어 줘요.';
+    now.replaceChildren(title, list, tip);
   }
   $<HTMLDetailsElement>('help-teacher').open = forTeacher;
   if (!about.open) about.showModal();
@@ -152,6 +229,7 @@ const home = setupHome($<HTMLDialogElement>('home'), {
     return runs.some((r) => r.status === 'completed') ? '완료' : runs.some((r) => r.status === 'in-progress') ? '하던 중' : '';
   },
   help: showHelp,
+  tour: () => requestAnimationFrame(startTour),
   toggled: () => updateHash(),
   persistent: localStore.persistent,
   // 관리자 페이지는 이 앱 옆(admin/)에 있다. 파일로 연 앱에는 없다

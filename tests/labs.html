@@ -550,6 +550,38 @@
       check(chart.view === 'one' && chart.mode === 'season' && chart.sunLonDeg === 270 && pageMetrics('d-chart')[0] === '6h 00m', '성도 실습 초기화');
       tab('duration');
       check(!get('#duration-timeline').hidden && get('#mount-timeline').hidden && get('#orion-timeline').hidden && get('#chart-timeline').hidden, 'D 첫 탭으로 돌아오기');
+      // 할 일을 누르면 그 조작을 짚고, 줄 끝의 '다음'으로 다음 활동에 간다
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const rings = () => [...d.querySelectorAll('#spot-layer .spot-ring')].filter((r) => !r.hidden).map((r) => r.getBoundingClientRect());
+      const inRing = (el) => {
+        const b = el.getBoundingClientRect(), [r] = rings();
+        // 화면 가장자리에 닿은 테두리는 2px 안쪽에 그린다
+        return !!r && b.left >= r.left - 3 && b.right <= r.right + 3 && b.top >= r.top - 3 && b.bottom <= r.bottom + 3;
+      };
+      const guideSteps = () => [...d.querySelectorAll('#guide-steps .guide-step')];
+      guideSteps()[0].click();
+      await wait(700);
+      const decLabel = get('#d-duration label:has([data-key="decDeg"])');
+      check(rings().length === 1 && inRing(decLabel) && inRing(decLabel.nextElementSibling) && get('#spot-layer .spot-bubble').textContent.includes('천체 적위'),
+        '할 일 짚기: 천체 적위 이름표와 막대를 함께 두름');
+      guideSteps()[1].click();
+      await wait(700);
+      check(rings().length === 1 && inRing(get('#d-duration .lab-metrics')), '할 일 짚기: 이름 없는 단계는 정해 둔 곳(아래 수치)');
+      frame.contentWindow.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      check(!d.querySelector('#spot-layer')?.childElementCount, 'Esc로 짚은 것 치우기');
+      check(get('.guide-next button').textContent === '다음: 항성일과 태양일 →', '할 일 줄 끝의 다음 활동');
+      get('.guide-next button').click();
+      check(frame.contentWindow.location.hash === '#D/sidereal-solar-day' && !get('#day-timeline').hidden, '다음 활동으로 이동');
+      // 사용 안내 → 화면 안내: 큰 부분을 차례로 짚고 마치면 치운다
+      get('#help').click();
+      get('#tour-start').click();
+      await wait(100);
+      const tourCount = () => d.querySelector('.spot-bubble.tour .tour-count')?.textContent ?? '';
+      const total = Number(tourCount().split('/ ')[1]);
+      check(!get('#about').open && tourCount().startsWith('1 / ') && total >= 6, '화면 안내 시작');
+      for (let i = 0; i < total; i++) get('.spot-bubble.tour button.primary').click();
+      check(!d.querySelector('#spot-layer')?.childElementCount, '화면 안내 마치기');
+      tab('duration');
       get('[data-module=C]').click();
       check(get('#day-timeline').hidden && get('#mount-timeline').hidden && get('#orion-timeline').hidden && get('#duration-timeline').hidden && get('#chart-timeline').hidden, 'D를 떠나면 모형 시간 막대 숨김');
       check(values().join() === initial && get('#clock-text').textContent === oldTime &&

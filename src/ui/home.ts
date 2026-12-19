@@ -25,6 +25,8 @@ export interface HomeHost {
   leave(): void;
   missionState(id: string): string;
   help(forTeacher: boolean): void;
+  /** 화면 안내: 화면의 각 부분을 차례로 짚는다 (활동 고르기를 닫은 뒤) */
+  tour(): void;
   /** 열리거나 닫힘 */
   toggled(): void;
   /** 기록을 저장할 수 있는 브라우저인가 (시크릿 창이 아닌가) */
@@ -105,9 +107,13 @@ export function setupHome(dialog: HTMLDialogElement, host: HomeHost): Home {
   leave.addEventListener('click', () => host.leave());
   const badge = h('div', { class: 'home-student', hidden: true }, who, note, h('div', { class: 'home-acts' }, save, leave));
 
-  const helpBtn = h('button', { type: 'button' }, '사용 방법');
+  // 글로 읽는 사용 안내는 위쪽 막대에 늘 있다. 여기서는 화면을 직접 짚어 준다
+  const tourBtn = h('button', { type: 'button', title: '화면의 각 부분을 차례로 짚어 줘요' }, '화면 안내');
   const teacherBtn = h('button', { type: 'button' }, '선생님 안내');
-  helpBtn.addEventListener('click', () => host.help(false));
+  tourBtn.addEventListener('click', () => {
+    dialog.close();
+    host.tour();
+  });
   teacherBtn.addEventListener('click', () => host.help(true));
 
   const staffTitle = h('b', {});
@@ -119,7 +125,7 @@ export function setupHome(dialog: HTMLDialogElement, host: HomeHost): Home {
     h('h2', { id: 'home-title' }, '무엇이 궁금한가요?'),
     h('p', { class: 'home-lead' }, '궁금한 질문을 누르면 바로 해 볼 수 있어요.'),
     form, badge, staff,
-    h('div', { class: 'home-links' }, close, helpBtn, teacherBtn));
+    h('div', { class: 'home-links' }, close, tourBtn, teacherBtn));
 
   // ---------- 오른쪽: 질문으로 고르는 활동 ----------
   const marks = new Map<string, HTMLElement>();

@@ -16,6 +16,28 @@
 .guide-steps li { counter-increment: step; display: flex; gap: 6px; align-items: baseline; }
 .guide-steps li::before { content: counter(step); flex: none; font: 600 12px/17px var(--mono); width: 17px; text-align: center; color: #171a1c; background: var(--accent2); border-radius: 50%; }
 .guide-bar .guide-toggle { margin-left: auto; flex: none; min-height: 24px; padding: 0 4px; font-size: 13px; }
+/* 할 일은 누르면 그곳을 짚어 준다. 점선 밑줄로 누를 수 있음을 알린다 */
+.guide-steps { flex: 1 1 auto; }
+.guide-step {
+  display: block;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  font-size: inherit;
+  font-weight: 400;
+  line-height: inherit;
+  text-align: left;
+  white-space: normal;
+  text-decoration: underline dotted 1px;
+  text-decoration-color: #6f8794;
+  text-underline-offset: 4px;
+}
+.guide-step:hover { color: #fff; text-decoration-color: var(--accent2); }
+.guide-steps li.guide-next { counter-increment: none; margin-left: auto; }
+.guide-steps li.guide-next::before { content: none; }
+.guide-bar .guide-next-button { min-height: 0; padding: 0 2px; font-size: inherit; font-weight: 600; line-height: inherit; color: var(--accent2); white-space: nowrap; }
+.guide-bar .guide-next-button:hover { color: #fff; }
 body[data-mission] .guide-bar { display: none; }
 @media (max-width: 1019px) {
   .guide-bar { flex-wrap: wrap; }
@@ -25,7 +47,57 @@ body[data-mission] .guide-bar { display: none; }
   .guide-bar { grid-column: 1 / -1; grid-row: 3; padding: 4px 12px; gap: 2px 10px; border-top: 1px solid var(--line); border-bottom: 0; }
   .guide-ask { font-size: 14px; flex: 0 1 auto; }
   .guide-steps { flex-direction: column; padding-bottom: 4px; font-size: 13px; }
+  .guide-steps li.guide-next { margin: 2px 0 0 23px; }
 }
+
+/* ── 짚어 주기와 화면 안내 (spotlight.ts) ── */
+.spot-layer { position: fixed; inset: 0; z-index: 2000; pointer-events: none; }
+.spot-ring {
+  position: fixed;
+  border: 2px solid #efc27f;
+  border-radius: 6px;
+  box-shadow: 0 0 0 4px rgba(239, 194, 127, .28), 0 0 22px 6px rgba(239, 194, 127, .4);
+}
+.spot-ring.dim { box-shadow: 0 0 0 4px rgba(239, 194, 127, .28), 0 0 0 200vmax rgba(2, 8, 14, .6); }
+.spot-ring.pulse { animation: spot-pulse 1.2s ease-out 3; }
+@keyframes spot-pulse {
+  from { outline: 2px solid rgba(239, 194, 127, .85); outline-offset: 0; }
+  to { outline: 2px solid rgba(239, 194, 127, 0); outline-offset: 14px; }
+}
+.spot-bubble {
+  position: fixed;
+  left: 0;
+  top: 0;
+  max-width: min(340px, calc(100vw - 16px));
+  padding: 9px 13px;
+  /* 관측 노트처럼 밝은 종이색. p 같은 공통 규칙이 쓰는 색 변수도 함께 바꾼다 */
+  color-scheme: light;
+  --text: #172e35;
+  --muted: #4d605f;
+  --accent: #125955;
+  --border: #89988f;
+  color: var(--text);
+  background: #f6f5ee;
+  border-radius: 4px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, .5);
+  font-size: 14px;
+  line-height: 1.55;
+  letter-spacing: -.02em;
+}
+.spot-bubble .spot-here { display: inline-block; margin-right: 8px; font-weight: 700; color: #99441f; }
+.spot-bubble.missing { color-scheme: dark; --text: #f1f3ed; --muted: #abc0cd; background: #1b3342; border: 1px solid #526b77; }
+.spot-bubble.tour { pointer-events: auto; width: min(360px, calc(100vw - 16px)); max-width: none; padding: 14px 16px 12px; }
+.tour-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.tour-head strong { font: 700 18px/1.35 var(--serif); letter-spacing: -.045em; }
+.spot-bubble.tour p { margin: 6px 0 12px; font-size: 14.5px; line-height: 1.65; color: var(--text); }
+.tour-foot { display: flex; align-items: center; gap: 8px; }
+.tour-count { margin-right: auto; font: 13px var(--mono); color: #4d605f; }
+.spot-bubble.tour button { min-height: 36px; color: #172e35; border: 1px solid #89988f; }
+.spot-bubble.tour button.primary { min-width: 84px; color: #fff; background: #125955; border-color: #125955; }
+.spot-bubble.tour button.primary:hover { background: #0a4142; }
+.spot-bubble.tour button:disabled { opacity: .45; cursor: default; }
+.spot-bubble.tour .tour-close { min-height: 28px; padding: 0 6px; font-size: 22px; line-height: 1; color: #4d605f; border: 0; }
+.spot-bubble :focus-visible { outline: 2px solid #125955; outline-offset: 2px; }
 
 /* ── 활동 고르기 ── */
 #home-button { padding-inline: 6px; color: var(--accent); font-weight: 600; }
@@ -153,6 +225,40 @@ dialog .home-form { display: block; justify-content: initial; }
 #about .help-now { padding: 14px 18px; background: var(--surface); border-radius: 2px; }
 #about .help-now h3 { margin: 0 0 4px; font: 700 18px/1.4 var(--serif); letter-spacing: -.045em; }
 #about .help-now ol { margin: 6px 0 0; padding-left: 20px; line-height: 1.75; }
+#about .help-step {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  font-size: inherit;
+  font-weight: 400;
+  text-align: left;
+  white-space: normal;
+  text-decoration: underline dotted 1px;
+  text-decoration-color: var(--border);
+  text-underline-offset: 4px;
+}
+#about .help-step:hover { color: var(--accent); text-decoration-color: currentColor; }
+#about .help-now .hint { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+#about .tour-start {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  margin: -6px 0 16px;
+  padding: 10px 16px;
+  color: #fff;
+  background: var(--accent);
+  border-color: var(--accent);
+  font-size: 15.5px;
+  font-weight: 700;
+  white-space: normal;
+  text-align: left;
+}
+#about .tour-start small { font-size: 13px; font-weight: 400; opacity: .9; }
+#about .tour-start:hover { background: #0a4142; }
+#about .tour-start:focus-visible { outline-color: var(--accent); outline-offset: 2px; }
 #about table { width: 100%; border-collapse: collapse; line-height: 1.6; }
 #about th, #about td { text-align: left; vertical-align: top; padding: 6px 12px 6px 0; border-bottom: 1px solid var(--line); }
 #about th { font-weight: 600; white-space: nowrap; padding-right: 22px; }
