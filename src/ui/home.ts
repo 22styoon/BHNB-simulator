@@ -79,7 +79,9 @@ export function setupHome(dialog: HTMLDialogElement, host: HomeHost): Home {
     enter.disabled = !name.value.trim();
     enter.textContent = code.value.trim() ? '수업에 들어가기' : '학생으로 시작하기';
     where.textContent = !host.persistent ? '지금은 기록이 저장되지 않아요. 시크릿 창이면 닫고 보통 창으로 열어 주세요.'
-      : code.value.trim() ? privacyNote('online') : '이 컴퓨터에만 저장되고 인터넷으로 나가지 않아요.';
+      : code.value.trim() ? privacyNote('online')
+      // 코드 칸이 있는 앱에서 "인터넷으로 나가지 않아요"라고만 하면 인터넷 수업이 안 되는 것처럼 읽힌다
+      : ONLINE ? '수업 코드 없이 시작하면 이 컴퓨터에만 저장돼요.' : '이 컴퓨터에만 저장되고 인터넷으로 나가지 않아요.';
   };
   for (const el of [name, code]) el.addEventListener('input', () => {
     problem.textContent = '';

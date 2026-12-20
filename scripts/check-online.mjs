@@ -195,9 +195,11 @@ try {
   const a = await open(APP, { name: '학생 별하나' });
   await a.waitForSelector('#home-code');
   await shot(a, 'student-home');
+  check(await has(a, '.home-form .home-small', '수업 코드 없이 시작하면'), '코드 칸이 비었을 때 인터넷 수업이 안 되는 것처럼 말하지 않음');
   await a.select('#home-group', '3');
   await a.type('#home-name', '별하나');
   await a.type('#home-code', '1234');
+  check(await has(a, '.home-form .home-small', '인터넷의 수업 서버를 거쳐'), '코드를 쓰면 기록이 수업 서버로 간다고 알림');
   await press(a, '수업에 들어가기', '.home-form');
   check(await has(a, '.home-problem', '여덟 자리'), '자릿수가 모자라면 알려 줌');
   await fill(a, '#home-code', '10000000' === CODE ? '10000001' : '10000000');
@@ -538,7 +540,12 @@ try {
   await browser.close();
   await stopServer(server).catch(() => {});
   pages.close();
-  rmSync(tmp, { recursive: true, force: true });
+  // 윈도에서는 꺼진 실행기가 잠깐 저장소 파일을 쥐고 있다: 몇 번 다시 해 보고, 그래도 안 되면 결과는 알린다
+  try {
+    rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+  } catch (err) {
+    console.warn(`임시 폴더를 지우지 못했습니다(나중에 지워도 됩니다): ${tmp} · ${err.code ?? err.message}`);
+  }
 }
 
 if (problems.length) {
