@@ -476,10 +476,14 @@ try {
   check(!!mine, '학생이 기록을 파일로 저장', readdirSync(downloads).join(', '));
   if (mine) {
     const input = await desk.$('#records input[type=file]');
+    // 실패하면 관리자 화면이 무엇이라고 했는지(안내 문구, 떠 있는 창)와 낸 파일의 크기·기록 수를 함께 적는다
+    const told = () => desk.evaluate(() => [...document.querySelectorAll('#records .said'), ...document.querySelectorAll('dialog[open]')].map((e) => e.innerText.trim()).filter(Boolean).join(' / '));
+    const body = readFileSync(mine, 'utf8');
+    const runsIn = (() => { try { const j = JSON.parse(body); return (j.students ?? [j]).map((s) => `미션 ${s.runs?.length ?? 0}·실습 ${s.labs?.length ?? 0}`).join(', '); } catch { return 'JSON 아님'; } })();
     await input.uploadFile(mine);
-    check(await until(desk, () => /학생 1명의 새 기록/.test(document.querySelector('#records').innerText)), '낸 파일을 불러옴');
+    check(await until(desk, () => /학생 1명의 새 기록/.test(document.querySelector('#records').innerText)), '낸 파일을 불러옴', `${await told()} · 파일 ${body.length}자, 기록 ${runsIn}`);
     await input.uploadFile(mine);
-    check(await until(desk, () => /학생 0명의 새 기록/.test(document.querySelector('#records').innerText)), '같은 파일을 또 불러와도 겹치지 않음');
+    check(await until(desk, () => /학생 0명의 새 기록/.test(document.querySelector('#records').innerText)), '같은 파일을 또 불러와도 겹치지 않음', await told());
   }
 
   section('수업 마치기');
