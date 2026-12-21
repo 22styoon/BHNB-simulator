@@ -344,7 +344,7 @@ A의 하늘에서 천체를 누르고 **망원경으로 보기**를 선택합니
 - 성도 한 장: **성도 SVG**(벡터), **성도 PNG**(2400 화소), **설정 JSON**(입력·결과·가정·계산 판 `CHART-01 v1`·장면 주소), **이 장면 주소 복사**. 인쇄용(흰 바탕)과 발표용(어두운 바탕)을 고르고, 성도 위의 조건 글을 끌 수 있습니다. 조건 글을 끄고 계절 중간의 태양 황경으로 저장하면 "새 상황" 문제가 됩니다.
 - 네 계절 비교: A4 **학생용 활동지 SVG**(성도 A~D, 위에서 본 공전 궤도와 분점·지점의 빈칸, 문항), **교사용 정답 SVG**, **정답 JSON**(`ANNUAL-01 v1`, 글자마다 계절·태양 적경·자오선 적경·풀이). 학생용에는 날짜·계절·씨앗·장면 주소를 넣지 않고 태양·행성·별자리 이름을 지우며, 파일 이름도 `annual01-student-<시각>`입니다. **학생용에 태양 적경 표(단서)도 넣기**를 켤 수 있습니다. SVG는 브라우저로 열어 A4로 인쇄합니다. 네 계절 장면 주소에는 씨앗이 들어 있으니 학생에게 주지 마세요.
 
-주소: `view=four`, `chart=equatorial`, `cond=date|manual`, `lat=`, `sun=<태양 황경°>`, `hour=<한밤중에서 몇 시간: −6~6>`, `lst=<시>`, `place=`(`seoul`·`jeju`·`northpole`·`arctic`·`equator`·`sydney`·`southpole`), `date=YYYY-MM-DDTHH:MM`(그 장소의 표준시), `mag=`, `show=`(켤 층을 쉼표로: `lines`·`conNames`·`starNames`·`altaz`·`radec`·`equator`·`ecliptic`·`meridian`·`sun`·`below`·`bodies`), `center=meridian`, `style=dark`, `caption=0`, `seed=`, `answers=1`, `clue=1`. 예: `?sun=90&hour=-3#D/star-chart`, `?view=four&chart=equatorial&seed=2027#D/star-chart`
+주소: `view=four`, `chart=equatorial`, `cond=date|manual`, `lat=`, `sun=<태양 황경°>`, `hour=<한밤중에서 몇 시간: −6~6>`, `lst=<시>`, `place=`(`seoul`·`jeju`·`northpole`·`arctic`·`equator`·`sydney`·`tekapo`·`southpole`), `date=YYYY-MM-DDTHH:MM`(그 장소의 표준시), `mag=`, `show=`(켤 층을 쉼표로: `lines`·`conNames`·`starNames`·`altaz`·`radec`·`equator`·`ecliptic`·`meridian`·`sun`·`below`·`bodies`), `center=meridian`, `style=dark`, `caption=0`, `seed=`, `answers=1`, `clue=1`. 예: `?sun=90&hour=-3#D/star-chart`, `?view=four&chart=equatorial&seed=2027#D/star-chart`
 
 ## 문서
 
