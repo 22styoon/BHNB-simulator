@@ -1,0 +1,331 @@
+{
+  "schemaVersion": 1,
+  "id": "diurnal-01",
+  "version": "1.0.0",
+  "title": "모든 별은 뜨고 질까?",
+  "unit": "일주 운동 미션 1 · 지지 않는 별",
+  "goal": "천구 북극의 고도가 위도와 같다는 것을 이용하여, 어떤 별은 하루 내내 지평선 아래로 지지 않는 까닭을 설명할 수 있다.",
+  "minutes": 20,
+  "conditions": { "location": { "id": "seoul", "name": "서울", "lat": 37.57, "lon": 126.98, "tz": 9 }, "timeUtc": "2027-01-15T11:00:00Z", "sphereView": [35, 30], "sphereZoom": 1 },
+  "definitions": [{ "term": "일주 운동", "text": "지구가 자전하기 때문에 별이 하루에 한 바퀴씩 천구 북극을 중심으로 도는 것처럼 보이는 운동" }, { "term": "천구 북극", "text": "지구의 자전축을 북쪽으로 늘였을 때 천구와 만나는 점" }],
+  "targets": { "A": { "kind": "catalog", "hip": 54061, "alias": "별 A", "name": "두베", "note": "북쪽 하늘 낮은 곳에 있어요" }, "B": { "kind": "catalog", "hip": 24608, "alias": "별 B", "note": "북동쪽 하늘 높은 곳에 있어요" } },
+  "stages": [
+    {
+      "id": "intro",
+      "kind": "intro",
+      "label": "시작",
+      "view": {
+        "stars": "all",
+        "targets": ["A", "B"],
+        "select": null,
+        "arcs": "none",
+        "tint": "none",
+        "hover": "name",
+        "pointer": "none",
+        "revealNames": [],
+        "bodies": false,
+        "starNames": false,
+        "resetView": true
+      },
+      "title": "모든 별은 뜨고 질까?",
+      "lead": "해와 달은 동쪽 지평선 위로 떠서 서쪽 지평선 아래로 져요. 별도 모두 그럴까요? 북쪽 하늘의 두 별을 하루 동안 지켜보며 확인해 봐요.",
+      "facts": [
+        { "label": "관측 장소", "value": "{site.name} · {site.latText}" },
+        { "label": "시작 시각", "value": "{condition.localTime}" },
+        { "label": "지켜볼 별", "value": "{A.alias} (적위 {A.dec}), {B.alias} (적위 {B.dec})" }
+      ],
+      "howTo": ["천구 모형을 끌면 모형을 보는 방향만 바뀌어요. 관찰자가 서 있는 땅과 하늘은 그대로예요.", "관찰 단계에서는 시각 막대를 움직여 하루 동안 하늘이 어떻게 바뀌는지 볼 수 있어요.", "낮에는 햇빛 때문에 별이 보이지 않지만 별은 하늘에 그대로 있어요. 이 모형에서는 낮에도 별을 보여 줘요."]
+    },
+    {
+      "id": "predict",
+      "kind": "task",
+      "label": "예측",
+      "prediction": true,
+      "view": {
+        "stars": "all",
+        "targets": ["A", "B"],
+        "select": null,
+        "arcs": "none",
+        "tint": "none",
+        "hover": "name",
+        "pointer": "none",
+        "revealNames": [],
+        "bodies": false,
+        "starNames": false,
+        "resetView": true
+      },
+      "prompt": "하루 동안 지켜보면 {A.alias}와 {B.alias}는 지평선 아래로 내려갈까요? 시각을 움직이기 전에 예측해 보세요.",
+      "facts": [{ "label": "{A.alias}의 적위", "value": "{A.dec}" }, { "label": "{B.alias}의 적위", "value": "{B.dec}" }, { "label": "{site.name}의 위도", "value": "{site.latText}" }],
+      "answer": {
+        "kind": "choice",
+        "options": [
+          { "id": "both", "text": "두 별 모두 지평선 아래로 내려간다" },
+          { "id": "none", "text": "두 별 모두 지평선 아래로 내려가지 않는다" },
+          { "id": "onlyB", "text": "{A.alias}는 내려가지 않고, {B.alias}는 내려간다" },
+          { "id": "onlyA", "text": "{A.alias}는 내려가고, {B.alias}는 내려가지 않는다" }
+        ],
+        "correct": "onlyB"
+      },
+      "basis": {
+        "prompt": "무엇을 보고 정했나요?",
+        "options": [
+          { "id": "north", "text": "두 별 모두 북쪽 하늘에 있어서" },
+          { "id": "sun", "text": "해와 달처럼 모든 별은 뜨고 지니까" },
+          { "id": "pole", "text": "천구 북극에 얼마나 가까운지 생각해서" },
+          { "id": "dec", "text": "적위의 크기를 비교해서" },
+          { "id": "guess", "text": "잘 모르겠어요 (느낌으로 정했어요)" }
+        ]
+      },
+      "confidence": { "prompt": "얼마나 자신 있나요? (고르지 않아도 돼요)", "options": [{ "id": "low", "text": "자신 없어요" }, { "id": "mid", "text": "보통이에요" }, { "id": "high", "text": "자신 있어요" }] },
+      "maxTries": 1,
+      "feedback": { "correct": "예측을 냈어요. 이제 시각을 움직여 정말 그런지 확인해 봐요.", "retry": "다시 골라 보세요.", "final": "예측을 냈어요. 이제 시각을 움직여 정말 그런지 확인해 봐요." },
+      "codes": { "ok:pole": "S", "ok:dec": "S", "ok:north": "W", "ok:sun": "W", "miss:north": "D1", "miss:sun": "D2", "miss:pole": "D3", "miss:dec": "D3", "ok:guess": "G", "miss:guess": "G" },
+      "next": "관찰하러 가기"
+    },
+    {
+      "id": "watch-A",
+      "kind": "task",
+      "label": "별 A 관찰",
+      "step": "관찰",
+      "view": {
+        "stars": "all",
+        "targets": ["A", "B"],
+        "select": "A",
+        "arcs": "none",
+        "tint": "none",
+        "hover": "name",
+        "pointer": "none",
+        "revealNames": [],
+        "bodies": false,
+        "starNames": false,
+        "resetView": true
+      },
+      "viewAfter": {
+        "stars": "all",
+        "targets": ["A", "B"],
+        "select": "A",
+        "arcs": "none",
+        "tint": "none",
+        "hover": "name",
+        "pointer": "none",
+        "revealNames": [],
+        "bodies": false,
+        "starNames": false,
+        "resetView": false,
+        "paths": ["A"]
+      },
+      "time": { "from": 0, "to": 1440, "step": 10, "start": 0, "label": "시각", "scale": ["오후 8:00", "다음 날 오전 8:00", "다음 날 오후 8:00"] },
+      "readouts": ["A"],
+      "prompt": "시각 막대를 천천히 움직이며 {A.alias}의 고도를 지켜보세요. 하루 동안 {A.alias}의 고도가 가장 낮을 때는 몇 도쯤인가요?",
+      "hint": "패널에 {A.alias}의 고도가 나와요. 고도가 줄다가 다시 늘기 시작하는 때를 찾아보세요.",
+      "answer": {
+        "kind": "choice",
+        "options": [
+          { "id": "below", "text": "0°보다 낮다 (지평선 아래로 내려간다)" },
+          { "id": "low", "text": "0°와 20° 사이 (지평선 위에서 다시 올라간다)" },
+          { "id": "mid", "text": "20°와 40° 사이" },
+          { "id": "same", "text": "고도가 거의 바뀌지 않는다" }
+        ],
+        "correct": "low"
+      },
+      "maxTries": 2,
+      "feedback": {
+        "correct": "맞아요. {A.alias}는 가장 낮을 때도 고도가 약 {A.minAlt}예요. 지평선 아래로 내려가지 않아요.",
+        "wrong": { "below": "고도가 0°보다 작아지는 때가 있었나요? 패널의 고도를 보며 다시 움직여 보세요.", "mid": "막대를 더 움직여 보세요. 고도가 더 낮아지는 때가 있어요.", "same": "고도는 시각에 따라 바뀌어요. 막대를 끝까지 움직여 보세요." },
+        "retry": "막대를 끝까지 움직이며 다시 확인해 보세요.",
+        "final": "{A.alias}는 가장 낮을 때 고도가 약 {A.minAlt}예요. 지평선 아래로 내려가지 않아요."
+      },
+      "explain": ["노란 선은 {A.alias}가 하루 동안 그리는 길이에요. 천구 북극을 중심으로 한 바퀴 돌아요.", "이 길이 모두 지평선 위에 있어서 {A.alias}는 하루 내내 지지 않아요. 이런 별을 주극성이라고 해요."],
+      "reveals": ["A"],
+      "next": "다음"
+    },
+    {
+      "id": "watch-B",
+      "kind": "task",
+      "label": "별 B 관찰",
+      "step": "관찰",
+      "view": {
+        "stars": "all",
+        "targets": ["A", "B"],
+        "select": "B",
+        "arcs": "none",
+        "tint": "none",
+        "hover": "name",
+        "pointer": "none",
+        "revealNames": [],
+        "bodies": false,
+        "starNames": false,
+        "resetView": false,
+        "paths": ["A"]
+      },
+      "viewAfter": {
+        "stars": "all",
+        "targets": ["A", "B"],
+        "select": "B",
+        "arcs": "none",
+        "tint": "none",
+        "hover": "name",
+        "pointer": "none",
+        "revealNames": [],
+        "bodies": false,
+        "starNames": false,
+        "resetView": false,
+        "paths": ["A", "B"]
+      },
+      "time": { "from": 0, "to": 1440, "step": 10, "start": 0, "label": "시각", "scale": ["오후 8:00", "다음 날 오전 8:00", "다음 날 오후 8:00"] },
+      "readouts": ["B"],
+      "prompt": "이번에는 {B.alias}를 지켜보세요. 하루 동안 {B.alias}는 지평선 아래로 내려가나요?",
+      "hint": "막대 눈금 하나는 10분이에요. 패널에 ‘지평선 아래’라고 나오는 때가 있는지 보세요.",
+      "answer": {
+        "kind": "choice",
+        "options": [{ "id": "never", "text": "내려가지 않는다 (하루 내내 지평선 위에 있다)" }, { "id": "short", "text": "잠깐 내려간다 (가장 낮을 때 0°보다 조금 낮다)" }, { "id": "long", "text": "하루의 절반 넘게 지평선 아래에 있다" }],
+        "correct": "short"
+      },
+      "maxTries": 2,
+      "feedback": {
+        "correct": "맞아요. {B.alias}는 가장 낮을 때 고도가 약 {B.minAlt}라서 잠깐 지평선 아래로 내려가요.",
+        "wrong": { "never": "막대를 더 움직여 보세요. {B.alias}의 고도가 0°보다 작아지는 때가 있어요.", "long": "{B.alias}가 지평선 아래에 있는 때를 다시 재 보세요. 하루 24시간 가운데 얼마나 되나요?" },
+        "retry": "막대를 끝까지 움직이며 다시 확인해 보세요.",
+        "final": "{B.alias}는 가장 낮을 때 고도가 약 {B.minAlt}예요. 하루 내내 북쪽 하늘에 있지만 잠깐은 지평선 아래로 내려가요."
+      },
+      "explain": ["{B.alias}가 그리는 길은 일부가 지평선 아래로 내려가요(흐린 부분).", "{B.alias}는 {A.alias}보다 천구 북극에서 멀리 있어서 그리는 원이 더 커요."],
+      "reveals": ["B"],
+      "next": "다음"
+    },
+    {
+      "id": "why",
+      "kind": "task",
+      "label": "까닭 찾기",
+      "step": "정리",
+      "view": {
+        "stars": "all",
+        "targets": ["A", "B"],
+        "select": null,
+        "arcs": "none",
+        "tint": "none",
+        "hover": "name",
+        "pointer": "none",
+        "revealNames": [],
+        "bodies": false,
+        "starNames": false,
+        "resetView": false,
+        "paths": ["A", "B"]
+      },
+      "viewAfter": {
+        "stars": "all",
+        "targets": ["A", "B"],
+        "select": null,
+        "arcs": "none",
+        "tint": "none",
+        "hover": "name",
+        "pointer": "none",
+        "revealNames": [],
+        "bodies": false,
+        "starNames": false,
+        "resetView": false,
+        "paths": ["A", "B"],
+        "circles": [{ "kind": "dec", "deg": 52.43, "label": "지지 않는 별의 경계 (적위 +{site.colat})" }]
+      },
+      "prompt": "왜 {A.alias}는 지지 않고 {B.alias}는 잠깐 질까요? 빈칸을 골라 문장을 완성하세요.",
+      "facts": [{ "label": "{A.alias}의 적위", "value": "{A.dec}" }, { "label": "{B.alias}의 적위", "value": "{B.dec}" }, { "label": "{site.name}의 위도", "value": "{site.latText}" }],
+      "answer": {
+        "kind": "blanks",
+        "sentence": "{site.name}에서 천구 북극은 북쪽 지평선에서 [[pole]] 높이에 있어요. 그래서 천구 북극에서 [[r]]보다 가까운 별은 지평선 아래로 내려가지 않아요. {A.alias}는 천구 북극에서 [[dA]], {B.alias}는 [[dB]] 떨어져 있어요.",
+        "blanks": {
+          "pole": { "options": [{ "id": "lat", "text": "{site.latAbs}(위도와 같은)" }, { "id": "colat", "text": "{site.colat}(90° − 위도)" }, { "id": "ninety", "text": "90°" }], "correct": "lat" },
+          "r": { "options": [{ "id": "lat", "text": "{site.latAbs}" }, { "id": "colat", "text": "{site.colat}" }, { "id": "ninety", "text": "90°" }], "correct": "lat" },
+          "dA": { "options": [{ "id": "pd", "text": "{A.pd}(90° − 적위)" }, { "id": "dec", "text": "{A.decAbs}(적위)" }], "correct": "pd" },
+          "dB": { "options": [{ "id": "pd", "text": "{B.pd}(90° − 적위)" }, { "id": "dec", "text": "{B.decAbs}(적위)" }], "correct": "pd" }
+        }
+      },
+      "maxTries": 2,
+      "feedback": {
+        "correct": "맞아요. {A.alias}({A.pd})는 {site.latAbs}보다 가까워서 지지 않고, {B.alias}({B.pd})는 더 멀어서 잠깐 져요.",
+        "wrong": {
+          "pole:colat": "{site.colat}는 천구 적도가 남쪽 지평선에서 올라온 높이예요. 천구 북극의 고도는 위도와 같아요.",
+          "pole:ninety": "천구 북극이 천정(90°)에 있는 곳은 지구의 북극점뿐이에요.",
+          "r:colat": "천구 북극과 북쪽 지평선 사이의 각을 떠올려 보세요. 그보다 가까운 별은 지평선에 닿지 않아요.",
+          "r:ninety": "천구 북극에서 90° 떨어진 곳은 천구 적도예요. 천구 북극과 북쪽 지평선 사이의 각을 떠올려 보세요.",
+          "dA:dec": "적위는 천구 적도에서부터 잰 각이에요. 천구 북극까지는 90°에서 적위를 빼야 해요.",
+          "dB:dec": "적위는 천구 적도에서부터 잰 각이에요. 천구 북극까지는 90°에서 적위를 빼야 해요."
+        },
+        "retry": "테두리가 붉은 빈칸을 다시 골라 보세요.",
+        "final": "천구 북극의 고도는 위도({site.latAbs})와 같아요. 천구 북극에서 {site.latAbs}보다 가까운 별, 곧 적위가 +{site.colat}보다 큰 별은 지지 않아요."
+      },
+      "keyIdea": "{site.name}에서는 적위가 +{site.colat}보다 큰 별(주황 원 안쪽)이 지지 않아요. 이 경계는 관측하는 곳의 위도에 따라 달라요.",
+      "codes": { "pole:colat": "D4", "pole:ninety": "D4", "r:colat": "D4", "r:ninety": "D4", "dA:dec": "D5", "dB:dec": "D5" },
+      "next": "다음"
+    },
+    {
+      "id": "conclude",
+      "kind": "conclude",
+      "label": "결론",
+      "step": "정리",
+      "view": {
+        "stars": "all",
+        "targets": ["A", "B"],
+        "select": null,
+        "arcs": "none",
+        "tint": "none",
+        "hover": "name",
+        "pointer": "none",
+        "revealNames": ["A", "B"],
+        "bodies": false,
+        "starNames": false,
+        "resetView": false,
+        "paths": ["A", "B"],
+        "circles": [{ "kind": "dec", "deg": 52.43, "label": "지지 않는 별의 경계 (적위 +{site.colat})" }]
+      },
+      "prompt": "처음 질문으로 돌아가 봐요. ‘모든 별은 뜨고 진다.’ 이 말은 맞을까요?",
+      "options": [{ "id": "yes", "text": "맞다. 모든 별은 뜨고 진다." }, { "id": "no", "text": "아니다. 지평선 아래로 지지 않는 별도 있다." }, { "id": "unsure", "text": "알 수 없다." }],
+      "correct": "no",
+      "evidence": {
+        "prompt": "이 답의 근거로 가장 알맞은 것을 고르세요.",
+        "options": [
+          { "id": "minA", "text": "{A.alias}는 가장 낮을 때도 고도가 약 {A.minAlt}였다." },
+          { "id": "setB", "text": "{B.alias}는 북쪽 하늘에 있는데도 잠깐 지평선 아래로 내려갔다." },
+          { "id": "northAll", "text": "북쪽 하늘에 있는 별은 모두 지지 않는다." },
+          { "id": "decPos", "text": "적위가 양수인 별은 모두 지지 않는다." }
+        ],
+        "correct": ["minA"]
+      },
+      "maxAttempts": 2,
+      "feedback": {
+        "correct": "맞아요. {A.alias}처럼 천구 북극 가까이 있는 별은 하루 내내 지평선 위에 있어요. 그래서 ‘모든 별은 뜨고 진다’는 말은 맞지 않아요.",
+        "retry": { "yes": "{A.alias}의 고도를 떠올려 보세요. 하루 동안 0°보다 낮아진 적이 있었나요? 다시 골라 볼까요?", "unsure": "괜찮아요. {A.alias}를 지켜본 결과가 답의 근거가 돼요. 다시 골라 볼까요?" },
+        "evidence": {
+          "setB": "맞는 관찰이지만 지는 별의 예예요. ‘모든 별’이 뜨고 지는 것은 아니라는 것을 보이려면 지지 않는 별(반례)이 필요해요.",
+          "northAll": "{B.alias}도 하루 내내 북쪽 하늘에 있었지만 잠깐 졌어요. 이 말은 맞지 않아요.",
+          "decPos": "{B.alias}도 적위가 양수이지만 잠깐 졌어요. 이 말은 맞지 않아요."
+        },
+        "evidenceDefault": "내가 지켜본 별 가운데 지지 않는 별을 근거로 골라 보세요.",
+        "final": "{A.alias}는 가장 낮을 때도 고도가 약 {A.minAlt}였어요. 이렇게 지지 않는 별(주극성)이 있어서 ‘모든 별은 뜨고 진다’는 말은 맞지 않아요."
+      },
+      "finish": "미션 완료"
+    },
+    {
+      "id": "record",
+      "kind": "record",
+      "label": "기록",
+      "view": {
+        "stars": "all",
+        "targets": ["A", "B"],
+        "select": null,
+        "arcs": "none",
+        "tint": "none",
+        "hover": "full",
+        "pointer": "pick",
+        "revealNames": ["A", "B"],
+        "bodies": true,
+        "starNames": true,
+        "resetView": false,
+        "paths": ["A", "B"]
+      },
+      "title": "나의 미션 기록",
+      "note": "기록은 이 컴퓨터에만 저장돼요. [선생님께 낼 파일 저장]을 눌러 그 파일을 선생님께 내 주세요. 이제 다른 별도 눌러 살펴볼 수 있어요.",
+      "classNote": "이제 다른 별도 눌러 살펴볼 수 있어요."
+    }
+  ],
+  "leakWords": { "A": ["두베", "큰곰", "북두칠성"], "B": ["카펠라", "마차부"] },
+  "forbiddenWords": []
+}

@@ -1,7 +1,7 @@
 // 수업 서버, 학생 화면, 관리자 페이지가 함께 쓰는 약속. DOM도 Node도 쓰지 않는다.
 // 학생이 보낸 내용은 믿지 않는다: clean* 함수가 아는 칸만 골라 크기와 형식을 맞춘다.
 import type { LabRecord, LabStatus } from '../education/lab-report';
-import type { MissionRun, Reading, RunStatus, Side, StepRecord, Verdict } from '../education/mission-types';
+import type { MissionRun, Reading, RunStatus, Side, StepRecord, TaskRecord, Verdict } from '../education/mission-types';
 
 export const PROTOCOL = 1;
 /** 학생 화면이 소식을 보내는 간격 */
@@ -329,6 +329,32 @@ export function cleanRun(v: unknown, learner?: string): MissionRun | null {
       done: bool(s.done),
     };
   }
+  const tasks: Record<string, TaskRecord> = {};
+  for (const [id, raw] of Object.entries(obj(r.tasks)).slice(0, 30)) {
+    if (!ident(id)) continue;
+    const x = obj(raw);
+    const d = obj(x.draft);
+    const blanks: Record<string, string> = {};
+    for (const [b, pick] of Object.entries(obj(d.blanks)).slice(0, 12)) {
+      const bi = ident(b);
+      const pi = ident(pick);
+      if (bi && pi) blanks[bi] = pi;
+    }
+    const pt = arr(d.point, 2).map(numOrNull);
+    tasks[id] = {
+      draft: { choice: ident(d.choice), blanks, point: pt.length === 2 && pt[0] !== null && pt[1] !== null ? [pt[0], pt[1]] : null, basis: ident(d.basis) },
+      confidence: ident(x.confidence),
+      tries: arr(x.tries, 10).map((raw) => {
+        const t = obj(raw);
+        const sep = numOrNull(t.sepDeg);
+        return { value: str(t.value, 300), basis: ident(t.basis), ok: bool(t.ok), ...(sep === null ? {} : { sepDeg: sep }), at: iso(t.at) ?? updatedAt };
+      }),
+      done: bool(x.done),
+      ok: typeof x.ok === 'boolean' ? x.ok : null,
+      code: str(x.code, 8) || null,
+      timeMin: numOrNull(x.timeMin),
+    };
+  }
   return {
     format: 'bhnb-mission-run',
     formatVersion: 1,
@@ -371,14 +397,17 @@ export function cleanRun(v: unknown, learner?: string): MissionRun | null {
     },
     conclusion: {
       option: ident(k.option),
+      evidence: ident(k.evidence),
       text: str(k.text, 500),
       usedStarter: bool(k.usedStarter),
       attempts: arr(k.attempts, 10).map((a) => {
         const x = obj(a);
-        return { option: ident(x.option) ?? '', text: str(x.text, 500), usedStarter: bool(x.usedStarter), correct: bool(x.correct), at: iso(x.at) ?? updatedAt };
+        const evidence = ident(x.evidence);
+        return { option: ident(x.option) ?? '', ...(evidence ? { evidence } : {}), text: str(x.text, 500), usedStarter: bool(x.usedStarter), correct: bool(x.correct), at: iso(x.at) ?? updatedAt };
       }),
       done: bool(k.done),
     },
+    tasks,
     sessionIds: arr(r.sessionIds, 20).flatMap((s) => ident(s) ?? []),
     events: arr(r.events, 300).flatMap((raw) => {
       const ev = obj(raw);

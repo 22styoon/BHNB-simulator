@@ -4,7 +4,7 @@
 import { STARS } from '../engine/catalog';
 import { coordValues } from '../engine/coord-arcs';
 import * as Astronomy from 'astronomy-engine';
-import { DEG, angleBetween, eqToHorVec, sphToVec, wrap360, type Vec3 } from '../engine/coords';
+import { DEG, altAzToHorVec, angleBetween, eqToHorVec, horToEqVec, sphToVec, wrap360, type Vec3 } from '../engine/coords';
 import type { Mission, Reading, Side, TargetKey } from './mission-types';
 
 export interface Condition {
@@ -22,9 +22,20 @@ export function resolveCondition(mission: Mission): Condition {
   const c = mission.conditions;
   const utcMs = Date.parse(c.timeUtc);
   if (!Number.isFinite(utcMs)) throw new Error(`미션 ${mission.id}: 관측 시각을 읽을 수 없음 (${c.timeUtc})`);
+  return { ...conditionAt(mission, utcMs), timeUtc: c.timeUtc };
+}
+
+/** 미션 장소에서 utcMs 시각의 조건 */
+export function conditionAt(mission: Mission, utcMs: number): Condition {
+  const loc = mission.conditions.location;
   // ephemeris.computeSky와 같은 식 (화면의 항성시와 같은 값)
-  const lstDeg = wrap360(wrap360(Astronomy.SiderealTime(new Date(utcMs)) * 15) + c.location.lon);
-  return { utcMs, timeUtc: c.timeUtc, latDeg: c.location.lat, lonDeg: c.location.lon, tz: c.location.tz, lstDeg };
+  const lstDeg = wrap360(wrap360(Astronomy.SiderealTime(new Date(utcMs)) * 15) + loc.lon);
+  return { utcMs, timeUtc: new Date(utcMs).toISOString(), latDeg: loc.lat, lonDeg: loc.lon, tz: loc.tz, lstDeg };
+}
+
+/** 미션 시각에서 minutes분 뒤의 조건 (시각을 움직이는 문항) */
+export function shiftCondition(mission: Mission, cond: Condition, minutes: number): Condition {
+  return minutes ? conditionAt(mission, cond.utcMs + minutes * 60_000) : cond;
 }
 
 const STAR_BY_HIP = new Map(STARS.map((s) => [s.hip, s]));
@@ -47,7 +58,10 @@ export function sideOf(hor: Vec3): Side {
 export const SIDE_KO: Record<Side, string> = { north: '북', south: '남' };
 
 export interface TargetInfo {
+  /** 가상 별이면 0 */
   hip: number;
+  /** 적도 좌표 단위 벡터 */
+  v: Vec3;
   name: string;
   hor: Vec3;
   altDeg: number;
@@ -62,12 +76,16 @@ export interface TargetInfo {
 }
 
 export function targetInfo(cond: Condition, hip: number): TargetInfo {
-  const v = starVec(hip);
+  return infoOf(cond, starVec(hip), hip, starName(hip));
+}
+
+function infoOf(cond: Condition, v: Vec3, hip: number, name: string): TargetInfo {
   const c = coordValues(v, cond.lstDeg, cond.latDeg);
   const hor = eqToHorVec(v, cond.lstDeg, cond.latDeg);
   return {
     hip,
-    name: starName(hip),
+    v,
+    name,
     hor,
     altDeg: c.alt,
     azDeg: c.az,
@@ -79,8 +97,23 @@ export function targetInfo(cond: Condition, hip: number): TargetInfo {
   };
 }
 
+/** 미션 별의 적도 좌표 벡터. 가상 별의 지평 좌표는 미션 시각의 것으로 본다 */
+export function targetVec(mission: Mission, key: TargetKey): Vec3 {
+  const t = mission.targets[key];
+  if (!t) throw new Error(`미션 ${mission.id}: 없는 미션 별 ${key}`);
+  if (t.kind === 'catalog') return starVec(t.hip);
+  if (t.raDeg !== undefined && t.decDeg !== undefined) return sphToVec(t.raDeg, t.decDeg);
+  if (t.azDeg !== undefined && t.altDeg !== undefined) {
+    const c = resolveCondition(mission);
+    return horToEqVec(altAzToHorVec(t.azDeg, t.altDeg), c.lstDeg, c.latDeg);
+  }
+  throw new Error(`미션 ${mission.id}: 가상 별 ${key}의 좌표가 없음`);
+}
+
 export function missionTarget(mission: Mission, cond: Condition, key: TargetKey): TargetInfo {
-  return targetInfo(cond, mission.targets[key].hip);
+  const t = mission.targets[key];
+  const hip = t?.kind === 'catalog' ? t.hip : 0;
+  return infoOf(cond, targetVec(mission, key), hip, t?.name ?? (hip ? starName(hip) : (t?.alias ?? key)));
 }
 
 /** 자오선 위 한 점. m: 0 = 남점, 90 = 천정, 180 = 북점 */
@@ -128,4 +161,36 @@ export function meridianParam(hor: Vec3): number {
 
 export function separationDeg(a: Vec3, b: Vec3): number {
   return angleBetween(a, b);
+}
+
+// ---------- 덧그림에 쓰는 곡선 (모두 지평 벡터) ----------
+
+/** 별이 하루 동안 그리는 길: 항성시를 3°씩 */
+export function dailyPath(v: Vec3, cond: Condition): Vec3[] {
+  return Array.from({ length: 121 }, (_, i) => eqToHorVec(v, cond.lstDeg + i * 3, cond.latDeg));
+}
+
+/** 같은 적위의 원 */
+export function decCircle(decDeg: number, cond: Condition): Vec3[] {
+  return Array.from({ length: 121 }, (_, i) => eqToHorVec(sphToVec(i * 3, decDeg), cond.lstDeg, cond.latDeg));
+}
+
+/** 같은 고도의 원 */
+export function altCircle(altDeg: number): Vec3[] {
+  return Array.from({ length: 121 }, (_, i) => altAzToHorVec(i * 3, altDeg));
+}
+
+/** 같은 적경의 반원: 천구 북극에서 남극까지 */
+export function raLine(raDeg: number, cond: Condition): Vec3[] {
+  return Array.from({ length: 61 }, (_, i) => eqToHorVec(sphToVec(raDeg, 90 - i * 3), cond.lstDeg, cond.latDeg));
+}
+
+/** 같은 방위각의 반원: 천정에서 천저까지 */
+export function azLine(azDeg: number): Vec3[] {
+  return Array.from({ length: 61 }, (_, i) => altAzToHorVec(azDeg, 90 - i * 3));
+}
+
+/** 8방위 이름 (북 = 0°) */
+export function compassKo(azDeg: number): string {
+  return ['북', '북동', '동', '남동', '남', '남서', '서', '북서'][Math.round(wrap360(azDeg) / 45) % 8];
 }

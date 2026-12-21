@@ -9,7 +9,7 @@ import {
   fmtHours, horizonDec, horizonPaths, horizonXY, idealSun, lstFromSolarTime, orderly, seasonConditions, seasonSet, shuffleFor, solarTimeText,
   type ChartConditions, type XY,
 } from '../src/engine/star-chart';
-import { answerKey, chartDocument, drawOrbit, studentSheet, teacherSheet, wrapLines, type SheetOptions } from '../src/charts/star-chart';
+import { WHY_ANSWER, WHY_CHOICES, answerKey, chartDocument, drawOrbit, studentSheet, teacherSheet, wrapLines, type SheetOptions } from '../src/charts/star-chart';
 
 const SEOUL: ChartConditions = { latDeg: 37.5, lstDeg: 270, sun: null };
 const close = (a: number, b: number, eps = 1e-9) => Math.abs(a - b) < eps;
@@ -283,6 +283,21 @@ describe('네 계절 성도 (ANNUAL-01)', () => {
     for (const c of set) expect(svg).toContain(`${c.letter} → ${c.season.ko} 무렵`);
     expect(svg).toContain('학생에게 주지 마세요');
     expect(svg).not.toMatch(/NaN|undefined/);
+  });
+  it('3번 까닭은 글로 쓰지 않고 고르며, 할 일이 종이 아래 여백을 넘지 않는다', () => {
+    const set = seasonSet(37.5, 0, 5);
+    for (const kind of ['horizon', 'equatorial'] as const) {
+      const o: SheetOptions = { ...opts, kind, sunTable: true };
+      const svg = studentSheet(set, o);
+      expect(svg).toContain('까닭에 ○ 하세요');
+      expect(svg).not.toMatch(/설명해 보세요|써 보세요/);
+      for (const c of WHY_CHOICES) expect(svg).toContain(c);
+      const tasks = /data-part="tasks">(.*?)<\/g>/.exec(svg)![1];
+      const ys = [...tasks.matchAll(/<text[^>]* y="([\d.]+)"/g)].map((m) => +m[1]);
+      expect(Math.max(...ys)).toBeLessThanOrEqual(2970 - 90);
+      expect(teacherSheet(set, o, 5, 'u')).toContain(`3번 까닭: ①`);
+    }
+    expect(WHY_CHOICES[WHY_ANSWER]).toContain('태양 반대쪽');
   });
   it('공전 그림: 학생용은 빈칸, 교사용은 글자와 밤 쪽 화살표', () => {
     const blank = drawOrbit({ width: 1180, height: 600, style: 'print', letters: null, night: false });

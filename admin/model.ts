@@ -3,9 +3,10 @@ import { ACTIVITY_GROUPS, screenLabel } from '../src/classroom/activities';
 import { IDLE_SEC, identity, learnerLabel, presence, type Presence, type RosterEntry, type StudentRecords, type StudentView } from '../src/classroom/protocol';
 import { SIDE_KO, meridianReading } from '../src/education/geometry';
 import type { LabRecord } from '../src/education/lab-report';
-import type { ConcludeStage, ExperimentStage, Mission, MissionRun, PredictStage, TransferStage } from '../src/education/mission-types';
+import { parseBlanks } from '../src/education/evaluator';
+import type { Choice, Mission, MissionRun, PredictStage, TaskStage, TaskTry } from '../src/education/mission-types';
 import { MISSIONS, findMission } from '../src/education/missions';
-import { csvSafe } from '../src/education/record';
+import { csvSafe, recordFiller } from '../src/education/record';
 
 export interface Student extends StudentView {
   runs: MissionRun[];
@@ -97,7 +98,8 @@ export function rowView(s: Student, now: number): RowView {
   if (run && (inMission || p === 'file')) {
     const side = predictedSide(run);
     if (side) note = `예측 ${SIDE_KO[side]}쪽${run.result ? (run.result.verdict === 'match' ? ' · 맞음' : ' · 다름') : ''}`;
-    code = run.result?.diagnosis ?? '';
+    const m = findMission(run.missionId);
+    code = run.result?.diagnosis || (m?.stages.map((st) => run.tasks?.[st.id]?.code).find(Boolean) ?? '');
   }
   return {
     id: s.id, group: s.group, name: s.name, presence: p, flag, flagText, where,
@@ -132,59 +134,146 @@ export interface Bar {
   label: string;
   students: Student[];
 }
+export interface Chart {
+  id: string;
+  title: string;
+  hint?: string;
+  bars: Bar[];
+  /** 막대 id가 근거 선택 유형 (화면이 교사용 풀이의 뜻을 붙인다) */
+  codes?: boolean;
+}
 export interface Summary {
   mission: Mission;
   joined: number;
+  /** 첫 답을 낸 학생. 예측이 있는 미션은 예측을 제출한 학생 */
   submitted: number;
+  submittedLabel: string;
   completed: number;
   stages: Bar[];
-  sides: Bar[];
-  basis: Bar[];
-  codes: Bar[];
-  transfer: Bar[];
-  conclusion: Bar[];
-  /** 예측할 때 쓴 까닭 */
+  charts: Chart[];
+  /** 예전 판에서 예측할 때 쓴 까닭 (지금은 글을 쓰지 않는다) */
   reasons: { student: Student; side: string; basis: string; text: string }[];
 }
 
+const firstTry = (r: MissionRun, id: string): TaskTry | undefined => r.tasks?.[id]?.tries[0];
+
 /**
- * 미션 하나의 반 요약. 학생마다 처음 낸 예측으로 센다: 두 번째부터는 답을 본 뒤라서 처음 생각이 아니다.
+ * 미션 하나의 반 요약. 답은 학생마다 처음 낸 것으로 센다: 두 번째부터는 답을 본 뒤라서 처음 생각이 아니다.
  * 단계는 가장 최근 시도로 센다.
  */
 export function summarize(missionId: string, students: Student[]): Summary | null {
   const mission = findMission(missionId);
   if (!mission) return null;
-  const predict = mission.stages.find((s) => s.kind === 'predict') as PredictStage;
-  const experiment = mission.stages.find((s) => s.kind === 'experiment') as ExperimentStage;
-  const transfer = mission.stages.find((s) => s.kind === 'transfer') as TransferStage;
-  const conclude = mission.stages.find((s) => s.kind === 'conclude') as ConcludeStage;
+  const fill = recordFiller(mission);
+  const stages = mission.stages;
+  const predict = stages.find((s): s is PredictStage => s.kind === 'predict');
+  const tasks = stages.filter((s): s is TaskStage => s.kind === 'task');
   const own = students.map((student) => {
     const runs = student.runs.filter((r) => r.missionId === missionId).sort((a, b) => (a.startedAt < b.startedAt ? -1 : 1));
-    return { student, first: runs.find((r) => r.prediction.submittedAt), last: latest(runs.filter((r) => r.status !== 'abandoned')) };
+    return { student, runs, last: latest(runs.filter((r) => r.status !== 'abandoned')) };
   });
   const joined = own.filter((o) => o.last);
-  const submitted = own.filter((o) => o.first) as { student: Student; first: MissionRun }[];
-  const bars = (options: { id: string; label: string }[], pick: (r: MissionRun) => string | null): Bar[] =>
-    options.map((o) => ({ ...o, students: submitted.filter((x) => pick(x.first) === o.id).map((x) => x.student) }));
-  const seen = (pick: (r: MissionRun) => string | null) => [...new Set(submitted.flatMap((x) => pick(x.first) ?? []))].sort();
+  /** 학생마다 has를 처음 만족한 시도에서 고른 값 (여럿일 수 있다) */
+  const firstPicks = (has: (r: MissionRun) => boolean, pick: (r: MissionRun) => string | string[] | null | undefined) =>
+    own.flatMap((o) => {
+      const r = o.runs.find(has);
+      const v = r ? pick(r) : null;
+      return v === null || v === undefined ? [] : [{ student: o.student, ids: Array.isArray(v) ? v : [v] }];
+    });
+  const bars = (options: { id: string; label: string }[], has: (r: MissionRun) => boolean, pick: (r: MissionRun) => string | string[] | null | undefined): Bar[] => {
+    const got = firstPicks(has, pick);
+    return options.map((o) => ({ ...o, students: got.filter((g) => g.ids.includes(o.id)).map((g) => g.student) }));
+  };
+  const choices = (list: Choice[]) => list.map((o) => ({ id: o.id, label: fill(o.text) }));
+  const sent = (r: MissionRun) => !!r.prediction.submittedAt;
+  const charts: Chart[] = [];
+  const codePicks: { has: (r: MissionRun) => boolean; pick: (r: MissionRun) => string | null | undefined }[] = [];
+
+  for (const st of stages) {
+    if (st.kind === 'predict') {
+      charts.push(
+        { id: 'side', title: '처음 예측한 하늘', bars: bars([{ id: 'north', label: '북쪽 하늘' }, { id: 'south', label: '남쪽 하늘' }], sent, predictedSide) },
+        { id: 'basis', title: '무엇을 보고 예측했나', bars: bars(choices(st.basis.options), sent, (r) => r.prediction.basis) },
+      );
+    } else if (st.kind === 'verify') {
+      codePicks.push({ has: (r) => !!r.result, pick: (r) => r.result?.diagnosis || null });
+    } else if (st.kind === 'task') {
+      const has = (r: MissionRun) => !!firstTry(r, st.id);
+      const a = st.answer;
+      let options: { id: string; label: string }[];
+      let pick: (r: MissionRun) => string | string[] | null;
+      if (a.kind === 'choice') {
+        options = choices(a.options);
+        pick = (r) => firstTry(r, st.id)?.value ?? null;
+      } else if (a.kind === 'blanks') {
+        const ids = Object.keys(a.blanks);
+        options = [{ id: 'all', label: '모두 맞음' }, ...ids.flatMap((id, i) => a.blanks[id].options.filter((o) => o.id !== a.blanks[id].correct).map((o) => ({ id: `${id}:${o.id}`, label: `빈칸 ${i + 1}에 ‘${fill(o.text)}’` })))];
+        pick = (r) => {
+          const t = firstTry(r, st.id);
+          if (!t) return null;
+          const picks = parseBlanks(t.value);
+          const wrong = ids.filter((id) => picks[id] !== a.blanks[id].correct).map((id) => `${id}:${picks[id]}`);
+          return wrong.length ? wrong : 'all';
+        };
+      } else {
+        options = [{ id: 'near', label: `${a.tolDeg}° 안 (맞음)` }, { id: 'mid', label: `${a.tolDeg}°~20°` }, { id: 'far', label: '20° 넘게' }];
+        pick = (r) => {
+          const sep = firstTry(r, st.id)?.sepDeg;
+          return sep === undefined ? null : sep <= a.tolDeg ? 'near' : sep <= 20 ? 'mid' : 'far';
+        };
+      }
+      const answered = bars(options, has, pick).filter((b) => b.students.length || b.id === 'all' || a.kind !== 'blanks');
+      charts.push({ id: `task-${st.id}`, title: `${st.label}: 처음 낸 답`, bars: answered });
+      if (st.basis) charts.push({ id: `basis-${st.id}`, title: `${st.label}: 고른 근거`, bars: bars(choices(st.basis.options), has, (r) => firstTry(r, st.id)?.basis ?? null) });
+      if (st.codes) codePicks.push({ has: (r) => !!r.tasks?.[st.id]?.code, pick: (r) => r.tasks?.[st.id]?.code });
+    } else if (st.kind === 'transfer') {
+      charts.push({ id: 'transfer', title: `${st.label}: 처음 고른 답`, bars: bars(choices(st.options), (r) => r.transfer.submitted, (r) => r.transfer.choice) });
+    } else if (st.kind === 'conclude') {
+      const has = (r: MissionRun) => r.conclusion.attempts.length > 0;
+      charts.push(
+        { id: 'conclusion', title: '결론: 처음 낸 답', bars: bars(choices(st.options), has, (r) => r.conclusion.attempts[0]?.option) },
+        { id: 'evidence', title: '결론: 처음 고른 근거', bars: bars(choices(st.evidence.options), has, (r) => r.conclusion.attempts[0]?.evidence ?? null) },
+      );
+    }
+  }
+  if (tasks.length > 1) {
+    charts.push({
+      id: 'task-first',
+      title: '문항마다 처음 답에 맞힌 학생',
+      bars: tasks.map((st) => ({ id: st.id, label: st.label, students: firstPicks((r) => !!firstTry(r, st.id), (r) => (firstTry(r, st.id)!.ok ? 'ok' : null)).map((g) => g.student) })),
+    });
+  }
+  if (codePicks.length) {
+    const got = codePicks.flatMap((c) => firstPicks(c.has, c.pick));
+    const seen = [...new Set(got.flatMap((g) => g.ids))].sort();
+    charts.push({
+      id: 'code',
+      title: '근거 선택 유형',
+      hint: '고른 근거와 답을 조합한 것입니다. 오개념을 확정하지 않으니 학생에게 말로 물어 확인해 주세요.',
+      codes: true,
+      bars: seen.map((id) => ({ id, label: id, students: [...new Set(got.filter((g) => g.ids.includes(id)).map((g) => g.student))] })),
+    });
+  }
+  const firstAnswer = predict ? sent : (r: MissionRun) => tasks.some((st) => !!firstTry(r, st.id));
   return {
     mission,
     joined: joined.length,
-    submitted: submitted.length,
-    completed: own.filter((o) => o.student.runs.some((r) => r.missionId === missionId && r.status === 'completed')).length,
-    stages: mission.stages.filter((s) => s.kind !== 'intro').map((s) => ({
-      id: s.id, label: s.kind === 'record' ? '완료' : s === experiment ? `${s.label} (${experiment.steps.length}단계)` : s.label,
+    submitted: own.filter((o) => o.runs.some(firstAnswer)).length,
+    submittedLabel: predict ? '예측 제출' : '첫 답 냄',
+    completed: own.filter((o) => o.runs.some((r) => r.status === 'completed')).length,
+    stages: stages.filter((s) => s.kind !== 'intro').map((s) => ({
+      id: s.id, label: s.kind === 'record' ? '완료' : s.kind === 'experiment' ? `${s.label} (${s.steps.length}단계)` : s.label,
       students: joined.filter((o) => (o.last!.status === 'completed' ? s.kind === 'record' : o.last!.stageId === s.id)).map((o) => o.student),
     })),
-    sides: bars([{ id: 'north', label: '북쪽 하늘' }, { id: 'south', label: '남쪽 하늘' }], predictedSide),
-    basis: bars(predict.basis.options.map((o) => ({ id: o.id, label: o.text })), (r) => r.prediction.basis),
-    codes: bars(seen((r) => r.result?.diagnosis || null).map((id) => ({ id, label: id })), (r) => r.result?.diagnosis || null),
-    transfer: bars(transfer.options.map((o) => ({ id: o.id, label: o.text })), (r) => (r.transfer.submitted ? r.transfer.choice : null)),
-    conclusion: bars(conclude.options.map((o) => ({ id: o.id, label: o.text })), (r) => r.conclusion.attempts[0]?.option ?? null),
-    reasons: submitted.filter((x) => x.first.prediction.text.trim()).map((x) => ({
-      student: x.student, side: SIDE_KO[predictedSide(x.first) ?? 'north'] + '쪽', text: x.first.prediction.text,
-      basis: predict.basis.options.find((o) => o.id === x.first.prediction.basis)?.text ?? '',
-    })),
+    charts,
+    reasons: predict
+      ? own.flatMap((o) => {
+          const r = o.runs.find(sent);
+          return r && r.prediction.text?.trim()
+            ? [{ student: o.student, side: SIDE_KO[predictedSide(r) ?? 'north'] + '쪽', text: r.prediction.text, basis: predict.basis.options.find((x) => x.id === r.prediction.basis)?.text ?? '' }]
+            : [];
+        })
+      : [],
   };
 }
 /** 기록이 있는 미션. 하나도 없으면 첫 미션 */

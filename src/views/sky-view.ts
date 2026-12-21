@@ -33,7 +33,7 @@ import { coordArcs, fmtAz, fmtRA, fmtSigned } from '../engine/coord-arcs';
 import { notify, selectionInfo, subscribe, type AppState, type Selection } from '../state';
 import { Projector } from './projector';
 import { SphereRenderer, type ScreenPt } from './sphere-renderer';
-import { drawMissionLabels, drawMissionOver, type SphereMissionView } from './mission-overlay';
+import { drawCurveLabels, drawMissionLabels, drawMissionOver, type SphereMissionView } from './mission-overlay';
 import { TrailSet } from './trails';
 
 const CARDINALS: [number, string][] = [
@@ -112,8 +112,8 @@ export class SkyView {
     this.onPoint = onPoint;
     this.sphere.mission = view;
     const c = this.canvas;
-    c.tabIndex = !view || view.pointer === 'meridian' ? 0 : -1;
-    c.classList.toggle('point-mode', view?.pointer === 'meridian');
+    c.tabIndex = !view || view.pointer === 'meridian' || view.pointer === 'sphere' ? 0 : -1;
+    c.classList.toggle('point-mode', view?.pointer === 'meridian' || view?.pointer === 'sphere');
     if (view) {
       c.setAttribute('role', 'img');
       c.setAttribute('aria-label', view.ariaLabel);
@@ -125,6 +125,8 @@ export class SkyView {
 
   /** [미션] 지평 벡터를 천구 모형 화면 좌표로 (마지막으로 그린 시점 기준) */
   projectSphere = (v: Vec3): ScreenPt => this.sphere.project(v);
+  /** [미션] 화면 점에 보이는 천구 앞쪽의 점 (지평 벡터) */
+  unprojectSphere = (x: number, y: number): Vec3 | null => this.sphere.unproject(x, y);
 
   clearMeasure(): void {
     this.measurePts = [];
@@ -228,7 +230,7 @@ export class SkyView {
       if (this.drag && !this.drag.moved) {
         // [미션] 미션 중에는 미션이 정한 대로만 반응한다
         if (this.mission) {
-          if (this.mission.pointer === 'meridian') this.onPoint?.(e.offsetX, e.offsetY);
+          if (this.mission.pointer === 'meridian' || this.mission.pointer === 'sphere') this.onPoint?.(e.offsetX, e.offsetY);
           else if (this.mission.pointer === 'pick') this.pick(e.offsetX, e.offsetY);
         } else if (this.state.sky.measure && !this.isSphere) this.addMeasurePoint(e.offsetX, e.offsetY);
         else this.pick(e.offsetX, e.offsetY);
@@ -764,7 +766,9 @@ export class SkyView {
     const mission = this.mission;
     // [미션] 기준선 이름표가 먼저 자리를 잡는다
     if (mission) drawMissionLabels(sph, mission, (p) => this.onCanvas(p), (x, y, t, c, big) => this.tag(x, y, t, c, big));
-    const sel = selectionInfo(st);
+    if (mission) drawCurveLabels(sph, mission, (p) => this.onCanvas(p), (x, y, t, c) => this.tag(x, y, t, c));
+    // [미션] 가상 별은 AppState에 없으므로 미션이 준 벡터로 좌표 호를 그린다
+    const sel = mission?.virtual ?? selectionInfo(st);
     // [미션] 미션 별은 별칭('별 A')으로, 미션 중 호 이름표는 패널과 같은 소수 한 자리로
     const alias = mission && st.selection?.kind === 'star' ? mission.names[st.selection.hip] : undefined;
     const info = sel && (alias ? { ...sel, name: alias } : sel);

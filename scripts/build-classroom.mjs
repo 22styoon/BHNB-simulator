@@ -73,11 +73,15 @@ text(join(student, '읽어 주세요.txt'), `별 헤는 밤 · 가상 천문대 
 // ---------- 교사용 ----------
 copyFileSync(at('docs', 'classroom-guide.html'), join(teacher, '수업 안내.html'));
 if (notes) {
-  // 미션의 근거 선택 유형마다 풀이가 있는지
+  // 미션의 근거 선택 유형마다 풀이가 있는지 (검증 단계의 진단표와 문항의 codes)
   for (const f of readdirSync(at('src', 'education', 'missions')).filter((f) => f.endsWith('.json'))) {
     const mission = JSON.parse(readFileSync(at('src', 'education', 'missions', f), 'utf8'));
-    const table = mission.stages.find((s) => s.kind === 'verify').diagnosis;
-    const missing = [...new Set([...Object.values(table.match), ...Object.values(table.mismatch)])].filter((code) => !notes[mission.id]?.codes[code]);
+    const used = new Set();
+    for (const s of mission.stages) {
+      if (s.diagnosis) for (const code of [...Object.values(s.diagnosis.match), ...Object.values(s.diagnosis.mismatch)]) used.add(code);
+      for (const code of Object.values(s.codes ?? {})) used.add(code);
+    }
+    const missing = [...used].filter((code) => !notes[mission.id]?.codes[code]);
     if (missing.length) fail(`teacher-notes.json에 ${mission.id}의 풀이가 빠졌습니다: ${missing.join(', ')}`);
   }
   const answers = join(teacher, '정답 (학생에게 주지 마세요)');

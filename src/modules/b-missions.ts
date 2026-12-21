@@ -56,6 +56,7 @@ export interface MissionInitial {
 }
 
 export interface MissionChoice { id: string; label: string }
+/** 고른 예측과 근거 (둘 다 선택지 id. 글로 쓰지 않는다) */
 export interface MissionPrediction { choice: string; reason: string }
 export interface MissionResult {
   /** 실제 결과 설명(엔진 계산값) */
@@ -74,7 +75,10 @@ export interface MissionDef {
   initial: MissionInitial;
   /** 쓸 조작(이번 단계에서는 안내만 하고 막지 않는다) */
   allowed: string[];
-  prediction: { question: string; choices: MissionChoice[] };
+  /** 예측과 그렇게 생각한 근거 (근거도 고른다) */
+  prediction: { question: string; choices: MissionChoice[]; reasons: MissionChoice[] };
+  /** 예측과 결과가 다를 때 고르는 '무엇이 달랐나'. correct가 바른 까닭 */
+  revise: { question: string; choices: MissionChoice[]; correct: string };
   steps: MissionStep[];
   verify(v: VerifyInput): MissionResult;
   feedback: { correct: string; incorrect: string };
@@ -109,6 +113,21 @@ const b1: MissionDef = {
       { id: 'small', label: '60 mm에서만' }, { id: 'large', label: '200 mm에서만' },
       { id: 'both', label: '둘 다' }, { id: 'none', label: '둘 다 한 덩어리' },
     ],
+    reasons: [
+      { id: 'aperture', label: '구경이 크면 더 가까운 두 별까지 나누어 볼 수 있어서' },
+      { id: 'light', label: '구경이 크면 빛을 많이 모아 별이 밝아져서' },
+      { id: 'magnify', label: '배율이 같으니 구경은 상관없을 것 같아서' },
+      { id: 'guess', label: '잘 모르겠어요 (느낌으로 정했어요)' },
+    ],
+  },
+  revise: {
+    question: '예측과 결과가 달랐던 까닭으로 가장 알맞은 것은?',
+    choices: [
+      { id: 'airy', label: '구경이 클수록 별상(에어리 원반)이 작아져 분리 기준이 작아진다' },
+      { id: 'bright', label: '구경이 클수록 별이 밝아져서 두 별로 보인다' },
+      { id: 'mag', label: '구경이 클수록 배율이 높아진다' },
+    ],
+    correct: 'airy',
   },
   steps: [
     { id: 'small', instruction: '모의 이중성(2.5″)을 구경 60 mm로 봅니다.', hint: "'구경 60 mm' 버튼을 누르거나 직접 조절에서 구경을 60 mm로 맞추세요.",
@@ -154,6 +173,21 @@ const b2: MissionDef = {
       { id: 'same', label: '보이는 간격은 거의 같다' },
       { id: 'worse', label: '흐릿하고 어두워져 오히려 보기 어렵다' },
     ],
+    reasons: [
+      { id: 'bigger', label: '배율을 높이면 더 크게, 더 자세히 보이니까' },
+      { id: 'seeing', label: '대기가 흔들리면 배율을 높여도 흐린 상이 커질 뿐이라서' },
+      { id: 'dark', label: '배율을 높이면 상이 어두워져서' },
+      { id: 'guess', label: '잘 모르겠어요 (느낌으로 정했어요)' },
+    ],
+  },
+  revise: {
+    question: '예측과 결과가 달랐던 까닭으로 가장 알맞은 것은?',
+    choices: [
+      { id: 'seeing', label: '시상(대기의 흔들림) 때문에 분리 기준이 배율과 상관없이 그대로였다' },
+      { id: 'eyepiece', label: '접안렌즈가 좋지 않아서 흐려졌다' },
+      { id: 'aperture', label: '배율을 높이면 구경이 작아진다' },
+    ],
+    correct: 'seeing',
   },
   steps: [
     { id: 'setup', instruction: '구경 200 mm, 시상 4″로 맞춥니다.', hint: "'돕소니안 200 mm'를 고르고 시상 슬라이더를 4″로 옮기세요.",
@@ -192,6 +226,21 @@ const b3: MissionDef = {
   prediction: {
     question: '플레이아데스 성단 전체를 한 시야에 넣으려면 배율을 높여야 할까요, 낮춰야 할까요?',
     choices: [{ id: 'higher', label: '배율을 높인다' }, { id: 'lower', label: '배율을 낮춘다' }, { id: 'none', label: '배율과 상관없다' }],
+    reasons: [
+      { id: 'field', label: '배율이 낮을수록 하늘을 넓게 보니까' },
+      { id: 'zoom', label: '배율을 높이면 성단이 크게 보여 다 담을 수 있어서' },
+      { id: 'fixed', label: '보이는 넓이는 망원경 크기로만 정해져서' },
+      { id: 'guess', label: '잘 모르겠어요 (느낌으로 정했어요)' },
+    ],
+  },
+  revise: {
+    question: '예측과 결과가 달랐던 까닭으로 가장 알맞은 것은?',
+    choices: [
+      { id: 'field', label: '실시야 = 겉보기 시야 ÷ 배율이라 배율을 높이면 시야가 좁아진다' },
+      { id: 'bright', label: '배율을 높이면 성단이 어두워져 일부가 사라진다' },
+      { id: 'aperture', label: '시야의 넓이는 구경으로만 정해진다' },
+    ],
+    correct: 'field',
   },
   steps: [
     { id: 'target', instruction: '대상을 플레이아데스 성단으로 고릅니다.', hint: "관측 대상 목록의 '성단' 묶음에 있습니다.",
@@ -234,6 +283,21 @@ const b4: MissionDef = {
       { id: 'stay', label: '그대로 있다' }, { id: 'same', label: '모두 같은 거리만큼 움직인다' },
       { id: 'differ', label: '위성마다 움직인 거리가 다르다' },
     ],
+    reasons: [
+      { id: 'orbit', label: '위성은 목성 둘레를 돌고 있어서' },
+      { id: 'distance', label: '목성에서 떨어진 거리마다 도는 빠르기가 달라서' },
+      { id: 'short', label: '2시간은 너무 짧아서' },
+      { id: 'guess', label: '잘 모르겠어요 (느낌으로 정했어요)' },
+    ],
+  },
+  revise: {
+    question: '예측과 결과가 달랐던 까닭으로 가장 알맞은 것은?',
+    choices: [
+      { id: 'period', label: '위성마다 목성에서 떨어진 거리와 공전 주기가 달라 움직인 거리가 다르다' },
+      { id: 'earth', label: '지구가 자전해서 위성들이 함께 움직여 보인다' },
+      { id: 'same', label: '모든 위성은 같은 빠르기로 목성 둘레를 돈다' },
+    ],
+    correct: 'period',
   },
   steps: [
     { id: 'target', instruction: '대상을 목성으로 고릅니다.', hint: "관측 대상 목록의 '태양계' 묶음에 있습니다.",
@@ -291,6 +355,21 @@ const b5: MissionDef = {
       { id: 'x10', label: '10배 안팎으로도 된다' }, { id: 'x50', label: '50배쯤은 되어야 한다' },
       { id: 'x100', label: '100배 이상이어야 한다' }, { id: 'x200', label: '200배 이상, 최대한 높여야 한다' },
     ],
+    reasons: [
+      { id: 'eye', label: '두 별 사이를 눈이 구별할 수 있을 만큼만 키우면 돼서' },
+      { id: 'max', label: '배율이 높을수록 잘 나뉘니까' },
+      { id: 'wide', label: '두 별 사이(34″)가 넓은 편이라서' },
+      { id: 'guess', label: '잘 모르겠어요 (느낌으로 정했어요)' },
+    ],
+  },
+  revise: {
+    question: '예측과 결과가 달랐던 까닭으로 가장 알맞은 것은?',
+    choices: [
+      { id: 'eye', label: '두 별 사이를 눈이 구별할 수 있는 크기(약 1′)로 키우는 배율이면 충분하다' },
+      { id: 'max', label: '배율은 높을수록 언제나 좋다' },
+      { id: 'color', label: '두 별의 색이 달라서 배율과 상관없이 나뉜다' },
+    ],
+    correct: 'eye',
   },
   steps: [
     { id: 'target', instruction: '알비레오나 알마크를 대상으로 고릅니다.', hint: "관측 대상 목록의 '이중성' 묶음에 있습니다. 두 별의 색을 비교하세요.",
@@ -330,6 +409,21 @@ const b6: MissionDef = {
   prediction: {
     question: '밝은 별 둘레의 보라색 테두리는 어떤 망원경에서 가장 클까요?',
     choices: [{ id: 'singlet', label: '단렌즈 굴절 망원경' }, { id: 'achromat', label: '색지움 렌즈 굴절 망원경' }, { id: 'reflector', label: '반사 망원경' }],
+    reasons: [
+      { id: 'lens', label: '렌즈는 색마다 빛을 꺾는 정도가 달라서' },
+      { id: 'mirror', label: '거울도 빛의 색을 나누어서' },
+      { id: 'big', label: '큰 망원경일수록 테두리가 클 것 같아서' },
+      { id: 'guess', label: '잘 모르겠어요 (느낌으로 정했어요)' },
+    ],
+  },
+  revise: {
+    question: '예측과 결과가 달랐던 까닭으로 가장 알맞은 것은?',
+    choices: [
+      { id: 'refraction', label: '렌즈는 색마다 굴절 정도가 달라 초점이 어긋나고(색수차), 거울은 모든 색을 한 점에 모은다' },
+      { id: 'size', label: '망원경 구경이 달라서 테두리 크기가 달랐다' },
+      { id: 'mirror', label: '거울이 렌즈보다 색을 더 많이 나눈다' },
+    ],
+    correct: 'refraction',
   },
   steps: [
     { id: 'singlet', instruction: '밝은 별이나 목성을 단렌즈 굴절 망원경으로 봅니다.', hint: '굴절 망원경을 고르고 대물렌즈를 단렌즈로 바꾸세요.',
@@ -368,6 +462,7 @@ export interface MissionProgress {
   /** 예측을 정할 때의 관측 기록 개수. 그 뒤의 기록만 과제에 쓴다 */
   logStart: number;
   result: MissionResult | null;
+  /** 예측과 결과가 다를 때 고른 '무엇이 달랐나' (선택지 id). 고르기 전에는 빈 글 */
   revision: string;
 }
 
@@ -375,13 +470,13 @@ export function startMission(id: MissionId): MissionProgress {
   return { id, prediction: null, done: {}, logStart: 0, result: null, revision: '' };
 }
 
-/** 예측 근거는 한 줄(두 글자 이상) 필요하다. 정해지면 실험 단계가 열린다 */
+/** 예측과 근거를 둘 다 골라야 한다. 정해지면 실험 단계가 열린다 */
 export function canPredict(def: MissionDef, choice: string, reason: string) {
-  return def.prediction.choices.some((c) => c.id === choice) && reason.trim().length >= 2;
+  return def.prediction.choices.some((c) => c.id === choice) && def.prediction.reasons.some((c) => c.id === reason);
 }
 export function setPrediction(def: MissionDef, p: MissionProgress, choice: string, reason: string, logLength: number): boolean {
   if (p.prediction || !canPredict(def, choice, reason)) return false;
-  p.prediction = { choice, reason: reason.trim() };
+  p.prediction = { choice, reason };
   p.logStart = logLength;
   return true;
 }
@@ -418,3 +513,17 @@ export function advanceMission(def: MissionDef, p: MissionProgress, ctx: Mission
 }
 
 export const choiceLabel = (def: MissionDef, id: string) => def.prediction.choices.find((c) => c.id === id)?.label ?? '';
+export const reasonLabel = (def: MissionDef, id: string) => def.prediction.reasons.find((c) => c.id === id)?.label ?? '';
+
+/** '무엇이 달랐나' 고르기: 결과가 예측과 다를 때 한 번만. 바른 까닭인지 돌려준다 (고를 수 없으면 null) */
+export function setRevision(def: MissionDef, p: MissionProgress, id: string): boolean | null {
+  if (!p.result || p.result.matchesPrediction || p.revision || !def.revise.choices.some((c) => c.id === id)) return null;
+  p.revision = id;
+  return id === def.revise.correct;
+}
+/** 기록(CSV·선생님 화면)에 남길 '무엇이 달랐나' 글 */
+export function revisionText(def: MissionDef, id: string): string {
+  const c = def.revise.choices.find((x) => x.id === id);
+  if (!c) return '';
+  return id === def.revise.correct ? c.label : `${c.label} (바른 까닭: ${def.revise.choices.find((x) => x.id === def.revise.correct)?.label ?? ''})`;
+}

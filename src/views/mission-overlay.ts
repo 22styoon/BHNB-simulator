@@ -13,6 +13,20 @@ export interface MissionMarker {
   label?: string;
 }
 
+/** 덧그리는 곡선: 눈금, 같은 적위·고도의 원, 별이 하루 동안 그리는 길 */
+export interface MissionCurve {
+  pts: Vec3[];
+  color: string;
+  width?: number;
+  /** 흐리게 (지평선 아래의 길) */
+  faint?: boolean;
+  label?: string;
+  /** 이름표를 붙일 점의 번호 */
+  labelAt?: number;
+  /** 그 점이 천구 뒤쪽이면 앞쪽에 보이는 가장 가까운 점으로 이름표를 옮긴다 */
+  labelMoves?: boolean;
+}
+
 export interface SphereMissionView {
   /** 배경 별: 'none'이면 showHips만 보인다 */
   stars: 'none' | 'all';
@@ -27,11 +41,15 @@ export interface SphereMissionView {
   namedByMarker: number[];
   bodies: boolean;
   hover: 'none' | 'name' | 'full';
-  pointer: 'none' | 'meridian' | 'pick';
+  /** 천구를 눌렀을 때: 자오선 위에 붙이기, 별 고르기, 천구 아무 곳(앞쪽 반구)에 놓기 */
+  pointer: 'none' | 'meridian' | 'pick' | 'sphere';
   primeVertical: boolean;
   meridianEmphasis: boolean;
   tint: 'north' | 'south' | null;
   markers: MissionMarker[];
+  curves: MissionCurve[];
+  /** 가상 별을 골랐을 때 좌표 호를 그릴 적도 벡터와 이름 (카탈로그 별은 AppState.selection으로) */
+  virtual: { v: Vec3; name: string } | null;
   connector: [Vec3, Vec3] | null;
   pulse: Vec3 | null;
   rotate: boolean;
@@ -111,6 +129,7 @@ export function drawMissionUnder(sph: SphereRenderer, ctx: CanvasRenderingContex
   if (view.meridianEmphasis) {
     sph.stroke(Array.from({ length: 91 }, (_, i) => meridianHor(i * 2)), 'rgba(255,170,220,1)', 3.4, 0.55);
   }
+  drawMissionCurves(sph, ctx, view);
 }
 
 type Tagger = (x: number, y: number, text: string, color: string, big?: boolean) => void;
@@ -127,6 +146,43 @@ export function drawMissionLabels(sph: SphereRenderer, view: SphereMissionView, 
   put(altAzToHorVec(160, 22), '남쪽 하늘', PV_COLOR, true);
   put(altAzToHorVec(30, 40), '북쪽 하늘', PV_COLOR, true);
   put(altAzToHorVec(135, 0), '지평선', 'rgba(140,230,140,1)');
+}
+
+/** 곡선 (별 아래층에 깐다): 눈금·원·일주권 */
+export function drawMissionCurves(sph: SphereRenderer, ctx: CanvasRenderingContext2D, view: SphereMissionView): void {
+  for (const c of view.curves) {
+    ctx.save();
+    if (c.faint) {
+      ctx.globalAlpha = 0.45;
+      ctx.setLineDash([3, 5]);
+    }
+    sph.stroke(c.pts, c.color, c.width ?? 1.5, c.faint ? 0.6 : 0.4);
+    ctx.restore();
+  }
+}
+
+/** 곡선 이름표 (별 이름보다 먼저 자리를 잡는다) */
+export function drawCurveLabels(sph: SphereRenderer, view: SphereMissionView, onCanvas: (p: ScreenPt) => boolean, tag: Tagger): void {
+  for (const c of view.curves) {
+    if (!c.label || !c.pts.length) continue;
+    // labelMoves: 정해 둔 자리가 천구 뒤쪽이면 가장 가까운, 앞쪽에 보이는 점으로 옮긴다 (지평선 위를 먼저). 아니면 그 자리에서만
+    const at = Math.max(0, Math.min(c.pts.length - 1, c.labelAt ?? 0));
+    let p: ScreenPt | null = null;
+    for (const needUp of c.labelMoves ? [true, false] : [false]) {
+      for (let d = 0; d < (c.labelMoves ? c.pts.length : 1) && !p; d++) {
+        for (const i of d ? [at - d, at + d] : [at]) {
+          if (i < 0 || i >= c.pts.length || (needUp && c.pts[i][2] < 0.02)) continue;
+          const q = sph.project(c.pts[i]);
+          if (q.front && onCanvas(q)) {
+            p = q;
+            break;
+          }
+        }
+      }
+      if (p) break;
+    }
+    if (p) tag(p.x + 6, p.y - 4, c.label, c.color.startsWith('rgba') ? '#d8e2ff' : c.color);
+  }
 }
 
 /** 별 위층: 예측 표시·안내 고리·시험 별·연결 호·깜박임 */

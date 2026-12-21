@@ -4,9 +4,10 @@ import { ACTIVITY_GROUPS, activityLabel, allowedScreen } from '../src/classroom/
 import { ROLE_KO, learnerLabel, presence, readInvite, showCode, showKey, type Invite, type OnlineInfo, type TeacherNotes } from '../src/classroom/protocol';
 import { SIDE_KO, meridianReading } from '../src/education/geometry';
 import type { LabRecord } from '../src/education/lab-report';
-import type { ConcludeStage, ExperimentStage, MissionRun, PredictStage, TransferStage } from '../src/education/mission-types';
+import { tryText } from '../src/education/evaluator';
+import type { Choice, MissionRun, TaskStage } from '../src/education/mission-types';
 import { findMission } from '../src/education/missions';
-import { downloadFile, runsToCsv } from '../src/education/record';
+import { downloadFile, recordFiller, runsToCsv } from '../src/education/record';
 import { h, type Child } from '../src/ui/dom';
 import { ApiFailure, Mirror, ONLINE, notes as fetchNotes, post, realtime, signIn, signOut, signedIn, studentFile, whenPushed } from './api';
 import { rememberClass, setupGate } from './gate';
@@ -367,50 +368,74 @@ function runDetail(run: MissionRun): HTMLElement {
   const m = findMission(run.missionId);
   if (!m) return h('p', { class: 'hint' }, `이 프로그램에 없는 미션입니다: ${run.missionId}`);
   const note = teacherNotes[m.id];
-  const predict = m.stages.find((s) => s.kind === 'predict') as PredictStage;
-  const experiment = m.stages.find((s) => s.kind === 'experiment') as ExperimentStage;
-  const transfer = m.stages.find((s) => s.kind === 'transfer') as TransferStage;
-  const conclude = m.stages.find((s) => s.kind === 'conclude') as ConcludeStage;
-  const text = (list: { id: string; text: string }[], id: string | null) => list.find((o) => o.id === id)?.text ?? '';
+  const fill = recordFiller(m);
+  const text = (list: Choice[], id: string | null | undefined) => fill(list.find((o) => o.id === id)?.text ?? '');
   const p = run.prediction;
   const sent = !!p.submittedAt;
-  const at = p.m === null ? null : meridianReading(p.m);
-  const code = run.result?.diagnosis ?? '';
-  const tip = (c: string) => {
-    const n = note?.codes[c];
+  const tip = (c: string | null | undefined) => {
+    const n = c ? note?.codes[c] : undefined;
     return n ? h('p', { class: 'tip' }, h('b', {}, `${c} `), n.label, n.ask && h('span', {}, h('br'), `이렇게 물어보세요: ${n.ask}`)) : null;
   };
-  const secs = p.enteredAt && p.submittedAt ? Math.round((Date.parse(p.submittedAt) - Date.parse(p.enteredAt)) / 1000) : 0;
-  const before = [p.exitsBefore && `미션 나감 ${p.exitsBefore}번`, p.hiddenBefore && `다른 창 ${p.hiddenBefore}번`, p.resumesBefore && `이어서 함 ${p.resumesBefore}번`].filter(Boolean).join(' · ');
-  const steps = experiment.steps.map((s, i) => {
-    const r = run.experiment.steps[s.id];
-    const state = !r || (!r.tries && !r.done) ? (i === run.experiment.step && run.stageId === experiment.id ? '하는 중' : '') : `${r.ok ? '성공' : r.done ? '답을 보고 넘어감' : '다시 하는 중'} · ${r.tries}번`;
-    return [s.title, state] as [string, Child];
-  });
+  const sections: Child[] = [];
+  for (const st of m.stages) {
+    if (st.kind === 'predict') {
+      const at = p.m === null ? null : meridianReading(p.m);
+      const secs = p.enteredAt && p.submittedAt ? Math.round((Date.parse(p.submittedAt) - Date.parse(p.enteredAt)) / 1000) : 0;
+      const before = [p.exitsBefore && `미션 나감 ${p.exitsBefore}번`, p.hiddenBefore && `다른 창 ${p.hiddenBefore}번`, p.resumesBefore && `이어서 함 ${p.resumesBefore}번`].filter(Boolean).join(' · ');
+      sections.push(h('section', {}, h('h3', {}, st.label, h('small', {}, sent ? `제출함${secs ? ` · ${Math.floor(secs / 60)}분 ${secs % 60}초 걸림` : ''}` : '아직 제출 전')),
+        facts([
+          [sent ? '예측한 곳' : '지금 표시', at ? `${SIDE_KO[at.side]}쪽 하늘, 고도 약 ${Math.round(at.altDeg)}°` : ''],
+          ['근거', text(st.basis.options, p.basis)],
+          ['자신감', text(st.confidence.options, p.confidence)],
+          ['표시를 옮긴 횟수', p.moves ? `${p.moves}번` : null],
+          ['제출 전 행동', before || null],
+        ]), p.text ? quote(`(예전 판에서 쓴 까닭) ${p.text}`, !sent) : null));
+    } else if (st.kind === 'experiment' && (sent || run.result || run.stageId === st.id)) {
+      const steps = st.steps.map((s, i) => {
+        const r = run.experiment.steps[s.id];
+        const state = !r || (!r.tries && !r.done) ? (i === run.experiment.step && run.stageId === st.id ? '하는 중' : '') : `${r.ok ? '성공' : r.done ? '답을 보고 넘어감' : '다시 하는 중'} · ${r.tries}번`;
+        return [s.title, state] as [string, Child];
+      });
+      sections.push(h('section', {}, h('h3', {}, st.label), facts(steps)));
+    } else if (st.kind === 'verify' && run.result) {
+      sections.push(h('section', {}, h('h3', {}, '검증'),
+        h('p', { class: `verdict ${run.result.verdict}` }, run.result.verdict === 'match' ? '예측이 실제와 같음' : '예측이 실제와 다름'), tip(run.result.diagnosis)));
+      if (run.reflection?.text) sections.push(h('section', {}, h('h3', {}, '고쳐 쓰기', h('small', {}, '예전 판 · 글')), quote(run.reflection.text)));
+    } else if (st.kind === 'task') {
+      const rec = run.tasks?.[st.id];
+      if (!rec?.tries.length && run.stageId !== st.id) continue;
+      sections.push(taskDetail(st, rec, fill, text, tip));
+    } else if (st.kind === 'transfer' && run.transfer.submitted) {
+      sections.push(h('section', {}, h('h3', {}, st.label),
+        h('p', { class: `verdict ${run.transfer.verdict}` }, `${text(st.options, run.transfer.choice)} → ${run.transfer.verdict === 'match' ? '맞음' : '다름'}`),
+        h('p', { class: 'hint' }, text(st.basis.options, run.transfer.basis)),
+        run.transfer.verdict === 'mismatch' && tip('M5')));
+    } else if (st.kind === 'conclude' && run.conclusion.attempts.length > 0) {
+      sections.push(h('section', {}, h('h3', {}, st.label),
+        ...run.conclusion.attempts.flatMap((a) => [
+          h('p', { class: `verdict ${a.correct ? 'match' : 'mismatch'}` }, text(st.options, a.option)),
+          a.evidence ? h('p', { class: 'hint' }, `근거: ${text(st.evidence.options, a.evidence)}`) : quote(a.text),
+        ])));
+    }
+  }
   return h('div', {},
-    h('section', {}, h('h3', {}, '예측', h('small', {}, sent ? `제출함${secs ? ` · ${Math.floor(secs / 60)}분 ${secs % 60}초 걸림` : ''}` : '아직 제출 전')),
-      facts([
-        [sent ? '예측한 곳' : '지금 표시', at ? `${SIDE_KO[at.side]}쪽 하늘, 고도 약 ${Math.round(at.altDeg)}°` : ''],
-        ['근거', text(predict.basis.options, p.basis)],
-        ['자신감', text(predict.confidence.options, p.confidence)],
-        ['표시를 옮긴 횟수', p.moves ? `${p.moves}번` : null],
-        ['제출 전 행동', before || null],
-      ]), quote(p.text, !sent)),
-    (sent || run.result) && h('section', {}, h('h3', {}, '실험'), facts(steps)),
-    run.result && h('section', {}, h('h3', {}, '검증'),
-      h('p', { class: `verdict ${run.result.verdict}` }, run.result.verdict === 'match' ? '예측이 실제와 같음' : '예측이 실제와 다름'), tip(code)),
-    (run.reflection.text || run.stageId === 'reflect-A') && h('section', {}, h('h3', {}, '고쳐 쓰기', h('small', {}, run.reflection.usedStarter ? '시작 문장 사용' : '')), quote(run.reflection.text) ?? h('p', { class: 'hint' }, '쓰는 중')),
-    run.transfer.submitted && h('section', {}, h('h3', {}, '도전'),
-      h('p', { class: `verdict ${run.transfer.verdict}` }, `${text(transfer.options, run.transfer.choice)} → ${run.transfer.verdict === 'match' ? '맞음' : '다름'}`),
-      h('p', { class: 'hint' }, text(transfer.basis.options, run.transfer.basis)),
-      run.transfer.verdict === 'mismatch' && tip('M5')),
-    run.conclusion.attempts.length > 0 && h('section', {}, h('h3', {}, '결론'),
-      ...run.conclusion.attempts.flatMap((a) => [h('p', { class: `verdict ${a.correct ? 'match' : 'mismatch'}` }, text(conclude.options, a.option)), quote(a.text)])),
+    ...sections,
     h('details', { 'data-key': `ev-${run.runId}` }, h('summary', {}, '시간 기록'),
       h('table', {}, ...run.events.filter((e) => ['begin', 'stage', 'exit', 'resume', 'reload', 'page-hidden', 'finish'].includes(e.type)).map((e) =>
         h('tr', {}, h('td', {}, clock(e.at)), h('td', {}, EVENT_KO[e.type] ?? e.type, e.type === 'stage' && ` ${m.stages.find((s) => s.id === e.detail)?.label ?? e.detail}`))))),
     note && h('details', { 'data-key': 'answers' }, h('summary', {}, '정답 보기 (교사용)'), facts(note.answers.map((a) => [a.label, a.value])), ...note.cautions.map((c) => h('p', { class: 'hint' }, c))),
   );
+}
+
+/** 문항 하나: 낸 답을 차례대로, 처음 답의 근거와 유형 */
+function taskDetail(st: TaskStage, rec: NonNullable<MissionRun['tasks']>[string] | undefined, fill: (s: string) => string, text: (list: Choice[], id: string | null | undefined) => string, tip: (c: string | null | undefined) => Child): HTMLElement {
+  const tries = rec?.tries ?? [];
+  const state = !rec?.done ? (tries.length ? `다시 하는 중 · ${tries.length}번 냄` : '하는 중') : rec.ok ? (tries.length === 1 ? '처음에 맞힘' : `${tries.length}번째에 맞힘`) : `기회를 다 씀 · ${tries.length}번`;
+  return h('section', {}, h('h3', {}, st.label, h('small', {}, state)),
+    ...tries.map((t, i) => h('p', { class: `verdict ${t.ok ? 'match' : 'mismatch'}` }, tries.length > 1 ? `${i + 1}. ` : '', tryText(st, t.value, fill), t.sepDeg !== undefined ? ` (실제와 ${Math.round(t.sepDeg)}°)` : '')),
+    st.basis && tries[0] ? h('p', { class: 'hint' }, `근거: ${text(st.basis.options, tries[0].basis)}`) : null,
+    st.confidence && rec?.confidence ? h('p', { class: 'hint' }, `자신감: ${text(st.confidence.options, rec.confidence)}`) : null,
+    tip(rec?.code));
 }
 const EVENT_KO: Record<string, string> = { begin: '시작', stage: '단계 시작:', exit: '미션에서 나감', resume: '이어서 함', reload: '새로 고침', 'page-hidden': '다른 창으로 감', finish: '완료' };
 
@@ -431,7 +456,7 @@ function renderSummary() {
   const s = summarize(id, students)!;
   const codes = teacherNotes[id]?.codes ?? {};
   const names = (b: Bar) => b.students.map(fullName);
-  const key = [id, s.joined, s.submitted, s.completed, hideNames, openBar, ...[s.stages, s.sides, s.basis, s.codes, s.transfer, s.conclusion].map((g) => g.map((b) => [b.id, names(b)])), s.reasons.map((r) => [fullName(r.student), r.text])];
+  const key = [id, s.joined, s.submitted, s.completed, hideNames, openBar, s.stages.map((b) => [b.id, names(b)]), ...s.charts.map((c) => c.bars.map((b) => [b.id, names(b)])), s.reasons.map((r) => [fullName(r.student), r.text])];
   redraw($('summary'), key, () => {
     const pick = h('select', { 'aria-label': '미션 고르기', 'data-key': 'mission' }) as HTMLSelectElement;
     for (const m of missions) pick.add(new Option(m.title, m.id, false, m.id === id));
@@ -458,17 +483,13 @@ function renderSummary() {
     const tile = (label: string, n: number, of: number) => h('div', {}, h('span', {}, label), h('b', {}, String(n)), h('small', {}, ` / ${of}명`));
     return [
       missions.length > 1 ? pick : h('h2', {}, s.mission.title),
-      h('div', { class: 'tiles' }, tile('미션 시작', s.joined, students.length), tile('예측 제출', s.submitted, s.joined), tile('완료', s.completed, s.joined)),
-      h('p', { class: 'hint' }, '막대를 누르면 학생 이름이 나옵니다. 예측과 답은 학생마다 처음 낸 것으로 셉니다(두 번째부터는 답을 본 뒤의 생각이라서).'),
+      h('div', { class: 'tiles' }, tile('미션 시작', s.joined, students.length), tile(s.submittedLabel, s.submitted, s.joined), tile('완료', s.completed, s.joined)),
+      h('p', { class: 'hint' }, '막대를 누르면 학생 이름이 나옵니다. 예측과 답은 학생마다 처음 낸 것으로 셉니다(두 번째부터는 답을 본 뒤의 생각이라서). 학생이 글로 쓰는 칸은 없습니다.'),
       h('div', { class: 'charts' },
         chart('stage', '지금 어느 단계에 있나', s.stages),
-        chart('side', '처음 예측한 하늘', s.sides),
-        chart('basis', '무엇을 보고 예측했나', s.basis),
-        chart('code', '근거 선택 유형', s.codes.map((b) => ({ ...b, label: `${b.id} ${codes[b.id]?.label ?? ''}` })), '고른 근거와 판정을 조합한 것입니다. 학생이 쓴 글과 함께 읽어 주세요.'),
-        chart('transfer', '도전: 별 B가 있을 하늘', s.transfer),
-        chart('conclusion', '결론: 처음 낸 답', s.conclusion)),
-      h('div', { class: 'reasons' }, h('h3', {}, '예측할 때 쓴 까닭'),
-        s.reasons.length ? h('table', {}, ...s.reasons.map((r) => h('tr', {}, h('td', {}, fullName(r.student)), h('td', {}, r.side), h('td', {}, r.text, h('span', { class: 'hint' }, ` ${r.basis}`))))) : h('p', { class: 'hint' }, '아직 없습니다.')),
+        ...s.charts.map((c) => chart(c.id, c.title, c.codes ? c.bars.map((b) => ({ ...b, label: `${b.id} ${codes[b.id]?.label ?? ''}` })) : c.bars, c.hint))),
+      s.reasons.length > 0 && h('div', { class: 'reasons' }, h('h3', {}, '예측할 때 쓴 까닭 (예전 판 기록)'),
+        h('table', {}, ...s.reasons.map((r) => h('tr', {}, h('td', {}, fullName(r.student)), h('td', {}, r.side), h('td', {}, r.text, h('span', { class: 'hint' }, ` ${r.basis}`)))))),
     ];
   });
 }

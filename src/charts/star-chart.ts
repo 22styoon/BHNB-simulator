@@ -430,6 +430,11 @@ function sheetHeader(o: SheetOptions, title: string, teacher: boolean): string[]
   ];
 }
 
+/** 활동지 3번: 까닭을 글로 쓰지 않고 고른다 (○ 하기). 정답은 WHY_ANSWER번째 */
+export const WHY_CHOICES = ['밤에는 태양 반대쪽 하늘이 보인다', '밤에는 태양이 있는 쪽 하늘이 보인다', '별이 계절마다 스스로 자리를 옮긴다'];
+export const WHY_ANSWER = 0;
+const CIRCLED = '①②③④⑤';
+
 /** 학생용 활동지: 순서를 섞은 성도 A~D와 빈 공전 그림. 날짜·계절·씨앗은 넣지 않는다 */
 export function studentSheet(set: SeasonChart[], o: SheetOptions): string {
   const P = PALETTES.print;
@@ -442,7 +447,8 @@ export function studentSheet(set: SeasonChart[], o: SheetOptions): string {
     '1. 성도마다 자오선(북-천정-남)에 걸린 적경을 읽어 보세요.',
     '2. 그날 밤 지구는 공전 궤도의 어디에 있었을까요?',
     '   공전 그림의 빈칸에 성도의 글자를 쓰세요.',
-    '3. 그렇게 생각한 까닭을 태양의 방향과 밤의 방향으로 설명해 보세요.',
+    '3. 그렇게 정한 까닭에 ○ 하세요.',
+    ...WHY_CHOICES.map((c, i) => `   ${CIRCLED[i]} ${c}`),
   ];
   const right: string[] = [];
   let ty = top + 50;
@@ -516,6 +522,8 @@ export function teacherSheet(set: SeasonChart[], o: SheetOptions, seed: number, 
     right.push(text(rx, ty, `${a.letter} → ${a.seasonKo} 무렵`, { 'font-size': 25, 'font-weight': 700, fill: P.meridian }));
     right.push(text(rx + rw, ty, `자오선 ${fmtHours(a.meridianRaHours * 15)}`, { 'font-size': 22, fill: P.ink, 'text-anchor': 'end' }));
   }
+  ty += 44;
+  right.push(text(rx, ty, `3번 까닭: ${CIRCLED[WHY_ANSWER]} ${WHY_CHOICES[WHY_ANSWER]}`, { 'font-size': 23, 'font-weight': 700, fill: P.meridian }));
   ty += 52;
   for (const line of wrapLines(`순서 씨앗 ${seed} · 태양은 황도 위(이상화), 원 궤도, 지방 태양시 기준. 실제 날짜의 자정(KST)과 다를 수 있어요.`, rw, 21)) {
     right.push(text(rx, ty, line, { 'font-size': 21, fill: P.muted }));

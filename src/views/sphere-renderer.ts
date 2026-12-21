@@ -62,6 +62,16 @@ export class SphereCanvas {
     };
   }
 
+  /** 화면 점 (x, y)에 보이는 앞쪽 반구의 천구 위 점 (지평 벡터). 천구 원 밖이면 null */
+  unproject(x: number, y: number): Vec3 | null {
+    const a = (x - this.cx) / this.R;
+    const b = -(y - this.cy) / this.R;
+    const d = 1 - a * a - b * b;
+    if (d < 0) return null;
+    const z = Math.sqrt(d);
+    return [0, 1, 2].map((i) => a * this.r[i] + b * this.u[i] + z * this.c[i]) as Vec3;
+  }
+
   /** 앞/뒤 반구를 나누어 선 그리기 (구간마다 두 끝점 깊이의 합으로 앞뒤 판단) */
   stroke(pts: Vec3[], color: string, width = 1.5, backAlpha = 0.35, dashedBack = true): void {
     if (pts.length < 2) return;

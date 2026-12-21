@@ -73,6 +73,12 @@ describe('들어온 값 다듬기', () => {
     const run = sampleRun('3조 별하나');
     const plain = JSON.parse(JSON.stringify(run)) as unknown;
     expect(cleanRun(plain)).toEqual(plain);
+    // 문항 답과 결론 근거(고른 것)도 그대로 지나간다
+    expect(run.tasks!['reflect-A'].tries).toHaveLength(1);
+    expect(run.conclusion.attempts[0].evidence).toBe('starA');
+    const odd = cleanRun({ ...run, tasks: { 'reflect-A': { ...run.tasks!['reflect-A'], draft: { blanks: { eq: '<b>', pv: 'pv' }, point: [1, 'x'] } }, '../x': {} } })!;
+    expect(Object.keys(odd.tasks!)).toEqual(['reflect-A']);
+    expect(odd.tasks!['reflect-A'].draft).toEqual({ choice: null, blanks: { pv: 'pv' }, point: null, basis: null });
     const bad = cleanRun({ ...run, extra: 1, prediction: { ...run.prediction, text: 'ㄱ'.repeat(9999), m: 'x' } }, '1조 다른이')!;
     expect(bad).not.toHaveProperty('extra');
     expect(bad.learner).toBe('1조 다른이');

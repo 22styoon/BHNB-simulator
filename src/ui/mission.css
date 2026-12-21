@@ -73,7 +73,7 @@ body[data-mission] .pane-body canvas.point-mode:active { cursor: crosshair; }
 #mission-panel .m-howto { margin: 0 0 14px; padding-left: 18px; font-size: 14px; color: var(--muted); }
 #mission-panel .m-howto li + li { margin-top: 4px; }
 #mission-panel .m-name { display: block; font-size: 14px; margin: 6px 0 6px; }
-#mission-panel input[type=text], #mission-panel textarea {
+#mission-panel input[type=text] {
   width: 100%;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -82,7 +82,6 @@ body[data-mission] .pane-body canvas.point-mode:active { cursor: crosshair; }
   color: var(--text);
   font: inherit;
 }
-#mission-panel textarea { resize: vertical; min-height: 72px; }
 #mission-panel input[type=range] { width: 100%; margin-top: 6px; }
 #mission-panel input[type=range].unset { opacity: .45; }
 #mission-panel .m-scale { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin: 2px 0 12px; }
@@ -90,8 +89,38 @@ body[data-mission] .pane-body canvas.point-mode:active { cursor: crosshair; }
 #mission-panel .m-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 #mission-panel .m-chips button { font-size: 14px; padding: 6px 11px; border-radius: 2px; }
 #mission-panel .m-chips button.on { color: white; background: var(--accent); border-color: var(--accent); font-weight: 600; }
-#mission-panel .m-starters { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin: 4px 0 8px; }
-#mission-panel .m-starters button { font-size: 13px; color: var(--accent2); padding: 3px 0; }
+/* 고른 답 채점: 맞은 것(✓)과 내가 고른 틀린 것 */
+#mission-panel .m-chips button.right { color: var(--text); border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); font-weight: 600; }
+#mission-panel .m-chips button.on.right { color: white; }
+#mission-panel .m-chips button.wrong { border-color: var(--copper); text-decoration: line-through; text-decoration-color: var(--copper); }
+#mission-panel .m-chips button:disabled { cursor: default; opacity: 1; }
+
+/* 문항 */
+#mission-panel .m-task-title { margin: 0 0 6px; font-size: 15px; color: var(--accent2); }
+#mission-panel .m-answer { margin: 10px 0 12px; }
+#mission-panel .m-sentence { font-size: 15px; line-height: 2.3; margin: 0; }
+#mission-panel .m-sentence select {
+  font: inherit;
+  font-weight: 600;
+  margin: 0 3px;
+  padding: 2px 6px;
+  max-width: 100%;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-bottom: 2px solid var(--accent2);
+  border-radius: 3px;
+}
+#mission-panel .m-sentence select.wrong { border-color: var(--copper); border-bottom-color: var(--copper); }
+#mission-panel .m-sentence select.right { border-color: var(--accent); }
+#mission-panel .m-sentence select:disabled { opacity: 1; }
+#mission-panel .m-correct { font-size: 14px; padding: 8px 11px; border-left: 3px solid var(--accent); background: var(--surface); }
+#mission-panel .m-time { font-size: 14px; }
+#mission-panel .m-time output { font-weight: 700; color: var(--accent2); }
+#mission-panel .m-readouts { list-style: none; margin: 0 0 12px; padding: 8px 11px; background: var(--surface); border-radius: 4px; font-size: 14px; font-variant-numeric: tabular-nums; }
+#mission-panel .m-readouts li + li { margin-top: 3px; }
+#mission-panel .m-readouts b { margin-right: 6px; }
+#mission-panel .m-evidence { margin-top: 12px; }
 #mission-panel .m-missing { margin: 0 0 10px; padding-left: 18px; font-size: 13px; color: var(--copper); }
 
 #mission-panel .m-actions {

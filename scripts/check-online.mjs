@@ -276,7 +276,7 @@ try {
   check(await until(a, () => document.querySelector('.cls-help').getAttribute('aria-pressed') === 'false'), '[도와줬음]을 누르면 풀림');
   await ta.evaluate(() => document.querySelector('#detail button[data-key=close]').click());
 
-  section('학생이 쓰는 글 지켜보기');
+  section('학생이 고르는 답 지켜보기');
   await desk.select('#activity', 'mission/coord-01');
   await desk.click('#open');
   await until(a, () => location.hash === '#mission/coord-01');
@@ -287,9 +287,11 @@ try {
     el.dispatchEvent(new Event('change', { bubbles: true }));
   }, v);
   await set(a, '#mission-panel input[type=range]', '50');
-  await set(a, '#mission-panel textarea', '<b>적위가 양수라서</b> 북쪽');
+  check(!(await a.$('#mission-panel textarea')), '미션에 글을 쓰는 칸이 없음');
+  await press(a, '적위의 부호(+)를 보고 정했어요', '#mission-panel');
   await press(desk, '별하나', '#groups');
-  check(await has(desk, '#detail', '<b>적위가 양수라서</b> 북쪽', 8000), '쓰는 중인 글이 보임 (태그는 글자로)');
+  check(await has(desk, '#detail', '적위의 부호(+)를 보고 정했어요', 8000), '고르는 중인 근거가 보임');
+  check(await has(desk, '#detail', '남쪽 하늘, 고도 약 50°'), '표시하는 중인 예측 자리도 보임');
   check(!(await desk.$eval('#detail', (d) => d.innerText)).includes('앱 버전이 다름'), '앱과 서버를 다른 커밋에서 빌드해도 새로 고치라고 하지 않음');
   await shot(desk, 'lead-detail');
 
@@ -391,7 +393,7 @@ try {
   check(!(await desk.$eval('.people', (e) => e.textContent)).includes('박조교'), '함께 관리하는 사람에도 없음');
   await desk.click('[data-tab=students]');
   await press(desk, '별하나', '#groups');
-  check(await has(desk, '#detail', '적위가 양수라서'), '학생이 쓴 글도 그대로');
+  check(await has(desk, '#detail', '적위의 부호(+)를 보고 정했어요'), '학생이 고른 근거도 그대로');
 
   section('새로 고침과 나가기');
   await b.reload();
@@ -426,7 +428,7 @@ try {
   check(await a.evaluate(() => [...document.querySelectorAll('[data-module]')].every((x) => !x.disabled) && !document.querySelector('#home-button').disabled && !document.body.hasAttribute('data-class-locked')), '잠긴 채 끝난 수업의 잠금이 풀림');
   await shot(a, 'student-over');
   check((await postJson(`c/${CODE}/join`, { protocol: 1, name: '가' })).body.error === 'no-class', '그 코드는 없는 수업이 됨');
-  check(await a.evaluate(() => JSON.stringify({ ...localStorage }).includes('적위가 양수라서')), '학생 노트북의 기록은 남아 있음');
+  check(await a.evaluate(() => JSON.stringify({ ...localStorage }).includes('\\"basis\\":\\"sign\\"')), '학생 노트북의 기록은 남아 있음');
   for (const f of fakes) f.ws.close();
 
   section('같은 노트북을 쓰는 다음 반');
@@ -473,22 +475,23 @@ try {
   await joinGate('가학생');
   await openTask();
   await press(a, '과제 시작', '#workspace-b');
-  await a.evaluate(() => {
+  // 예측과 근거를 고른다 (글을 쓰는 칸은 없다). 고른 근거의 글이 앞 학생의 표시가 된다
+  const reasonText = await a.evaluate(() => {
     const box = document.querySelector('#workspace-b .mission-body');
-    const choice = box.querySelector('input[type=radio], select, [data-key=mission-choice]');
-    if (choice.type === 'radio') choice.click();
-    const text = box.querySelector('textarea, input[type=text]');
-    text.value = '가학생이 쓴 까닭';
-    text.dispatchEvent(new Event('input', { bubbles: true }));
+    box.querySelector('input[data-key=predictChoice]').click();
+    const reason = box.querySelector('input[data-key=predictReason]');
+    reason.click();
+    return reason.parentElement.textContent.trim();
   });
+  check(!!reasonText && !(await a.$('#workspace-b .mission-body textarea, #workspace-b .mission-body input[type=text]')), '관측 과제도 근거를 고름 (글 칸 없음)');
   await press(a, '예측 정하고', '#workspace-b');
   const stateOf = async () => (await postJson(`c/${next.code}/admin/state`, {}, next.token)).body;
   const labsOf = async (name) => {
     const st = await stateOf();
     return JSON.stringify(st.records.find((r) => r.id === st.students.find((s) => s.name === name)?.id)?.labs ?? []);
   };
-  for (let i = 0; i < 40 && !(await labsOf('가학생')).includes('가학생이 쓴 까닭'); i++) await sleep(100);
-  check((await labsOf('가학생')).includes('가학생이 쓴 까닭'), '앞 학생의 과제가 앞 학생의 기록으로 감');
+  for (let i = 0; i < 40 && !(await labsOf('가학생')).includes(reasonText); i++) await sleep(100);
+  check((await labsOf('가학생')).includes(reasonText), '앞 학생의 과제가 앞 학생의 기록으로 감');
   await press(a, '나가기', '.class-strip');
   await until(a, () => !document.querySelector('.cls-erase input').disabled);
   await a.click('.cls-erase input');
@@ -496,7 +499,7 @@ try {
   check(await joinGate('나학생'), '같은 페이지에서 다음 학생이 들어감');
   await openTask();
   await sleep(1200);
-  check(!(await a.$eval('#workspace-b', (x) => x.innerText)).includes('가학생이 쓴 까닭') && !(await labsOf('나학생')).includes('가학생') && !(await a.evaluate(() => JSON.stringify({ ...localStorage }))).includes('가학생'), '앞 학생의 과제와 글이 다음 학생에게 보이지도 가지도 않음');
+  check(!(await a.$eval('#workspace-b', (x) => x.innerText)).includes('내 예측') && !(await labsOf('나학생')).includes(reasonText) && !(await a.evaluate(() => JSON.stringify({ ...localStorage }))).includes('가학생'), '앞 학생의 과제와 답이 다음 학생에게 보이지도 가지도 않음');
 
   // 링크로 연 탭에서 그 수업이 끝난 뒤 다른 수업에 들어가면, 새로 고쳐도 새 수업에 있다
   const third = (await postJson('classes', { pass: PASS, title: '셋째 반', name: '김강사' })).body;
@@ -513,16 +516,17 @@ try {
   check(thirdState.students.map((s) => s.name).join() === '다학생', '새 수업에는 새 학생만 있음');
 
   // 학생 화면이 꺼져 있는 사이에 같은 코드로 새 수업이 열린 경우
-  const write = (text) => a.evaluate((t) => {
+  // 예측 근거를 고른다: 첫 수업에서는 'pole', 새 수업에서는 'zenith'
+  const write = (basis) => a.evaluate((b) => {
     const m = window.sim.missions;
     if (!m.run) m.begin('다학생');
-    m.setPrediction({ text: t });
-  }, text);
+    m.setPrediction({ basis: b });
+  }, basis);
   const thirdOf = async () => JSON.stringify((await postJson(`c/${third.code}/admin/state`, {}, third.token)).body.records);
   await a.evaluate(() => (location.hash = '#mission/coord-01'));
   await a.waitForFunction(() => window.sim.missions.activeId === 'coord-01');
-  await write('첫 수업에 쓴 글');
-  for (let i = 0; i < 40 && !(await thirdOf()).includes('첫 수업에 쓴 글'); i++) await sleep(100);
+  await write('pole');
+  for (let i = 0; i < 40 && !(await thirdOf()).includes('"basis":"pole"'); i++) await sleep(100);
   await a.goto('about:blank');
   const before = (await postJson(`c/${third.code}/admin/state`, {}, third.token)).body;
   await postJson(`c/${third.code}/admin/finish`, { epoch: before.epoch, rev: before.rev }, third.token);
@@ -530,9 +534,9 @@ try {
   await until(a, () => document.querySelector('.cls-who')?.textContent === '다학생' && document.querySelector('.cls-link').textContent === '선생님과 연결됨', 10_000);
   await a.evaluate(() => (location.hash = '#mission/coord-01'));
   await a.waitForFunction(() => window.sim.missions.activeId === 'coord-01');
-  await write('새 수업에 쓴 글');
-  for (let i = 0; i < 60 && !(await thirdOf()).includes('새 수업에 쓴 글'); i++) await sleep(100);
-  check((await thirdOf()).includes('새 수업에 쓴 글') && !(await thirdOf()).includes('첫 수업에 쓴 글'), '새 수업에는 새로 쓴 글만 감');
+  await write('zenith');
+  for (let i = 0; i < 60 && !(await thirdOf()).includes('"basis":"zenith"'); i++) await sleep(100);
+  check((await thirdOf()).includes('"basis":"zenith"') && !(await thirdOf()).includes('"basis":"pole"'), '새 수업에는 새로 고른 답만 감');
 } catch (err) {
   failures.push(`중간에 멈춤: ${err.message}`);
   console.error(err);

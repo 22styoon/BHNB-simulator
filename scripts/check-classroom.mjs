@@ -186,10 +186,9 @@ try {
   }, v);
   await fill(a, '#mission-panel input[type=range]', '50');
   await press(a, '적위의 부호', '#mission-panel');
-  const reason = '<b>적위가 양수라서</b> 북쪽이라고 생각했는데 잘 모르겠어요';
-  await fill(a, '#mission-panel textarea', reason);
+  check(!(await a.$('#mission-panel textarea')), '미션에 글을 쓰는 칸이 없음');
   await press(desk, '별하나', '#groups');
-  check(await until(desk, (t) => document.querySelector('#detail').innerText.includes(t), 8000, reason), '쓰는 중인 글이 관리자 페이지에 보임 (태그는 글자로)');
+  check(await until(desk, (t) => document.querySelector('#detail').innerText.includes(t), 8000, '적위의 부호(+)를 보고 정했어요'), '고르는 중인 근거가 관리자 페이지에 보임');
   check((await desk.$eval('#detail', (d) => d.innerText)).includes('아직 제출 전'), '제출 전이라고 표시');
   await shot(desk, 'admin-draft');
   await press(a, '예측 제출하기', '#mission-panel');
@@ -217,13 +216,18 @@ try {
   await a.evaluate(() => {
     const m = window.sim.missions;
     m.next();
-    m.setReflection('별의 적위와 그곳의 위도를 견주어야 남쪽인지 북쪽인지 알 수 있다');
+    // 고쳐 쓰기: 빈칸을 고른다 (한 칸을 틀리게 내고 고친다)
+    m.answerCorrectly(m.stage);
+    m.setTaskDraft({ blank: ['side', 'north'] });
+    m.submitTask();
+    m.setTaskDraft({ blank: ['side', 'south'] });
+    m.submitTask();
     m.next();
     m.setTransfer({ choice: 'north', basis: m.stage.basis.options[0].id });
     m.submitTransfer();
     m.next();
     for (let i = 0; i < 5 && !m.run.conclusion.done; i++) {
-      m.setConclusion({ option: m.stage.options[i % m.stage.options.length].id, text: '적위와 위도를 견주어 보면 어느 하늘인지 알 수 있다' });
+      m.setConclusion({ option: m.stage.options[i % m.stage.options.length].id, evidence: m.stage.evidence.options[i % m.stage.evidence.options.length].id });
       m.submitConclusion();
     }
     m.finish();
@@ -231,6 +235,7 @@ try {
   check(await until(a, () => document.querySelector('#mission-panel').innerText.includes('선생님께 기록을 보냈어요'), 9000), '마지막 화면에 "보냈어요" 표시');
   await shot(a, 'student-mission-record');
   check(await until(desk, () => /결론/.test(document.querySelector('#detail').innerText) && /완료/.test(document.querySelector('#groups').innerText)), '완료와 결론이 관리자 페이지에 보임');
+  check(/고쳐 쓰기[\s\S]*2번째에 맞힘/.test(await desk.$eval('#detail', (d) => d.innerText)) && /근거: /.test(await desk.$eval('#detail', (d) => d.innerText)), '고른 빈칸과 결론 근거가 관리자 페이지에 보임');
   const fold = (await desk.$('#detail details[data-key=answers]')) ? '#detail details[data-key=answers]' : '#detail details';
   await desk.$eval(fold, (d) => (d.open = true));
   const open1 = () => desk.$eval(fold, (d) => d.open);
@@ -315,7 +320,7 @@ try {
   const done = st0.records.find((r) => r.runs.length)?.runs.find((r) => r.status === 'completed');
   check(!!done, '완료한 기록이 서버에 있음');
   const syll = [...'가나다라마바사아자차카타파하고노도로모보소오조초코토포호구누두루무부수우주'];
-  const texts = ['적위가 양수니까 북쪽이요', '위도보다 적위가 작으니까 남쪽이요', '그냥 느낌으로 골랐어요', '황도 근처라서 남쪽일 것 같아요', '북극성이 북쪽에 있으니까'];
+  const bases = ['sign', 'zenith', 'guess', 'equator', 'pole'];
   const fakes = [];
   for (let i = 0; i < 37; i++) {
     const group = (i % 13) + 1;
@@ -325,9 +330,10 @@ try {
     run.runId = `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`;
     run.learner = `${group}조 ${name}`;
     run.prediction.m = run.prediction.firstM = [40, 78, 120, 150, 95][i % 5];
-    run.prediction.text = texts[i % 5];
+    run.prediction.basis = bases[i % 5];
     const stages = ['predict-A', 'experiment-A', 'verify-A', 'reflect-A', 'transfer-B', 'conclude', 'record'];
     run.stageId = stages[i % 7];
+    if (stages.indexOf(run.stageId) <= 3) run.tasks = {};
     if (run.stageId !== 'record') {
       run.status = 'in-progress';
       run.finishedAt = null;
@@ -395,8 +401,8 @@ try {
   check(await until(desk, () => !document.querySelector('#banner').hidden && /연결이 끊겼습니다/.test(document.querySelector('#banner').textContent), 8000), '관리자 페이지에 끊김 안내');
   await press(b, '시작하기', '#mission-panel');
   await fill(b, '#mission-panel input[type=range]', '120');
-  await fill(b, '#mission-panel textarea', '끊긴 동안 쓴 글입니다');
-  check(await until(b, () => /나중에 보낼 기록 1개/.test(document.querySelector('.cls-link').textContent), 12_000), '끊긴 동안 쓴 기록을 세어 보여 줌');
+  await press(b, '천정과 비교했어요', '#mission-panel');
+  check(await until(b, () => /나중에 보낼 기록 1개/.test(document.querySelector('.cls-link').textContent), 12_000), '끊긴 동안 한 기록을 세어 보여 줌');
   await shot(b, 'student-offline');
   check(await b.$eval('.cls-file', (x) => !x.hidden), '끊기면 [내 기록 파일로 저장]이 나옴');
   server = await startServer();
@@ -407,7 +413,7 @@ try {
   await sleep(1500);
   const back = await state();
   const bId = back.students.find((s) => s.name === '김은하')?.id;
-  check(back.records.find((r) => r.id === bId)?.runs.some((r) => r.prediction.text === '끊긴 동안 쓴 글입니다'), '끊긴 동안 쓴 글이 서버에 도착');
+  check(back.records.find((r) => r.id === bId)?.runs.some((r) => r.prediction.basis === 'zenith' && r.prediction.m === 120), '끊긴 동안 고른 답이 서버에 도착');
   check(back.students.length === 40 && back.records.filter((r) => r.runs.length).length === 39, '앞서 받은 40명의 기록이 그대로');
   check(await until(desk, () => !document.querySelector('#login').hidden, 8000), '관리자 페이지는 번호를 다시 물음');
   await desk.type('#pin', server.pin);
@@ -417,7 +423,7 @@ try {
   section('새로 고침과 나가기');
   await b.reload();
   check(await until(b, () => !document.querySelector('#class-strip').hidden && document.querySelector('.cls-who').textContent === '3조 김은하' && location.hash === '#mission/coord-01'), '새로 고침해도 이름을 묻지 않고 하던 활동으로');
-  check(await until(b, () => document.querySelector('#mission-panel textarea')?.value === '끊긴 동안 쓴 글입니다'), '쓰던 글도 그대로');
+  check(await until(b, () => [...document.querySelectorAll('#mission-panel .m-chips button.on')].some((x) => x.textContent.startsWith('천정과 비교했어요'))), '고르던 답도 그대로');
   await press(b, '나가기', '.class-strip');
   await shot(b, 'student-leave');
   check(await until(b, () => !document.querySelector('.cls-erase input').disabled, 8000), '기록이 다 가면 지우기를 고를 수 있음');
@@ -463,7 +469,7 @@ try {
   await until(off2, () => location.hash === '#mission/coord-01');
   await press(off2, '시작하기', '#mission-panel');
   await fill(off2, '#mission-panel input[type=range]', '60');
-  await fill(off2, '#mission-panel textarea', '파일로 낸 글');
+  await press(off2, '천구 적도가 있는 곳을 생각했어요', '#mission-panel');
   await sleep(300);
   await press(off2, '내 기록 파일로 저장', '.class-strip');
   const mine = await waitFile(/최파일.*\.json$/);

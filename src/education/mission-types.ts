@@ -3,7 +3,8 @@
 // 미션 글의 {A.alias} 같은 낱말은 evaluator.ts의 fillTemplate이 채운다.
 
 export type Side = 'north' | 'south';
-export type TargetKey = 'A' | 'B';
+/** 미션 별의 이름: 'A', 'B', 'C' … (미션 JSON의 targets 열쇠) */
+export type TargetKey = string;
 
 export interface Choice {
   id: string;
@@ -33,24 +34,58 @@ export interface StageView {
   starNames: boolean;
   /** 이 단계에 들어올 때 천구 시점을 처음 방향으로 */
   resetView: boolean;
+  /** resetView일 때 볼 방향 [방위각, 고도]. 없으면 미션의 sphereView */
+  look?: [number, number];
+  /** 눈금: 지평 좌표(고도 원·방위각 선) 또는 적도 좌표(적위 원·적경 선). 없으면 그리지 않는다 */
+  grid?: 'altaz' | 'radec';
+  /** 미션 별의 자리를 노란 별 표시로 보인다 (가상 별은 이것으로만 보인다) */
+  marks?: TargetKey[];
+  /** 미션 별이 하루 동안 그리는 길(일주권). 지평선 아래는 흐리게 */
+  paths?: TargetKey[];
+  /** 같은 적위·같은 고도의 원, 같은 적경의 반원 (적경도 도로 쓴다) */
+  circles?: { kind: 'dec' | 'alt' | 'ra'; deg: number; label: string }[];
 }
 
-export interface MissionTarget {
+/** 카탈로그 별. 카탈로그에 이름이 없는 별은 name으로 정한다 */
+export interface CatalogTarget {
   kind: 'catalog';
   hip: number;
   alias: string;
   note: string;
+  name?: string;
+  /** 처음부터 이름·좌표를 공개한다 (정답이 아닌 별) */
+  open?: boolean;
 }
+
+/** 가상 별: 미션 시각의 지평 좌표 또는 적도 좌표로 정한다. 하늘에는 그리지 않고 표시(marks)로만 보인다 */
+export interface SyntheticTarget {
+  kind: 'synthetic';
+  alias: string;
+  note: string;
+  name?: string;
+  open?: boolean;
+  azDeg?: number;
+  altDeg?: number;
+  raDeg?: number;
+  decDeg?: number;
+}
+
+export type MissionTarget = CatalogTarget | SyntheticTarget;
 
 export interface Fact {
   label: string;
   value: string;
 }
 
-export interface IntroStage {
+/** 모든 단계에 공통: 위쪽 단계 표시에서 묶을 이름 (없으면 label) */
+interface StageBase {
   id: string;
-  kind: 'intro';
   label: string;
+  step?: string;
+}
+
+export interface IntroStage extends StageBase {
+  kind: 'intro';
   view: StageView;
   title: string;
   lead: string;
@@ -58,10 +93,8 @@ export interface IntroStage {
   howTo: string[];
 }
 
-export interface PredictStage {
-  id: string;
+export interface PredictStage extends StageBase {
   kind: 'predict';
-  label: string;
   target: TargetKey;
   view: StageView;
   prompt: string;
@@ -69,7 +102,6 @@ export interface PredictStage {
   hint: string;
   input: { kind: 'meridian-point'; snapPx: number; zenithGapDeg: number };
   basis: { prompt: string; options: Choice[] };
-  explain: { prompt: string; placeholder: string; minChars: number };
   confidence: { prompt: string; options: Choice[] };
   submitNote: string;
   confirm: string;
@@ -92,10 +124,8 @@ export interface ExperimentStep {
   onGiveUp: string;
 }
 
-export interface ExperimentStage {
-  id: string;
+export interface ExperimentStage extends StageBase {
   kind: 'experiment';
-  label: string;
   target: TargetKey;
   view: StageView;
   /** dec-arc step에서 [별 A 보이기]를 누른 뒤의 화면 */
@@ -105,10 +135,8 @@ export interface ExperimentStage {
   next: string;
 }
 
-export interface VerifyStage {
-  id: string;
+export interface VerifyStage extends StageBase {
   kind: 'verify';
-  label: string;
   target: TargetKey;
   view: StageView;
   closeTolDeg: number;
@@ -127,23 +155,8 @@ export interface VerifyStage {
   next: string;
 }
 
-export interface ReflectStage {
-  id: string;
-  kind: 'reflect';
-  label: string;
-  view: StageView;
-  /** 이 진단이면 쓰지 않아도 된다 */
-  optionalFor: string[];
-  prompt: { mismatch: string; matchRequired: string; matchOptional: string };
-  minChars: number;
-  starters: string[];
-  next: string;
-}
-
-export interface TransferStage {
-  id: string;
+export interface TransferStage extends StageBase {
   kind: 'transfer';
-  label: string;
   target: TargetKey;
   view: StageView;
   viewAfter: StageView;
@@ -154,25 +167,30 @@ export interface TransferStage {
   next: string;
 }
 
-export interface ConcludeStage {
-  id: string;
+/** 결론: 답과 그 근거를 함께 고른다 (두 단계 고르기). 글로 쓰지 않는다 */
+export interface ConcludeStage extends StageBase {
   kind: 'conclude';
-  label: string;
   view: StageView;
   prompt: string;
   options: Choice[];
   correct: string;
-  explain: { prompt: string; minChars: number };
-  starters: string[];
+  /** 답을 뒷받침하는 근거. correct에 든 것 가운데 하나를 고르면 맞다 */
+  evidence: { prompt: string; options: Choice[]; correct: string[] };
   maxAttempts: number;
-  feedback: { correct: string; retry: Record<string, string>; final: string };
+  feedback: {
+    correct: string;
+    /** 답을 틀렸을 때 (고른 답 id) */
+    retry: Record<string, string>;
+    /** 답은 맞고 근거를 틀렸을 때 (고른 근거 id, 없으면 evidenceDefault) */
+    evidence: Record<string, string>;
+    evidenceDefault: string;
+    final: string;
+  };
   finish: string;
 }
 
-export interface RecordStage {
-  id: string;
+export interface RecordStage extends StageBase {
   kind: 'record';
-  label: string;
   view: StageView;
   title: string;
   note: string;
@@ -180,7 +198,89 @@ export interface RecordStage {
   classNote?: string;
 }
 
-export type Stage = IntroStage | PredictStage | ExperimentStage | VerifyStage | ReflectStage | TransferStage | ConcludeStage | RecordStage;
+// ---------- 문항 ----------
+
+/** 빈칸 하나: 문장의 [[id]] 자리에 고르는 말 */
+export interface Blank {
+  options: Choice[];
+  correct: string;
+}
+
+/**
+ * 문항의 답. 글로 쓰는 답은 없다.
+ * - choice: 하나 고르기
+ * - blanks: 문장의 빈칸을 하나씩 골라 채우기. 문장에 [[빈칸 id]]를 쓴다
+ * - place: 천구를 눌러 미션 별이 있을 곳 놓기 (각거리로 채점)
+ */
+export type TaskAnswer =
+  | { kind: 'choice'; options: Choice[]; correct: string }
+  | { kind: 'blanks'; sentence: string; blanks: Record<string, Blank> }
+  | { kind: 'place'; target: TargetKey; tolDeg: number };
+
+/** 문항에서 움직일 수 있는 시각. 미션 시각에서 몇 분 뒤인지로 센다 */
+export interface TaskTime {
+  from: number;
+  to: number;
+  step: number;
+  start: number;
+  label: string;
+  /** 막대 아래 눈금 글자 (왼쪽, 가운데, 오른쪽) */
+  scale: [string, string, string];
+}
+
+/**
+ * 문항: 문제를 보고 답(과 근거)을 골라 내면 바로 맞고 틀림을 알려 준다.
+ * maxTries가 1이면 예측처럼 한 번만 낸다. 다 하면(맞히거나 기회를 다 쓰면) 설명과 다음 단추가 나온다.
+ */
+export interface TaskStage extends StageBase {
+  kind: 'task';
+  view: StageView;
+  /** 다 한 뒤의 화면 (없으면 view 그대로) */
+  viewAfter?: StageView;
+  title?: string;
+  prompt: string;
+  facts?: Fact[];
+  hint?: string;
+  answer: TaskAnswer;
+  /** 답과 함께 고르는 근거 (낼 때 꼭 골라야 한다) */
+  basis?: { prompt: string; options: Choice[] };
+  /** 자신감 (고르지 않아도 된다) */
+  confidence?: { prompt: string; options: Choice[] };
+  /**
+   * 예측 문항: 한 번만 내고(maxTries 1), 낸 뒤에도 맞고 틀림을 알리지 않는다. 뒤 단계에서 관찰로 확인한다.
+   * 안내는 feedback.final을 쓴다. 기록에는 맞고 틀림이 남는다 (교사용)
+   */
+  prediction?: boolean;
+  /** 이 문항에서 시각을 움직일 수 있다 */
+  time?: TaskTime;
+  /** 시각을 움직일 때 패널에 보여 줄 미션 별의 고도·방위 */
+  readouts?: TargetKey[];
+  maxTries: number;
+  feedback: {
+    correct: string;
+    /** 틀렸을 때 고른 것에 따른 안내. choice는 답 id, blanks는 '빈칸id:고른id', place는 쓰지 않는다 */
+    wrong?: Record<string, string>;
+    /** 기회가 남았을 때의 그 밖의 안내 */
+    retry: string;
+    /** 기회를 다 쓴 뒤 정답 안내 */
+    final: string;
+    /** 다 한 뒤 근거에 따라 덧붙이는 말: 'ok:근거id' 또는 'miss:근거id' */
+    basis?: Record<string, string>;
+  };
+  /** 다 한 뒤 보여 줄 설명 */
+  explain?: string[];
+  keyIdea?: string;
+  /**
+   * 근거 선택 유형 (교사용 풀이와 같은 코드). 첫 답으로 정한다.
+   * 열쇠: 'ok:근거id', 'miss:근거id', 'ok', 'miss', 또는 blanks의 '빈칸id:고른id'
+   */
+  codes?: Record<string, string>;
+  /** 다 하면 이름·좌표를 공개하는 미션 별 */
+  reveals?: TargetKey[];
+  next: string;
+}
+
+export type Stage = IntroStage | PredictStage | ExperimentStage | VerifyStage | TaskStage | TransferStage | ConcludeStage | RecordStage;
 export type StageKind = Stage['kind'];
 
 export interface Mission {
@@ -202,9 +302,9 @@ export interface Mission {
   definitions: { term: string; text: string }[];
   targets: Record<TargetKey, MissionTarget>;
   stages: Stage[];
-  /** 해당 별의 예측을 내기 전 학생 글에 나오면 안 되는 말 (테스트가 검사) */
+  /** 해당 별을 공개하기 전 학생 글에 나오면 안 되는 말 (테스트가 검사) */
   leakWords: Record<TargetKey, string[]>;
-  /** 좌표계 미션 글에 쓰지 않는 말: 별의 움직임 (테스트가 검사) */
+  /** 이 미션 글에 쓰지 않는 말. 좌표계 미션은 별의 움직임 (테스트가 검사) */
   forbiddenWords: string[];
 }
 
@@ -228,6 +328,30 @@ export interface StepRecord {
   done: boolean;
 }
 
+/** 문항에 낸 답 하나 */
+export interface TaskTry {
+  /** choice: 고른 id, blanks: '빈칸id=고른id;…', place: '방위각,고도' (도, 소수 한 자리) */
+  value: string;
+  basis: string | null;
+  ok: boolean;
+  /** place: 실제 자리와의 각거리 (도) */
+  sepDeg?: number;
+  at: string;
+}
+
+export interface TaskRecord {
+  /** 아직 내지 않은 답 */
+  draft: { choice: string | null; blanks: Record<string, string>; point: [number, number] | null; basis: string | null };
+  confidence: string | null;
+  tries: TaskTry[];
+  done: boolean;
+  ok: boolean | null;
+  /** 첫 답의 근거 선택 유형 */
+  code: string | null;
+  /** 시각 막대 (미션 시각에서 몇 분 뒤) */
+  timeMin: number | null;
+}
+
 export interface MissionRun {
   format: 'bhnb-mission-run';
   formatVersion: 1;
@@ -249,6 +373,7 @@ export interface MissionRun {
     firstM: number | null;
     moves: number;
     basis: string | null;
+    /** 예전 판에서 학생이 쓴 까닭. 지금은 쓰지 않는다 (빈 글) */
     text: string;
     confidence: string | null;
     enteredAt: string | null;
@@ -273,6 +398,7 @@ export interface MissionRun {
     separationDeg: number;
     diagnosis: string;
   };
+  /** 예전 판의 고쳐 쓰기(글). 지금은 문항(tasks)으로 한다 */
   reflection: { required: boolean; text: string; usedStarter: boolean };
   transfer: {
     choice: Side | null;
@@ -283,11 +409,16 @@ export interface MissionRun {
   };
   conclusion: {
     option: string | null;
+    /** 고른 근거 id */
+    evidence?: string | null;
+    /** 고른 근거의 글 (예전 판에서는 학생이 쓴 글) */
     text: string;
     usedStarter: boolean;
-    attempts: { option: string; text: string; usedStarter: boolean; correct: boolean; at: string }[];
+    attempts: { option: string; evidence?: string; text: string; usedStarter: boolean; correct: boolean; at: string }[];
     done: boolean;
   };
+  /** 문항 단계의 기록 (단계 id마다). 예전 기록에는 없다 */
+  tasks?: Record<string, TaskRecord>;
   sessionIds: string[];
   events: { at: string; type: string; detail?: string }[];
 }

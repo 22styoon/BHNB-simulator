@@ -128,8 +128,9 @@
       check(lab().innerText.includes('어느 쪽에서 두 별로 보일까요') && get('#workspace-b [data-action="predict"]').disabled
         && !lab().querySelector('.mission-steps'), '과제는 예측 질문부터');
       get('#workspace-b input[data-key="predictChoice"][value="large"]').click();
-      input('predictReason', '구경이 크면 별상이 작아진다');
-      check(!get('#workspace-b [data-action="predict"]').disabled, '예측과 근거 입력');
+      check(get('#workspace-b [data-action="predict"]').disabled && !lab().querySelector('.mission-body input[type=text], .mission-body textarea'), '근거도 골라야 하고, 글을 쓰는 칸은 없음');
+      get('#workspace-b input[data-key="predictReason"][value="aperture"]').click();
+      check(!get('#workspace-b [data-action="predict"]').disabled, '예측과 근거 고르기');
       click('predict');
       check(lab().querySelectorAll('.mission-steps li.ok').length === 1, '실험 단계 자동 확인');
       click('record');

@@ -99,9 +99,9 @@ export function applyConditions(state: AppState, mission: Mission, cond: Conditi
   updateSnapshot(state);
 }
 
-/** 미션 조건이 그대로인지 (시각·위도·경도·고정) */
-export function conditionMatches(state: AppState, cond: Condition): boolean {
-  return state.clock.time === cond.utcMs && state.clock.locked && state.location.lat === cond.latDeg && state.location.lon === cond.lonDeg;
+/** 미션 조건이 그대로인지 (시각·위도·경도·고정). time: 시각을 움직이는 문항에서 시계가 가리켜야 할 시각 */
+export function conditionMatches(state: AppState, cond: Condition, time = cond.utcMs): boolean {
+  return state.clock.time === time && state.clock.locked && state.location.lat === cond.latDeg && state.location.lon === cond.lonDeg;
 }
 
 /** 상태 되돌리기 (모듈·실습 종류·화면 상태는 컨트롤러가 순서대로 되돌린다) */

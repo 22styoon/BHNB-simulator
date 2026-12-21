@@ -93,7 +93,7 @@
     check(!panelText().includes('알데바란') && !panelText().includes('남쪽 하늘에 있'), '예측 화면에 정답 없음');
     check(!$('.sky-canvas').getAttribute('aria-label').includes('알데바란'), '천구 접근성 글에 정답 없음');
 
-    // 막대로 북쪽에 표시 → 근거·까닭 → 제출
+    // 막대로 북쪽에 표시 → 근거 고르기 → 제출 (글을 쓰는 칸 없음)
     const orientation = st.sky.sphereView.join();
     $('.sky-canvas').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
     check(sim.missions.run.prediction.m === 90 && orientation === st.sky.sphereView.join(), '방향키로 예측 지점만 이동');
@@ -103,8 +103,8 @@
     check(panelText().includes('내 표시: 북쪽 하늘'), '막대로 표시 (북쪽 하늘)');
     buttonByText($('#mission-panel .m-chips'), '적위의 부호').click();
     await sleep(30);
-    typeInto($('#mission-panel textarea'), '적위가 양수니까 북쪽 하늘이에요');
-    await sleep(320);
+    check(!d.querySelector('#mission-panel textarea, #mission-panel input[type=text]'), '예측에 글을 쓰는 칸이 없음');
+    await sleep(30);
     const submit = buttonByText($('#mission-panel'), '예측 제출하기');
     check(!submit.disabled, '다 채우면 제출 가능');
     submit.click();

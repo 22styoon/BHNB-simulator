@@ -11,7 +11,7 @@ import { assemblyDiagram, benchDiagram, BENCH_SCALE, OBJECT_HEIGHT } from '../vi
 import { newLabId, reportLab } from '../education/lab-report';
 import { createLogEntry, escapeHtml, logCsv, logTable, missionLogEntry, splitState, type LogEntry } from './b-log';
 import {
-  MISSIONS, MISSION_BY_ID, advanceMission, canPredict, choiceLabel, currentStep, setPrediction, startMission,
+  MISSIONS, MISSION_BY_ID, advanceMission, canPredict, choiceLabel, currentStep, reasonLabel, revisionText, setPrediction, setRevision, startMission,
   type MissionDef, type MissionId, type MissionInitial, type MissionProgress, type MissionResult,
 } from './b-missions';
 import {
@@ -352,13 +352,15 @@ export function createModuleB(state: AppState, root: HTMLElement, go: Navigate):
     if (result && !missionEntry) {
       missionEntry = missionLogEntry({
         ...logInput(t), mission: `${def.id} ${def.title}`, prediction: choiceLabel(def, p.prediction.choice),
-        reason: p.prediction.reason, result: result.actual, match: result.matchesPrediction,
+        reason: reasonLabel(def, p.prediction.reason), result: result.actual, match: result.matchesPrediction,
       });
       log.push(missionEntry);
       renderLog();
     }
     renderMission();
   }
+
+  const choiceText = (list: { id: string; label: string }[], id: string) => list.find((c) => c.id === id)?.label ?? '';
 
   function missionHtml(): string {
     if (!progress) {
@@ -374,11 +376,13 @@ export function createModuleB(state: AppState, root: HTMLElement, go: Navigate):
       return html + `<p class="mission-q"><b>예측</b> ${def.prediction.question}</p>
         <div class="choices" role="radiogroup" aria-label="예측 고르기">${def.prediction.choices.map((c) =>
           `<label class="lab-check"><input type="radio" name="b-predict" data-key="predictChoice" value="${c.id}"${draftChoice === c.id ? ' checked' : ''}>${c.label}</label>`).join('')}</div>
-        <label class="row col">왜 그렇게 생각하나요? (한 줄)<input type="text" data-key="predictReason" maxlength="120" value="${escapeHtml(draftReason)}" autocomplete="off"></label>`
+        <p class="mission-q"><b>근거</b> 왜 그렇게 생각하나요?</p>
+        <div class="choices" role="radiogroup" aria-label="근거 고르기">${def.prediction.reasons.map((c) =>
+          `<label class="lab-check"><input type="radio" name="b-reason" data-key="predictReason" value="${c.id}"${draftReason === c.id ? ' checked' : ''}>${c.label}</label>`).join('')}</div>`
         + buttons(button('predict', '예측 정하고 실험 시작', 'primary'), button('mission-end', '그만두기'));
     }
     const step = currentStep(def, progress);
-    html += `<p class="mission-mine">내 예측: <b>${choiceLabel(def, progress.prediction.choice)}</b> · ${escapeHtml(progress.prediction.reason)}</p>
+    html += `<p class="mission-mine">내 예측: <b>${choiceLabel(def, progress.prediction.choice)}</b> · ${reasonLabel(def, progress.prediction.reason)}</p>
       <ol class="mission-steps">${def.steps.map((st) => {
         const ok = !!progress!.done[st.id], now = st === step;
         return `<li class="${ok ? 'ok' : now ? 'now' : ''}"><span aria-hidden="true">${ok ? '✓' : now ? '▶' : '·'}</span>
@@ -391,9 +395,15 @@ export function createModuleB(state: AppState, root: HTMLElement, go: Navigate):
         <p class="${r.matchesPrediction ? 'mission-ok' : 'lab-warn'}">${r.matchesPrediction ? '예측과 결과가 같습니다. ' + def.feedback.correct
           : '예측과 결과가 다릅니다. ' + def.feedback.incorrect}</p>`;
       if (!r.matchesPrediction) {
-        html += progress.revision ? `<p class="mission-mine">무엇이 달랐나: ${escapeHtml(progress.revision)}</p>`
-          : `<label class="row col">무엇이 달랐나요? (한 줄)<input type="text" data-key="revision" maxlength="160" value="${escapeHtml(draftRevision)}" autocomplete="off"></label>`
-            + buttons(button('revise', '생각 고쳐 쓰기'));
+        const rv = def.revise;
+        const ok = progress.revision === rv.correct;
+        html += progress.revision
+          ? `<p class="${ok ? 'mission-ok' : 'lab-warn'}">무엇이 달랐나: <b>${choiceText(rv.choices, progress.revision)}</b>${ok ? ' · 맞아요.'
+            : ` · 바른 까닭은 ‘${choiceText(rv.choices, rv.correct)}’예요.`}</p>`
+          : `<p class="mission-q"><b>생각 고치기</b> ${rv.question}</p>
+            <div class="choices" role="radiogroup" aria-label="무엇이 달랐나 고르기">${rv.choices.map((c) =>
+          `<label class="lab-check"><input type="radio" name="b-revise" data-key="revision" value="${c.id}"${draftRevision === c.id ? ' checked' : ''}>${c.label}</label>`).join('')}</div>`
+            + buttons(button('revise', '고르기'));
       }
       html += '<p class="hint">예측·근거·결과는 관측 기록 CSV에 들어갑니다.</p>';
     }
@@ -410,8 +420,8 @@ export function createModuleB(state: AppState, root: HTMLElement, go: Navigate):
       recordId: missionRecordId, lab: def.id, title: `${def.id.toUpperCase()} ${def.title}`,
       status: result ? 'completed' : ended ? 'abandoned' : 'in-progress',
       stage: !prediction ? '예측하는 중' : result ? '결과 확인' : `실험 ${Object.keys(done).length} / ${def.steps.length}${step ? ' · ' + step.instruction : ''}`,
-      prediction: prediction ? choiceLabel(def, prediction.choice) : '', reason: prediction?.reason ?? '',
-      actual: result?.actual ?? '', match: result ? result.matchesPrediction : null, revision: progress.revision ?? '',
+      prediction: prediction ? choiceLabel(def, prediction.choice) : '', reason: prediction ? reasonLabel(def, prediction.reason) : '',
+      actual: result?.actual ?? '', match: result ? result.matchesPrediction : null, revision: progress.revision ? revisionText(def, progress.revision) : '',
     });
   }
 
@@ -434,7 +444,7 @@ export function createModuleB(state: AppState, root: HTMLElement, go: Navigate):
     const def = progress && MISSION_BY_ID.get(progress.id);
     if (b && def) b.disabled = !canPredict(def, draftChoice, draftReason);
     const r = root.querySelector<HTMLButtonElement>('[data-action="revise"]');
-    if (r) r.disabled = draftRevision.trim().length < 2;
+    if (r && def) r.disabled = !def.revise.choices.some((c) => c.id === draftRevision);
   }
 
   function applyInitial(init: MissionInitial) {
@@ -542,9 +552,9 @@ export function createModuleB(state: AppState, root: HTMLElement, go: Navigate):
       const def = progress && MISSION_BY_ID.get(progress.id);
       if (!def || !setPrediction(def, progress!, draftChoice, draftReason, log.length)) return updatePredictButton();
     } else if (action === 'revise') {
-      if (!progress || draftRevision.trim().length < 2) return;
-      progress.revision = draftRevision.trim();
-      if (missionEntry) missionEntry.revision = progress.revision;
+      const def = progress && MISSION_BY_ID.get(progress.id);
+      if (!def || setRevision(def, progress!, draftRevision) === null) return;
+      if (missionEntry) missionEntry.revision = revisionText(def, progress!.revision);
       renderLog();
       return renderMission();
     }

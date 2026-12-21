@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "coord-01",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "title": "적위가 양수인 별은 반드시 북쪽 하늘에 있을까?",
   "unit": "좌표계 미션 1 · 기준선 적용",
   "goal": "적위의 부호는 천구 적도를 기준으로 정하므로, 동–천정–서 선을 기준으로 나누는 하늘의 북쪽·남쪽을 바로 정하지 않는다는 것을 천구의 기준선으로 설명할 수 있다.",
@@ -57,10 +57,9 @@
           { "id": "pole", "text": "천구 북극의 위치를 생각했어요" },
           { "id": "zenith", "text": "천정과 비교했어요" },
           { "id": "guess", "text": "잘 모르겠어요 (느낌으로 정했어요)" },
-          { "id": "other", "text": "다른 까닭" }
+          { "id": "other", "text": "여기에 없는 다른 까닭이에요" }
         ]
       },
-      "explain": { "prompt": "그렇게 생각한 까닭을 한 줄로 써 보세요.", "placeholder": "왜냐하면 …", "minChars": 8 },
       "confidence": {
         "prompt": "얼마나 자신 있나요? (고르지 않아도 돼요)",
         "options": [
@@ -184,27 +183,44 @@
     },
     {
       "id": "reflect-A",
-      "kind": "reflect",
+      "kind": "task",
       "label": "고쳐 쓰기",
+      "step": "수정",
       "view": { "stars": "all", "targets": ["A"], "select": "A", "arcs": "both", "tint": "actual", "hover": "name", "pointer": "none", "revealNames": ["A"], "bodies": false, "starNames": false, "resetView": false },
-      "optionalFor": ["S"],
-      "prompt": {
-        "mismatch": "처음 생각과 무엇이 달랐나요? 고친 생각을 한 줄로 써 보세요.",
-        "matchRequired": "방향은 맞았어요. 왜 그쪽인지 두 기준선을 써서 한 줄로 설명해 보세요.",
-        "matchOptional": "내 설명을 더 정확하게 다듬어 볼까요? (쓰지 않아도 돼요)"
+      "prompt": "검증에서 본 것으로 생각을 정리해 봐요. 빈칸을 골라 문장을 완성하세요.",
+      "answer": {
+        "kind": "blanks",
+        "sentence": "적위의 +·−는 [[eq]] 기준이고, 하늘의 북쪽·남쪽은 [[pv]] 기준이에요. {site.name}에서 천정은 천구 적도보다 [[zen]] 북쪽에 있어서, 적위가 {A.dec}인 {A.alias}는 자오선 위에서 천정보다 [[side]]에 있어요.",
+        "blanks": {
+          "eq": { "options": [{ "id": "horizon", "text": "지평선" }, { "id": "equator", "text": "천구 적도" }, { "id": "pv", "text": "동–천정–서 선" }], "correct": "equator" },
+          "pv": { "options": [{ "id": "equator", "text": "천구 적도" }, { "id": "meridian", "text": "자오선" }, { "id": "pv", "text": "동–천정–서 선" }], "correct": "pv" },
+          "zen": { "options": [{ "id": "colat", "text": "{equatorAlt}(90° − 위도)만큼" }, { "id": "lat", "text": "{site.latAbs}(위도)만큼" }, { "id": "ninety", "text": "90°만큼" }], "correct": "lat" },
+          "side": { "options": [{ "id": "north", "text": "북쪽" }, { "id": "south", "text": "남쪽" }], "correct": "south" }
+        }
       },
-      "minChars": 8,
-      "starters": [
-        "적위의 +/−는 ___ 기준이고, 하늘의 남북은 ___ 기준이에요.",
-        "처음에는 ___ 생각했는데, 실제로는 ___",
-        "자오선 위에서 천정은 천구 적도보다 ___ 북쪽이라서 ___"
-      ],
+      "maxTries": 2,
+      "feedback": {
+        "correct": "맞아요. 적위의 기준선(천구 적도)과 하늘 남북의 기준선(동–천정–서 선)이 서로 다르다는 것을 정리했어요.",
+        "wrong": {
+          "eq:horizon": "지평선에서부터 재는 것은 고도예요. 적위는 어느 선에서부터 재나요?",
+          "eq:pv": "동–천정–서 선은 하늘의 북쪽·남쪽을 나누는 선이에요. 적위는 어느 선에서부터 재나요?",
+          "pv:equator": "천구 적도로 나누는 것은 ‘천구의 북반구·남반구’예요. 이 미션의 ‘북쪽 하늘·남쪽 하늘’은 흰 선으로 나눴어요.",
+          "pv:meridian": "자오선(분홍 선)은 남점–천정–북점을 잇는 선이라서 하늘을 동쪽·서쪽으로 나눠요.",
+          "zen:colat": "{equatorAlt}는 천구 적도가 남쪽 지평선에서 올라온 높이(고도)예요. 실험 2에서 찾은 천정의 적위를 떠올려 보세요.",
+          "zen:ninety": "천구 적도가 천정을 지나는 곳은 지구의 적도 지방뿐이에요. 실험 2에서 찾은 천정의 적위를 떠올려 보세요.",
+          "side:north": "{A.alias}의 적위({A.dec})는 천정의 적위(+{site.latAbs})보다 작아요. 그러면 천구 적도에서 천정까지 가지 못해요."
+        },
+        "retry": "테두리가 붉은 빈칸을 다시 골라 보세요.",
+        "final": "바른 문장을 확인해 보세요. 적위의 기준은 천구 적도, 하늘 남북의 기준은 동–천정–서 선이에요."
+      },
+      "codes": { "pv:equator": "M2", "eq:pv": "M2", "eq:horizon": "M2", "pv:meridian": "M2", "zen:colat": "M4", "zen:ninety": "M4", "side:north": "M1" },
       "next": "다음"
     },
     {
       "id": "transfer-B",
       "kind": "transfer",
       "label": "도전",
+      "step": "수정",
       "target": "B",
       "view": { "stars": "all", "targets": ["A"], "select": "A", "arcs": "none", "tint": "none", "hover": "name", "pointer": "none", "revealNames": ["A"], "bodies": false, "starNames": false, "resetView": false },
       "viewAfter": { "stars": "all", "targets": ["A", "B"], "select": "B", "arcs": "both", "tint": "actual", "hover": "name", "pointer": "none", "revealNames": ["A", "B"], "bodies": false, "starNames": false, "resetView": true },
@@ -232,6 +248,7 @@
       "id": "conclude",
       "kind": "conclude",
       "label": "결론",
+      "step": "수정",
       "view": { "stars": "all", "targets": ["A", "B"], "select": "B", "arcs": "both", "tint": "none", "hover": "name", "pointer": "none", "revealNames": ["A", "B"], "bodies": false, "starNames": false, "resetView": false },
       "prompt": "처음 질문으로 돌아가요. 적위가 양수인 별은 반드시 (동–천정–서 선으로 나눈) 북쪽 하늘에 있을까요?",
       "options": [
@@ -240,11 +257,16 @@
         { "id": "unsure", "text": "잘 모르겠다" }
       ],
       "correct": "no",
-      "explain": { "prompt": "내가 확인한 별을 근거로 한 줄로 써 보세요.", "minChars": 8 },
-      "starters": [
-        "{A.alias}는 적위가 {A.dec}인데 ___ 하늘에 있었어요. 그래서 ___",
-        "적위의 +/−는 ___ 기준이고, 하늘의 남북은 ___ 기준이라서 ___"
-      ],
+      "evidence": {
+        "prompt": "이 답의 근거로 가장 알맞은 것을 고르세요.",
+        "options": [
+          { "id": "hemisphere", "text": "적위가 양수인 별은 천구 적도보다 북쪽(천구의 북반구)에 있다." },
+          { "id": "starA", "text": "{A.alias}는 적위가 {A.dec}(양수)인데 지금 {A.sideKo}쪽 하늘에 있었다." },
+          { "id": "starB", "text": "{B.alias}는 적위가 {B.dec}(양수)이고 지금 {B.sideKo}쪽 하늘에 있었다." },
+          { "id": "equatorZenith", "text": "{site.name}에서 천구 적도는 천정을 지난다." }
+        ],
+        "correct": ["starA"]
+      },
       "maxAttempts": 2,
       "feedback": {
         "correct": "맞아요. {A.alias}와 {B.alias} 모두 적위가 양수지만 지금 {A.alias}는 {A.sideKo}쪽, {B.alias}는 {B.sideKo}쪽 하늘에 있어요. 적위의 부호만으로는 하늘의 남북을 정할 수 없어요.",
@@ -252,7 +274,13 @@
           "yes": "적위가 + 라는 것은 천구 적도의 북쪽(천구의 북반구)에 있다는 뜻이고, 이 말은 맞아요. 하지만 이 질문의 ‘북쪽 하늘’은 동–천정–서 선으로 나눈 하늘이에요. {A.alias}는 적위가 {A.dec}인데 {A.sideKo}쪽 하늘에 있었어요. 다시 골라 볼까요?",
           "unsure": "괜찮아요. {A.alias}(적위 {A.dec})는 어느 쪽 하늘에 있었나요? 그 별 하나가 답의 근거가 돼요. 다시 골라 볼까요?"
         },
-        "final": "{A.alias}는 적위가 양수인데도 {A.sideKo}쪽 하늘에 있었어요. 그래서 ‘반드시 북쪽 하늘’이라는 말은 맞지 않아요."
+        "evidence": {
+          "starB": "{B.alias}는 주장에 맞는 예예요. ‘반드시’라는 주장이 틀렸다는 것을 보이려면 주장에 맞지 않는 별(반례)이 필요해요.",
+          "hemisphere": "맞는 말이지만, 천구의 북반구는 천구 적도로 나눠요. ‘북쪽 하늘’은 동–천정–서 선으로 나누니 이 말로는 답을 뒷받침하지 못해요.",
+          "equatorZenith": "{site.name}에서 천구 적도는 천정이 아니라 남쪽 하늘, 고도 {equatorAlt}에서 자오선과 만나요. 내가 확인한 별 가운데 근거가 될 별을 골라 보세요."
+        },
+        "evidenceDefault": "내가 확인한 별 가운데 주장에 맞지 않는 별(반례)을 골라 보세요.",
+        "final": "{A.alias}는 적위가 양수인데도 {A.sideKo}쪽 하늘에 있었어요. 이 별 하나가 반례라서 ‘반드시 북쪽 하늘’이라는 말은 맞지 않아요."
       },
       "finish": "미션 완료"
     },

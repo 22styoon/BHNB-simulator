@@ -69,9 +69,17 @@ describe('반 요약', () => {
     const s = summarize('coord-01', [student('a', 1, '가', [second, first]), student('b', 1, '나', [draft]), student('c', 1, '다')])!;
     expect([s.joined, s.submitted, s.completed]).toEqual([2, 1, 1]);
     const count = (bars: { id: string; students: unknown[] }[]) => Object.fromEntries(bars.filter((b) => b.students.length).map((b) => [b.id, b.students.length]));
-    expect(count(s.sides)).toEqual({ north: 1 });
+    const chart = (id: string) => s.charts.find((c) => c.id === id)!.bars;
+    expect(count(chart('side'))).toEqual({ north: 1 });
     expect(count(s.stages)).toEqual({ 'predict-A': 1, 'experiment-A': 1 });
-    expect(s.reasons).toHaveLength(1);
+    expect(count(chart('task-reflect-A'))).toEqual({ all: 1 });
+    expect(count(chart('evidence'))).toEqual({ starA: 1 });
+    expect(count(chart('code'))).toEqual({ M1: 1 });
+    expect(s.submittedLabel).toBe('예측 제출');
+    // 글을 쓰는 칸이 없어졌다: 예전 판 기록에 글이 있을 때만 까닭 표를 보인다
+    expect(s.reasons).toHaveLength(0);
+    const old = { ...first, prediction: { ...first.prediction, text: '적위가 양수라서' } };
+    expect(summarize('coord-01', [student('a', 1, '가', [old])])!.reasons).toHaveLength(1);
     expect(summarize('없는미션', [])).toBeNull();
   });
 

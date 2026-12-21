@@ -6,16 +6,18 @@ import { applyConditions, captureSnapshot, type HostUi } from '../src/education/
 import {
   evaluatePrediction,
   fillTemplate,
-  ownCharCount,
+  gradeTask,
   probeOk,
-  reflectionRequired,
   tapOk,
+  taskCode,
+  taskRetryText,
+  tryText,
   templateContext,
   templateTokens,
 } from '../src/education/evaluator';
 import { equatorOnMeridian, meridianPoint, meridianReading, missionTarget, resolveCondition, zenithDec } from '../src/education/geometry';
 import { MissionController, SESSION_KEY, type MissionHost } from '../src/education/mission-controller';
-import type { Mission, Stage, VerifyStage } from '../src/education/mission-types';
+import type { Mission, Stage, TaskStage, VerifyStage } from '../src/education/mission-types';
 import { findMission } from '../src/education/missions';
 import { RunStore, csvSafe, exportFileName, memoryStorage, runsToCsv } from '../src/education/record';
 import { meridianHor, snapToMeridian } from '../src/views/mission-overlay';
@@ -31,7 +33,7 @@ function texts(v: unknown, out: string[] = []): string[] {
   else if (Array.isArray(v)) v.forEach((x) => texts(x, out));
   else if (v && typeof v === 'object') {
     for (const [k, x] of Object.entries(v)) {
-      if (['id', 'kind', 'target', 'view', 'revealView', 'viewAfter', 'diagnosis', 'correct', 'optionalFor', 'input'].includes(k)) continue;
+      if (['id', 'kind', 'target', 'view', 'revealView', 'viewAfter', 'diagnosis', 'correct', 'optionalFor', 'input', 'codes', 'reveals', 'readouts'].includes(k)) continue;
       texts(x, out);
     }
   }
@@ -156,11 +158,20 @@ describe('채점 (엔진 좌표)', () => {
     expect(evaluatePrediction(mission, cond, verify, 100, 'equator')).toEqual(evaluatePrediction(mission, resolveCondition(mission), verify, 100, 'equator'));
   });
 
-  it('고쳐 쓰기: 다름은 언제나, 맞음은 타당한 근거(S)일 때만 선택', () => {
-    expect(reflectionRequired(['S'], 'M2', 'mismatch')).toBe(true);
-    expect(reflectionRequired(['S'], 'S', 'match')).toBe(false);
-    expect(reflectionRequired(['S'], 'G', 'match')).toBe(true);
-    expect(reflectionRequired(['S'], 'W', 'match')).toBe(true);
+  it('고쳐 쓰기(빈칸 고르기): 다 골라야 채점, 틀린 빈칸과 그에 맞춘 안내·유형', () => {
+    const st = stage('reflect-A') as TaskStage;
+    const pick = (blanks: Record<string, string>) => gradeTask(mission, cond, st, { choice: null, blanks, point: null });
+    expect(pick({ eq: 'equator', pv: 'pv' })).toBeNull();
+    const right = pick({ eq: 'equator', pv: 'pv', zen: 'lat', side: 'south' })!;
+    expect(right.ok).toBe(true);
+    expect(right.value).toBe('eq=equator;pv=pv;zen=lat;side=south');
+    const wrong = pick({ eq: 'equator', pv: 'equator', zen: 'colat', side: 'south' })!;
+    expect(wrong.ok).toBe(false);
+    expect(wrong.wrongBlanks).toEqual(['pv', 'zen']);
+    expect(taskCode(st, wrong, null)).toBe('M2');
+    expect(taskRetryText(st, wrong)).toContain('천구의 북반구·남반구');
+    const ctx = templateContext(mission, cond, { A: true, B: false });
+    expect(tryText(st, right.value, (t) => fillTemplate(t, ctx))).toContain('[천구 적도] 기준이고');
   });
 
   it('실험 판정: 적도 교점 ±6°, 천정 적위 ±2°', () => {
@@ -172,11 +183,14 @@ describe('채점 (엔진 좌표)', () => {
     expect(probeOk(cond, 40, 2)).toBe(false);
   });
 
-  it('직접 쓴 글자만 센다 (시작 문장·빈칸 제외)', () => {
-    const starters = ['적위의 +/−는 ___ 기준이고, 하늘의 남북은 ___ 기준이에요.'];
-    expect(ownCharCount('적위의 +/−는 ___ 기준이고, 하늘의 남북은 ___ 기준이에요.', starters)).toBeLessThan(3);
-    expect(ownCharCount('적위의 +/−는 천구 적도 기준이고, 하늘의 남북은 동천정서선 기준이에요.', starters)).toBeGreaterThanOrEqual(8);
-    expect(ownCharCount('왜냐하면 …', [])).toBe(4);
+  it('학생이 글을 쓰는 칸이 없다 (예측·문항·결론 모두 고르기)', () => {
+    const p = stage('predict-A') as unknown as Record<string, unknown>;
+    expect(p.explain).toBeUndefined();
+    expect(mission.stages.some((s) => (s.kind as string) === 'reflect')).toBe(false);
+    const c = stage('conclude') as Extract<Stage, { kind: 'conclude' }>;
+    expect(c.evidence.options.length).toBeGreaterThanOrEqual(3);
+    expect(c.evidence.correct.every((id) => c.evidence.options.some((o) => o.id === id))).toBe(true);
+    expect(JSON.stringify(mission)).not.toMatch(/"(starters|placeholder|minChars)"/);
   });
 });
 
@@ -343,7 +357,7 @@ describe('미션 컨트롤러', () => {
     c.begin('홍길동');
     expect(c.submitPrediction()).toBe(false);
     c.placeMarker(90);
-    c.setPrediction({ basis: 'sign', text: '적위가 양수라서 북쪽' });
+    c.setPrediction({ basis: 'sign' });
     expect(c.predictionMissing()).toContain('천정에서 조금 더 떨어진 곳에 표시해 주세요.');
     c.placeMarker(120);
     c.placeMarker(130);
@@ -365,7 +379,8 @@ describe('미션 컨트롤러', () => {
     const r = c.run!;
     expect(r.status).toBe('completed');
     expect(r.result!.verdict).toBe('mismatch');
-    expect(r.reflection.required).toBe(true);
+    expect(r.tasks!['reflect-A']).toMatchObject({ done: true, ok: true });
+    expect(r.conclusion.attempts[0].evidence).toBe('starA');
     expect(r.experiment.steps['find-equator'].ok).toBe(true);
     expect(r.experiment.steps['zenith-probe'].answers).toEqual([38]);
     expect(r.experiment.steps['dec-arc'].ok).toBe(true);
@@ -378,9 +393,15 @@ describe('미션 컨트롤러', () => {
     expect(csv.split('\r\n').filter(Boolean)).toHaveLength(2);
     expect(csv).toContain('북쪽');
     expect(csv).toContain('적위의 부호(+)를 보고 정했어요');
+    expect(csv).toContain('고쳐 쓰기_첫 답');
+    expect(csv).toContain('[천구 적도] 기준이고');
+    expect(csv).toContain('결론_첫 근거');
+    expect(csv).toContain('별 A는 적위가 +16.5°(양수)인데');
+    expect(csv).not.toContain('예전 판');
     // 학생이 쓴 글이 =로 시작해도 수식으로 실행되지 않는다
     const evil = { ...r, learner: '=1+1', reflection: { ...r.reflection, text: '=cmd|"/c calc"!A1' } };
     const csv2 = runsToCsv(mission, [evil]);
+    expect(csv2).toContain('고친 생각(예전 판)');
     expect(csv2).toContain(`'=1+1,`);
     expect(csv2).toContain(`"'=cmd|""/c calc""!A1"`);
   });
@@ -389,14 +410,59 @@ describe('미션 컨트롤러', () => {
     const c = new MissionController(fakeHost(), memoryStorage(), memoryStorage());
     c.enter('coord-01');
     c.debugJump('conclude', 60);
-    c.setConclusion({ option: 'yes', text: '적위가 양수면 북쪽이라고 생각해요' });
+    c.setConclusion({ option: 'yes' });
+    expect(c.conclusionReady()).toBe(false);
+    c.setConclusion({ evidence: 'hemisphere' });
+    expect(c.run!.conclusion.text).toContain('천구 적도보다 북쪽');
     c.submitConclusion();
     expect(c.run!.conclusion.done).toBe(false);
     expect(c.run!.conclusion.option).toBeNull();
-    c.setConclusion({ option: 'unsure' });
+    expect(c.run!.conclusion.evidence).toBeNull();
+    c.setConclusion({ option: 'unsure', evidence: 'starA' });
     c.submitConclusion();
     expect(c.run!.conclusion.done).toBe(true);
     expect(c.run!.conclusion.attempts.map((a) => a.correct)).toEqual([false, false]);
+  });
+
+  it('결론: 답은 맞고 근거만 틀리면 답은 두고 근거만 다시 고른다', () => {
+    const c = new MissionController(fakeHost(), memoryStorage(), memoryStorage());
+    c.enter('coord-01');
+    c.debugJump('conclude', 60);
+    c.setConclusion({ option: 'no', evidence: 'starB' });
+    c.submitConclusion();
+    expect(c.run!.conclusion.option).toBe('no');
+    expect(c.run!.conclusion.evidence).toBeNull();
+    c.setConclusion({ evidence: 'starA' });
+    c.submitConclusion();
+    expect(c.run!.conclusion.done).toBe(true);
+    expect(c.run!.conclusion.attempts.map((a) => a.correct)).toEqual([false, true]);
+  });
+
+  it('문항: 다 골라야 내고, 틀리면 한 번 더, 첫 답으로 유형을 정한다', () => {
+    const c = new MissionController(fakeHost(), memoryStorage(), memoryStorage());
+    c.enter('coord-01');
+    c.debugJump('reflect-A', 130);
+    expect(c.stage!.id).toBe('reflect-A');
+    expect(c.taskMissing()).toEqual(['빈칸을 모두 골라 주세요.']);
+    expect(c.submitTask()).toBeNull();
+    for (const [id, v] of Object.entries({ eq: 'equator', pv: 'pv', zen: 'lat', side: 'north' })) c.setTaskDraft({ blank: [id, v] });
+    const g = c.submitTask()!;
+    expect(g.ok).toBe(false);
+    expect(g.wrongBlanks).toEqual(['side']);
+    const rec = c.taskRecord()!;
+    expect(rec.done).toBe(false);
+    expect(rec.code).toBe('M1');
+    c.next();
+    expect(c.stage!.id).toBe('reflect-A');
+    c.setTaskDraft({ blank: ['side', 'south'] });
+    expect(c.submitTask()!.ok).toBe(true);
+    expect(rec.done).toBe(true);
+    expect(rec.tries.map((t) => t.ok)).toEqual([false, true]);
+    expect(rec.code).toBe('M1');
+    c.setTaskDraft({ blank: ['side', 'north'] });
+    expect(rec.draft.blanks.side).toBe('south');
+    c.next();
+    expect(c.stage!.id).toBe('transfer-B');
   });
 
   it('제출 전에 나가면 횟수가 남고, 같은 이름으로 이어서 할 수 있다', () => {
@@ -515,7 +581,7 @@ describe('기록 파일', () => {
 
   it('미션 JSON 형식', () => {
     const m: Mission = mission;
-    expect(m.stages.map((s) => s.kind)).toEqual(['intro', 'predict', 'experiment', 'verify', 'reflect', 'transfer', 'conclude', 'record']);
+    expect(m.stages.map((s) => s.kind)).toEqual(['intro', 'predict', 'experiment', 'verify', 'task', 'transfer', 'conclude', 'record']);
     expect(meridianPoint(90)[2]).toBeCloseTo(1);
   });
 });

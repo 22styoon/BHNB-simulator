@@ -13,7 +13,15 @@ export interface ActivityGroup {
 }
 
 export const ACTIVITY_GROUPS: ActivityGroup[] = [
-  { label: '미션', items: [{ id: 'mission/coord-01', label: '좌표계 미션 1 · 적위와 북쪽 하늘' }] },
+  {
+    label: '미션',
+    items: [
+      { id: 'mission/coord-01', label: '좌표계 미션 1 · 적위와 북쪽 하늘' },
+      { id: 'mission/coord-02', label: '좌표계 미션 2 · 좌표로 별 놓기' },
+      { id: 'mission/coord-03', label: '좌표계 미션 3 · 관측 기록 고치기' },
+      { id: 'mission/diurnal-01', label: '일주 운동 미션 1 · 지지 않는 별' },
+    ],
+  },
   {
     label: 'A 천문 현상',
     items: [

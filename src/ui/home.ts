@@ -50,7 +50,12 @@ const SECTIONS: Record<string, { title: string; lead: string }> = {
   'C 천체 사진': { title: '천체 사진', lead: '계획부터 측정까지 차례로 이어져요' },
   'D 모형 실험': { title: '모형 실험', lead: '조건을 바꿔 가며 까닭을 찾아요' },
 };
-const MISSION_ASK: Record<string, string> = { 'mission/coord-01': '적위가 양수인 별은 꼭 북쪽 하늘에 있을까?' };
+const MISSION_ASK: Record<string, string> = {
+  'mission/coord-01': '적위가 양수인 별은 꼭 북쪽 하늘에 있을까?',
+  'mission/coord-02': '좌표만 보고 별을 찾을 수 있을까?',
+  'mission/coord-03': '이 관측 기록, 어디가 틀렸을까?',
+  'mission/diurnal-01': '모든 별은 뜨고 질까?',
+};
 
 export function setupHome(dialog: HTMLDialogElement, host: HomeHost): Home {
   let first = false;

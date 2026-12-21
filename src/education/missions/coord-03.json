@@ -1,0 +1,232 @@
+{
+  "schemaVersion": 1,
+  "id": "coord-03",
+  "version": "1.0.0",
+  "title": "이 관측 기록, 어디가 틀렸을까?",
+  "unit": "좌표계 미션 3 · 기준선 구별",
+  "goal": "지평 좌표(고도)와 적도 좌표(적경·적위)의 기준선을 구별하여, 좌표를 잘못 해석한 관측 기록을 바르게 고칠 수 있다.",
+  "minutes": 15,
+  "conditions": { "location": { "id": "seoul", "name": "서울", "lat": 37.57, "lon": 126.98, "tz": 9 }, "timeUtc": "2027-01-15T11:03:00Z", "sphereView": [320, 25], "sphereZoom": 1 },
+  "definitions": [
+    { "term": "고도", "text": "지평선에서 천정 쪽으로 잰 각" },
+    { "term": "적위", "text": "천구 적도에서 천구 북극 쪽은 +, 천구 남극 쪽은 −로 잰 각" },
+    { "term": "적경", "text": "춘분점에서 천구 적도를 따라 동쪽으로 잰 각. 같은 적경의 점을 이으면 천구 북극과 천구 남극을 잇는 반원(적경 선)이 돼요" }
+  ],
+  "targets": {
+    "V": { "kind": "catalog", "hip": 91262, "alias": "베가", "name": "베가", "note": "거문고자리의 밝은 별", "open": true },
+    "C": { "kind": "catalog", "hip": 24608, "alias": "카펠라", "name": "카펠라", "note": "마차부자리의 밝은 별", "open": true },
+    "R": { "kind": "catalog", "hip": 24436, "alias": "리겔", "name": "리겔", "note": "오리온자리의 밝은 별", "open": true }
+  },
+  "stages": [
+    {
+      "id": "intro",
+      "kind": "intro",
+      "label": "시작",
+      "view": { "stars": "all", "targets": [], "select": null, "arcs": "none", "tint": "none", "hover": "none", "pointer": "none", "revealNames": [], "bodies": false, "starNames": false, "resetView": true },
+      "title": "이 관측 기록, 어디가 틀렸을까?",
+      "lead": "친구가 관측 노트에 두 가지를 적었어요. 천구 모형에서 좌표를 직접 확인하고, 틀린 곳을 찾아 바르게 고쳐 봐요.",
+      "facts": [
+        { "label": "관측 장소", "value": "{site.name} · {site.latText}" },
+        { "label": "관측 시각", "value": "{condition.localTime} · 바꿀 수 없어요" },
+        { "label": "기록 ①", "value": "베가는 지금 고도가 0°이니까 천구 적도 위에 있다." },
+        { "label": "기록 ②", "value": "카펠라와 리겔은 적경이 거의 같으니 하늘에서 거의 같은 곳에 보인다." }
+      ],
+      "howTo": ["천구 모형을 끌면 모형을 보는 방향만 바뀌어요. 관찰자가 서 있는 땅과 하늘은 그대로예요.", "초록 원은 지평선, 하늘색 원은 천구 적도예요. 노란 고리가 있는 별이 지금 확인할 별이고, 별 위에 마우스를 올리면 좌표가 보여요.", "이 미션에서는 관측 시각을 멈춰 두었어요. 그래서 별의 위치가 바뀌지 않아요."]
+    },
+    {
+      "id": "claim-1",
+      "kind": "task",
+      "label": "기록 ①",
+      "step": "기록 ①",
+      "view": {
+        "stars": "all",
+        "targets": ["V"],
+        "select": "V",
+        "arcs": "both",
+        "tint": "none",
+        "hover": "full",
+        "pointer": "none",
+        "revealNames": ["V"],
+        "bodies": false,
+        "starNames": false,
+        "resetView": true
+      },
+      "prompt": "기록 ①: ‘베가는 지금 고도가 0°이니까 천구 적도 위에 있다.’ 천구에서 베가의 고도와 적위를 확인하고, 이 기록이 맞는지 고르세요.",
+      "facts": [{ "label": "베가의 고도", "value": "{V.alt}" }, { "label": "베가의 적위", "value": "{V.dec}" }],
+      "hint": "노란 고리가 있는 별이 베가예요. 고도는 지평선에서부터, 적위는 천구 적도에서부터 잰 호로 보여요.",
+      "answer": {
+        "kind": "choice",
+        "options": [
+          { "id": "sameZero", "text": "맞다. 고도가 0°이면 적위도 0°이다." },
+          { "id": "differ", "text": "틀리다. 고도 0°는 지평선 위라는 뜻이고, 베가의 적위는 0°가 아니다." },
+          { "id": "below", "text": "틀리다. 베가는 지금 지평선보다 한참 아래에 있다." },
+          { "id": "sameCircle", "text": "맞다. 지평선과 천구 적도는 같은 원이다." }
+        ],
+        "correct": "differ"
+      },
+      "maxTries": 2,
+      "feedback": {
+        "correct": "맞아요. 고도는 지평선에서부터, 적위는 천구 적도에서부터 재요. 베가는 지평선 위에 있지만 적위는 {V.dec}예요.",
+        "wrong": { "sameZero": "고도와 적위는 재는 기준선이 달라요. 천구에서 베가의 적위를 다시 확인해 보세요.", "below": "베가의 고도를 다시 확인해 보세요. 고도 0°는 지평선 바로 위예요.", "sameCircle": "초록 원(지평선)과 하늘색 원(천구 적도)을 비교해 보세요. 두 원은 기울기가 달라요." },
+        "retry": "다시 골라 보세요.",
+        "final": "베가는 고도 0°, 곧 지평선 위에 있지만 적위는 {V.dec}예요. 지평선과 천구 적도는 다른 원이라서 기록 ①은 틀렸어요."
+      },
+      "codes": { "sameZero": "H1", "sameCircle": "H1" },
+      "next": "다음"
+    },
+    {
+      "id": "fix-1",
+      "kind": "task",
+      "label": "고쳐 쓰기 ①",
+      "step": "기록 ①",
+      "view": {
+        "stars": "all",
+        "targets": ["V"],
+        "select": "V",
+        "arcs": "both",
+        "tint": "none",
+        "hover": "full",
+        "pointer": "none",
+        "revealNames": ["V"],
+        "bodies": false,
+        "starNames": false,
+        "resetView": false
+      },
+      "prompt": "기록 ①을 바르게 고쳐 봐요. 빈칸을 골라 문장을 완성하세요.",
+      "answer": {
+        "kind": "blanks",
+        "sentence": "고도는 [[alt]]에서부터, 적위는 [[dec]]에서부터 재요. 지평선과 천구 적도는 [[meet]]에서만 만나요. 그래서 {V.azKo}쪽에서 고도가 0°인 베가는 [[where]] 위에 있어요.",
+        "blanks": {
+          "alt": { "options": [{ "id": "horizon", "text": "지평선" }, { "id": "equator", "text": "천구 적도" }, { "id": "zenith", "text": "천정" }], "correct": "horizon" },
+          "dec": { "options": [{ "id": "equator", "text": "천구 적도" }, { "id": "horizon", "text": "지평선" }, { "id": "meridian", "text": "자오선" }], "correct": "equator" },
+          "meet": { "options": [{ "id": "ew", "text": "동점과 서점" }, { "id": "ns", "text": "남점과 북점" }, { "id": "zenith", "text": "천정" }], "correct": "ew" },
+          "where": { "options": [{ "id": "horizon", "text": "지평선" }, { "id": "equator", "text": "천구 적도" }, { "id": "both", "text": "지평선과 천구 적도 둘 다" }], "correct": "horizon" }
+        }
+      },
+      "maxTries": 2,
+      "feedback": {
+        "correct": "맞아요. 기록 ①은 ‘베가는 지금 고도가 0°이니까 지평선 위에 있다.’로 고쳐야 해요.",
+        "wrong": {
+          "alt:equator": "천구 적도에서부터 재는 것은 적위예요. 고도 0°는 어디일까요?",
+          "alt:zenith": "천정은 고도 90°인 곳이에요. 고도 0°는 어디일까요?",
+          "dec:horizon": "지평선에서부터 재는 것은 고도예요. 적위 0°인 원은 어디일까요?",
+          "dec:meridian": "자오선은 남점–천정–북점을 잇는 선이에요. 적위 0°인 원은 어디일까요?",
+          "meet:ns": "남점과 북점에서 지평선과 만나는 것은 자오선이에요. 하늘색 원(천구 적도)이 초록 원(지평선)과 만나는 곳을 찾아보세요.",
+          "meet:zenith": "천정은 지평선 위의 점이 아니에요. 하늘색 원(천구 적도)이 초록 원(지평선)과 만나는 곳을 찾아보세요.",
+          "where:equator": "베가는 {V.azKo}쪽에 있어요. 천구 적도가 지평선과 만나는 동점·서점이 아니에요.",
+          "where:both": "두 원이 함께 있는 곳은 동점과 서점뿐이에요. 베가는 {V.azKo}쪽에 있어요."
+        },
+        "retry": "테두리가 붉은 빈칸을 다시 골라 보세요.",
+        "final": "고도는 지평선, 적위는 천구 적도에서부터 재요. 두 원은 동점과 서점에서만 만나니, {V.azKo}쪽 지평선에 있는 베가는 천구 적도 위에 있지 않아요."
+      },
+      "codes": { "alt:equator": "H1", "dec:horizon": "H1", "where:equator": "H1", "where:both": "H2", "meet:ns": "H2", "meet:zenith": "H2" },
+      "next": "다음"
+    },
+    {
+      "id": "claim-2",
+      "kind": "task",
+      "label": "기록 ②",
+      "step": "기록 ②",
+      "view": {
+        "stars": "all",
+        "targets": ["C", "R"],
+        "select": null,
+        "arcs": "none",
+        "tint": "none",
+        "hover": "full",
+        "pointer": "none",
+        "revealNames": ["C", "R"],
+        "bodies": false,
+        "starNames": false,
+        "resetView": true,
+        "marks": ["C", "R"],
+        "circles": [{ "kind": "ra", "deg": 79, "label": "적경 약 5h 16m" }],
+        "look": [60, 30]
+      },
+      "prompt": "기록 ②: ‘카펠라와 리겔은 적경이 거의 같으니 하늘에서 거의 같은 곳에 보인다.’ 천구에서 두 별을 찾아 확인하고, 이 기록이 맞는지 고르세요.",
+      "facts": [{ "label": "카펠라", "value": "적경 {C.ra}, 적위 {C.dec}" }, { "label": "리겔", "value": "적경 {R.ra}, 적위 {R.dec}" }],
+      "hint": "주황 선은 적경이 약 5h 16m인 적경 선이에요. 두 별이 이 선의 어디에 있는지 보세요.",
+      "answer": {
+        "kind": "choice",
+        "options": [
+          { "id": "same", "text": "맞다. 적경이 같으면 하늘에서 같은 곳에 보인다." },
+          { "id": "line", "text": "틀리다. 적경이 같으면 같은 적경 선 위에 있을 뿐이고, 적위가 다르면 서로 떨어져 있다." },
+          { "id": "opposite", "text": "틀리다. 적경이 같은 두 별은 서로 반대쪽 하늘에 있다." },
+          { "id": "sameAlt", "text": "맞다. 적경이 같으면 고도도 같다." }
+        ],
+        "correct": "line"
+      },
+      "maxTries": 2,
+      "feedback": {
+        "correct": "맞아요. 두 별은 같은 적경 선 위에 있지만 적위가 {C.dec}와 {R.dec}로 달라서 서로 떨어져 있어요.",
+        "wrong": { "same": "천구에서 두 별을 찾아보세요. 정말 같은 곳에 있나요?", "opposite": "두 별은 같은 적경 선(주황 선) 위에 있어요. 서로 반대쪽이 아니에요.", "sameAlt": "두 별의 고도를 확인해 보세요. 고도는 지평선에서부터 재는 값이라 적경과는 기준이 달라요." },
+        "retry": "다시 골라 보세요.",
+        "final": "카펠라와 리겔은 같은 적경 선 위에 있지만 적위가 달라 서로 떨어져 있어요. 적경만으로는 자리가 하나로 정해지지 않아요."
+      },
+      "codes": { "same": "R1", "sameAlt": "R2" },
+      "next": "다음"
+    },
+    {
+      "id": "sep-2",
+      "kind": "task",
+      "label": "얼마나 떨어졌나",
+      "step": "기록 ②",
+      "view": {
+        "stars": "all",
+        "targets": ["C", "R"],
+        "select": null,
+        "arcs": "none",
+        "tint": "none",
+        "hover": "full",
+        "pointer": "none",
+        "revealNames": ["C", "R"],
+        "bodies": false,
+        "starNames": false,
+        "resetView": false,
+        "marks": ["C", "R"],
+        "circles": [{ "kind": "ra", "deg": 79, "label": "적경 약 5h 16m" }],
+        "look": [60, 30]
+      },
+      "prompt": "카펠라와 리겔은 같은 적경 선 위에 있어요. 두 별 사이는 대략 몇 도일까요?",
+      "facts": [{ "label": "카펠라의 적위", "value": "{C.dec}" }, { "label": "리겔의 적위", "value": "{R.dec}" }],
+      "answer": {
+        "kind": "choice",
+        "options": [{ "id": "ra", "text": "약 1° (적경의 차이)" }, { "id": "dec", "text": "약 54° (적위 46°와 −8° 사이)" }, { "id": "diff", "text": "약 38° (46°에서 8°를 뺀 값)" }, { "id": "right", "text": "약 90°" }],
+        "correct": "dec"
+      },
+      "maxTries": 2,
+      "feedback": {
+        "correct": "맞아요. 같은 적경 선 위에서는 적위의 차이만큼 떨어져 있어요. {C.dec} − ({R.dec}) ≈ 54°예요.",
+        "wrong": { "ra": "적경의 차이는 아주 작지만, 두 별은 같은 적경 선을 따라 적위만큼 떨어져 있어요.", "diff": "리겔의 적위는 −예요. 천구 적도를 사이에 두고 서로 반대쪽에 있으니 두 각을 더해야 해요.", "right": "적위의 차이를 계산해 보세요. 리겔의 적위가 −라는 것에 주의하세요." },
+        "retry": "다시 골라 보세요.",
+        "final": "두 별 사이는 적위의 차이, 약 54°예요. {C.dec}에서 천구 적도(0°)를 넘어 {R.dec}까지 재요."
+      },
+      "explain": ["카펠라는 천구 적도보다 북쪽으로 {C.decAbs}, 리겔은 남쪽으로 {R.decAbs} 떨어져 있어요.", "같은 적경 선 위에서 두 별 사이의 각은 두 거리를 더한 값, 약 54°예요."],
+      "codes": { "diff": "R3" },
+      "next": "다음"
+    },
+    {
+      "id": "record",
+      "kind": "record",
+      "label": "기록",
+      "view": {
+        "stars": "all",
+        "targets": ["V", "C", "R"],
+        "select": null,
+        "arcs": "none",
+        "tint": "none",
+        "hover": "full",
+        "pointer": "pick",
+        "revealNames": ["V", "C", "R"],
+        "bodies": true,
+        "starNames": true,
+        "resetView": false
+      },
+      "title": "나의 미션 기록",
+      "note": "기록은 이 컴퓨터에만 저장돼요. [선생님께 낼 파일 저장]을 눌러 그 파일을 선생님께 내 주세요. 이제 다른 별도 눌러서 두 좌표를 살펴볼 수 있어요.",
+      "classNote": "이제 다른 별도 눌러서 두 좌표를 살펴볼 수 있어요."
+    }
+  ],
+  "leakWords": { "V": [], "C": [], "R": [] },
+  "forbiddenWords": ["지나고", "지나가", "뜨고", "뜨는", "지고 있", "움직", "남중", "떠오", "저물", "일주"]
+}

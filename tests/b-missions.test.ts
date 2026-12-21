@@ -7,7 +7,7 @@ import {
   type LogEntry, type MissionTarget,
 } from '../src/modules/b-log';
 import {
-  MISSIONS, MISSION_BY_ID, advanceMission, canPredict, currentStep, setPrediction, startMission,
+  MISSIONS, MISSION_BY_ID, advanceMission, canPredict, currentStep, reasonLabel, revisionText, setPrediction, setRevision, startMission,
   type MissionId, type MissionProgress,
 } from '../src/modules/b-missions';
 
@@ -33,7 +33,7 @@ const entry = (s: Telescope, target: MissionTarget, timeMs = T0) => createLogEnt
 
 function predicted(id: MissionId, choice: string, logLength = 0): MissionProgress {
   const p = startMission(id);
-  expect(setPrediction(MISSION_BY_ID.get(id)!, p, choice, '이렇게 생각했습니다', logLength)).toBe(true);
+  expect(setPrediction(MISSION_BY_ID.get(id)!, p, choice, 'guess', logLength)).toBe(true);
   return p;
 }
 
@@ -49,26 +49,51 @@ describe('관측 과제 정의', () => {
       expect(m.allowed.length).toBeGreaterThan(0);
       expect(m.record.length).toBeGreaterThan(0);
       expect(m.feedback.correct && m.feedback.incorrect).toBeTruthy();
+      // 근거와 '무엇이 달랐나'도 고른다 (글로 쓰는 칸 없음)
+      expect(m.prediction.reasons.length).toBeGreaterThanOrEqual(3);
+      expect(new Set(m.prediction.reasons.map((c) => c.id)).size).toBe(m.prediction.reasons.length);
+      expect(m.revise.choices.map((c) => c.id)).toContain(m.revise.correct);
+      expect(m.revise.choices.length).toBeGreaterThanOrEqual(3);
       if (m.initial.preset) expect(TELESCOPE_PRESETS.some((p) => p.id === m.initial.preset)).toBe(true);
       if (m.initial.eyepiece) expect(EYEPIECE_KIT.some((e) => e.id === m.initial.eyepiece)).toBe(true);
       expect(m.initial.target).toMatch(/^(pair|field|hip\d+|Sun|Moon|Mercury|Venus|Mars|Jupiter|Saturn)$/);
     }
   });
 
-  it('예측(선택지 + 한 줄 근거)을 정하기 전에는 실험 단계가 열리지 않는다', () => {
+  it('예측(선택지 + 고른 근거)을 정하기 전에는 실험 단계가 열리지 않는다', () => {
     const def = MISSION_BY_ID.get('b1')!;
     const p = startMission('b1');
     expect(currentStep(def, p)).toBeNull();
     expect(advanceMission(def, p, ctx(scope({ aperture: 60 }), pair()))).toBe(false);
     expect(p.done).toEqual({});
-    expect(canPredict(def, 'large', ' ')).toBe(false);
-    expect(canPredict(def, 'nope', '근거가 있습니다')).toBe(false);
+    expect(canPredict(def, 'large', '')).toBe(false);
+    expect(canPredict(def, 'large', '구경이 크면 회절 무늬가 작다')).toBe(false); // 글은 근거가 아니다
+    expect(canPredict(def, 'nope', 'aperture')).toBe(false);
     expect(setPrediction(def, p, 'large', '', 0)).toBe(false);
-    expect(setPrediction(def, p, 'large', '  구경이 크면 회절 무늬가 작다  ', 3)).toBe(true);
-    expect(p.prediction).toEqual({ choice: 'large', reason: '구경이 크면 회절 무늬가 작다' });
+    expect(setPrediction(def, p, 'large', 'aperture', 3)).toBe(true);
+    expect(p.prediction).toEqual({ choice: 'large', reason: 'aperture' });
+    expect(reasonLabel(def, 'aperture')).toContain('구경이 크면');
     expect(p.logStart).toBe(3);
-    expect(setPrediction(def, p, 'small', '다시 고르기', 0)).toBe(false); // 한 번 정하면 바꾸지 않는다
+    expect(setPrediction(def, p, 'small', 'guess', 0)).toBe(false); // 한 번 정하면 바꾸지 않는다
     expect(currentStep(def, p)?.id).toBe('small');
+  });
+});
+
+describe('무엇이 달랐나 고르기', () => {
+  it('결과가 예측과 다를 때만, 한 번 고른다. 바른 까닭이 아니면 기록에 바른 까닭을 붙인다', () => {
+    const def = MISSION_BY_ID.get('b1')!;
+    const p = predicted('b1', 'small');
+    expect(setRevision(def, p, 'airy')).toBeNull(); // 결과 전
+    p.result = { actual: '', actualChoice: 'large', matchesPrediction: false };
+    expect(setRevision(def, p, '아무 글')).toBeNull();
+    expect(setRevision(def, p, 'bright')).toBe(false);
+    expect(setRevision(def, p, 'airy')).toBeNull(); // 한 번만
+    expect(p.revision).toBe('bright');
+    expect(revisionText(def, 'bright')).toContain('(바른 까닭: 구경이 클수록 별상');
+    expect(revisionText(def, 'airy')).not.toContain('바른 까닭');
+    const same = predicted('b1', 'large');
+    same.result = { actual: '', actualChoice: 'large', matchesPrediction: true };
+    expect(setRevision(def, same, 'airy')).toBeNull();
   });
 });
 
