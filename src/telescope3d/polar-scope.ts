@@ -111,8 +111,8 @@ export class PolarScope {
     }).join('');
     const stars = sky.stars.map((s) => `<circle ${at(s)} r="${n(Math.max(0.55, 2.7 - 0.36 * s.mag))}" fill="${bvToColor(s.bv)}"/>`).join('');
     const ok = sky.error < ALIGNED;
-    this.view.setAttribute('aria-label', ok ? '북극성이 작은 동그라미 안에 있습니다.'
-      : inside(sky.polaris) ? `북극성이 작은 동그라미에서 ${sky.error.toFixed(1)}도 떨어져 있습니다.` : '북극성이 시야에 보이지 않습니다.');
+    this.view.setAttribute('aria-label', ok ? '북극성이 작은 동그라미 안에 있어요.'
+      : inside(sky.polaris) ? `북극성이 작은 동그라미에서 ${sky.error.toFixed(1)}도 떨어져 있어요.` : '북극성이 시야에 보이지 않아요.');
     const rim = RIM.map(({ text, x, y }) => `<text class="side" x="${x * 110}" y="${n(y < 0 ? -105 : y > 0 ? 104.5 + size * 0.85 : size * 0.36)}">${text}</text>`).join('');
     this.view.innerHTML = `<svg viewBox="${-BOX / 2} ${-BOX / 2} ${BOX} ${BOX}" font-size="${n(size)}" aria-hidden="true">
       <defs><clipPath id="t3d-scope-field"><circle r="100"/></clipPath></defs>

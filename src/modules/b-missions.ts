@@ -104,11 +104,11 @@ const at60 = (aperture: number) => near(aperture, 60, 2);
 const at200 = (aperture: number) => near(aperture, 200, 5);
 const b1: MissionDef = {
   id: 'b1', title: '구경과 분해능', module: 'B',
-  goal: '구경이 클수록 가까운 두 별을 나누어 볼 수 있음을 확인합니다.',
+  goal: '구경을 바꾸면 가까운 두 별이 어떻게 보이는지 알아봐요.',
   initial: { target: 'pair', separation: 2.5, scope: { design: 'kepler', aperture: 60, focal: 800, objective: 'achromat', seeing: 1.5 }, eyepiece: 'e10', barlow: 1 },
   allowed: ['구경', '관측 기록'],
   prediction: {
-    question: '두 별 사이가 2.5″인 이중성을 구경 60 mm와 200 mm 망원경으로 봅니다. 어느 쪽에서 두 별로 보일까요?',
+    question: '두 별 사이가 2.5″인 이중성을 구경 60 mm와 200 mm 망원경으로 봐요. 어느 쪽에서 두 별로 보일까요?',
     choices: [
       { id: 'small', label: '60 mm에서만' }, { id: 'large', label: '200 mm에서만' },
       { id: 'both', label: '둘 다' }, { id: 'none', label: '둘 다 한 덩어리' },
@@ -130,11 +130,11 @@ const b1: MissionDef = {
     correct: 'airy',
   },
   steps: [
-    { id: 'small', instruction: '모의 이중성(2.5″)을 구경 60 mm로 봅니다.', hint: "'구경 60 mm' 버튼을 누르거나 직접 조절에서 구경을 60 mm로 맞추세요.",
+    { id: 'small', instruction: '모의 이중성(2.5″)을 구경 60 mm로 보세요.', hint: "'구경 60 mm' 버튼을 누르거나 직접 조절에서 구경을 60 mm로 맞추세요.",
       check: (c) => isPair25(c.target) && at60(c.scope.aperture) },
-    { id: 'large', instruction: '같은 이중성을 구경 200 mm로 봅니다.', hint: "'200 mm' 버튼을 누르세요. 확대 창의 밝기 분포도 비교하세요.",
+    { id: 'large', instruction: '같은 이중성을 구경 200 mm로 보세요.', hint: "'200 mm' 버튼을 누르세요. 확대 창의 밝기 분포도 비교하세요.",
       check: (c) => isPair25(c.target) && at200(c.scope.aperture) },
-    { id: 'record', instruction: '60 mm와 200 mm에서 각각 관측 기록을 남깁니다.', hint: "구경을 바꿀 때마다 위쪽의 '관측 기록'을 누르세요.",
+    { id: 'record', instruction: '60 mm와 200 mm에서 각각 관측 기록을 남기세요.', hint: "구경을 바꿀 때마다 위쪽의 '관측 기록'을 누르세요.",
       check: (c) => pairLogs(c.log).some((e) => at60(e.aperture)) && pairLogs(c.log).some((e) => at200(e.aperture)) },
   ],
   verify({ done, log, prediction }) {
@@ -151,8 +151,8 @@ const b1: MissionDef = {
     };
   },
   feedback: {
-    correct: '구경이 클수록 별상(에어리 원반)이 작아져서 가까운 두 별을 나눌 수 있습니다. 회절 한계는 구경에 반비례합니다.',
-    incorrect: '분리 기준(회절 한계와 시상을 합친 값)이 두 별 사이보다 작아야 두 별로 보입니다. 두 구경의 분리 기준을 비교해 보세요.',
+    correct: '구경이 클수록 별상(에어리 원반)이 작아져서 가까운 두 별을 나눌 수 있어요. 회절 한계는 구경에 반비례해요.',
+    incorrect: '분리 기준(회절 한계와 시상을 합친 값)이 두 별 사이보다 작아야 두 별로 보여요. 두 구경의 분리 기준을 비교해 보세요.',
   },
   record: ['구경', '배율', '분리 기준', '두 별로 보임'],
 };
@@ -163,7 +163,7 @@ const poorNight = (c: MissionContext) => at200(c.scope.aperture) && near(c.scope
 const apparentSize = (o: Optics) => o.blur * o.magnification / 60;
 const b2: MissionDef = {
   id: 'b2', title: '시상과 빈 배율', module: 'B',
-  goal: '대기가 흔들리는 밤에는 배율을 높여도 더 작은 것을 볼 수 없음을 확인합니다.',
+  goal: '대기가 흔들리는 밤에 배율을 높이면 무엇이 달라지는지 알아봐요.',
   initial: { target: 'hip36850', preset: 'dob200', scope: { seeing: 4 }, eyepiece: 'e10', barlow: 1 },
   allowed: ['접안렌즈', '바로 렌즈', '시상'],
   prediction: {
@@ -190,17 +190,17 @@ const b2: MissionDef = {
     correct: 'seeing',
   },
   steps: [
-    { id: 'setup', instruction: '구경 200 mm, 시상 4″로 맞춥니다.', hint: "'돕소니안 200 mm'를 고르고 시상 슬라이더를 4″로 옮기세요.",
+    { id: 'setup', instruction: '구경 200 mm, 시상 4″로 맞추세요.', hint: "'돕소니안 200 mm'를 고르고 시상 막대를 4″로 옮기세요.",
       check: poorNight },
-    { id: 'over', instruction: '배율을 400×보다 높여 봅니다. 빈 배율 경고를 확인하세요.', hint: '4 mm 접안렌즈에 바로 렌즈 2×를 함께 쓰면 600×입니다.',
+    { id: 'over', instruction: '배율을 400×보다 높여 보세요. 빈 배율 경고를 확인하세요.', hint: '4 mm 접안렌즈에 바로 렌즈 2×를 함께 쓰면 600×예요.',
       check: (c) => poorNight(c) && c.optics.magnification > 2 * c.scope.aperture },
-    { id: 'lower', instruction: '배율을 400× 아래로 낮춰 다시 봅니다. 분리 기준과 사출동공을 비교하세요.', hint: '10 mm나 15 mm 접안렌즈를 바로 렌즈 없이 써 보세요.',
+    { id: 'lower', instruction: '배율을 400× 아래로 낮춰 다시 보세요. 분리 기준과 사출동공을 비교하세요.', hint: '10 mm나 15 mm 접안렌즈를 바로 렌즈 없이 써 보세요.',
       check: (c) => poorNight(c) && c.optics.magnification <= 2 * c.scope.aperture
         && 60 / c.optics.magnification <= Math.hypot(c.optics.rayleigh, c.scope.seeing) },
   ],
   verify({ done, prediction }) {
     const hi = done.over?.optics, lo = done.lower?.optics;
-    if (!hi || !lo) return { actual: '단계를 모두 마치지 않았습니다.', actualChoice: '', matchesPrediction: false };
+    if (!hi || !lo) return { actual: '단계를 모두 마치지 않았어요.', actualChoice: '', matchesPrediction: false };
     const better = hi.resolution < lo.resolution - 0.05;
     return {
       actualChoice: better ? 'better' : 'worse',
@@ -210,8 +210,8 @@ const b2: MissionDef = {
     };
   },
   feedback: {
-    correct: '대기가 별빛을 흔들어 시상보다 작은 간격은 배율을 높여도 보이지 않습니다. 높은 배율은 흐릿한 상을 크게 키우고 어둡게 만들 뿐입니다(빈 배율).',
-    incorrect: '배율을 높여도 분리 기준은 시상(4″) 때문에 그대로였습니다. 사출동공이 작아져 상은 더 어둡고, 흐린 별상만 커졌습니다.',
+    correct: '대기가 별빛을 흔들어 시상보다 작은 간격은 배율을 높여도 보이지 않아요. 높은 배율은 흐릿한 상을 크게 키우고 어둡게 만들 뿐이에요(빈 배율).',
+    incorrect: '배율을 높여도 분리 기준은 시상(4″) 때문에 그대로였어요. 사출동공이 작아져 상은 더 어둡고, 흐린 별상만 커졌어요.',
   },
   record: ['배율', '시상', '분리 기준', '사출동공'],
 };
@@ -220,7 +220,7 @@ const b2: MissionDef = {
 const pleiades = (t: MissionTarget) => t.hip === PLEIADES_HIP;
 const b3: MissionDef = {
   id: 'b3', title: '실시야와 플레이아데스', module: 'B',
-  goal: '배율과 실시야의 관계를 알고, 넓게 퍼진 성단을 한 시야에 담습니다.',
+  goal: '배율과 실시야의 관계를 알고, 넓게 퍼진 성단을 한 시야에 담아요.',
   initial: { target: 'hip' + PLEIADES_HIP, preset: 'refractor100', eyepiece: 'e10', barlow: 1 },
   allowed: ['접안렌즈', '바로 렌즈'],
   prediction: {
@@ -243,16 +243,16 @@ const b3: MissionDef = {
     correct: 'field',
   },
   steps: [
-    { id: 'target', instruction: '대상을 플레이아데스 성단으로 고릅니다.', hint: "관측 대상 목록의 '성단' 묶음에 있습니다.",
+    { id: 'target', instruction: '대상을 플레이아데스 성단으로 고르세요.', hint: "관측 대상 목록의 '성단' 묶음에 있어요.",
       check: (c) => pleiades(c.target) },
-    { id: 'wide', instruction: '실시야가 1.5° 이상이 되는 접안렌즈를 고릅니다.', hint: '실시야 = 겉보기 시야 ÷ 배율입니다. 아래 수치의 실시야를 보세요.',
+    { id: 'wide', instruction: '실시야가 1.5° 이상이 되는 접안렌즈를 고르세요.', hint: '실시야 = 겉보기 시야 ÷ 배율이에요. 아래 수치의 실시야를 보세요.',
       check: (c) => pleiades(c.target) && c.optics.field >= 1.5 },
-    { id: 'narrow', instruction: '배율을 100× 이상으로 바꿔 시야를 비교합니다.', hint: '짧은 접안렌즈를 고르거나 바로 렌즈를 끼우세요.',
+    { id: 'narrow', instruction: '배율을 100× 이상으로 바꿔 시야를 비교하세요.', hint: '짧은 접안렌즈를 고르거나 바로 렌즈를 끼우세요.',
       check: (c) => pleiades(c.target) && c.optics.magnification >= 100 },
   ],
   verify({ done, prediction }) {
     const w = done.wide?.optics, n = done.narrow?.optics;
-    if (!w || !n) return { actual: '단계를 모두 마치지 않았습니다.', actualChoice: '', matchesPrediction: false };
+    if (!w || !n) return { actual: '단계를 모두 마치지 않았어요.', actualChoice: '', matchesPrediction: false };
     const actualChoice = w.magnification < n.magnification ? 'lower' : 'higher';
     return {
       actualChoice, matchesPrediction: prediction.choice === actualChoice,
@@ -260,8 +260,8 @@ const b3: MissionDef = {
     };
   },
   feedback: {
-    correct: '실시야는 겉보기 시야를 배율로 나눈 값이라 배율이 낮을수록 하늘을 넓게 봅니다. 넓은 성단은 낮은 배율이 알맞습니다.',
-    incorrect: '배율을 높이면 실시야가 좁아져 성단의 일부만 보였습니다. 실시야 = 겉보기 시야 ÷ 배율입니다.',
+    correct: '실시야는 겉보기 시야를 배율로 나눈 값이라 배율이 낮을수록 하늘을 넓게 봐요. 넓은 성단은 낮은 배율이 알맞아요.',
+    incorrect: '배율을 높이면 실시야가 좁아져 성단의 일부만 보였어요. 실시야 = 겉보기 시야 ÷ 배율이에요.',
   },
   record: ['배율', '실시야'],
 };
@@ -274,7 +274,7 @@ const laterLog = (log: LogEntry[]) => {
 };
 const b4: MissionDef = {
   id: 'b4', title: '목성의 위성', module: 'B',
-  goal: '갈릴레이 위성이 목성 둘레를 돌며 몇 시간 만에도 위치가 바뀜을 확인합니다.',
+  goal: '몇 시간 사이에 갈릴레이 위성의 위치가 어떻게 달라지는지 알아봐요.',
   initial: { target: 'Jupiter', preset: 'refractor100', eyepiece: 'e15', barlow: 1 },
   allowed: ['접안렌즈', '시각', '관측 기록'],
   prediction: {
@@ -300,18 +300,18 @@ const b4: MissionDef = {
     correct: 'period',
   },
   steps: [
-    { id: 'target', instruction: '대상을 목성으로 고릅니다.', hint: "관측 대상 목록의 '태양계' 묶음에 있습니다.",
+    { id: 'target', instruction: '대상을 목성으로 고르세요.', hint: "관측 대상 목록의 '태양계' 묶음에 있어요.",
       check: (c) => c.target.body === 'Jupiter' },
-    { id: 'first', instruction: '배율 40× 이상에서 위성 위치를 관측 기록으로 남깁니다.', hint: "15 mm 이하 접안렌즈를 고르고 '관측 기록'을 누르세요.",
+    { id: 'first', instruction: '배율 40× 이상에서 위성 위치를 관측 기록으로 남기세요.', hint: "15 mm 이하 접안렌즈를 고르고 '관측 기록'을 누르세요.",
       check: (c) => jupiterLogs(c.log).length > 0 },
-    { id: 'time', instruction: '아래 시간 막대로 시각을 2시간 이상 옮깁니다.', hint: '시계를 눌러 시각을 입력하거나 재생하세요. 시각이 고정되어 있으면 고정을 푸세요.',
+    { id: 'time', instruction: '아래 시간 막대로 시각을 2시간 이상 옮기세요.', hint: '시계를 눌러 시각을 입력하거나 재생하세요. 시각이 고정돼 있으면 고정을 푸세요.',
       check: (c) => { const first = jupiterLogs(c.log)[0]; return !!first && Math.abs(c.timeMs - first.timeMs) >= 2 * HOUR; } },
-    { id: 'second', instruction: '다시 관측 기록을 남겨 위성 위치를 비교합니다.', hint: '관측 기록 표의 두 줄을 비교하세요. CSV에는 위성 위치가 들어갑니다.',
+    { id: 'second', instruction: '다시 관측 기록을 남겨 위성 위치를 비교하세요.', hint: '관측 기록 표의 두 줄을 비교하세요. CSV에는 위성 위치가 들어가요.',
       check: (c) => !!laterLog(c.log) },
   ],
   verify({ log, prediction }) {
     const a = jupiterLogs(log)[0], b = laterLog(log);
-    if (!a || !b) return { actual: '기록이 두 개 필요합니다.', actualChoice: '', matchesPrediction: false };
+    if (!a || !b) return { actual: '기록이 두 개 필요해요.', actualChoice: '', matchesPrediction: false };
     const before = jupiterMoons(a.timeMs), after = jupiterMoons(b.timeMs);
     const moves = before.map((m, k) => ({ ko: m.ko, d: Math.hypot(after[k].x - m.x, after[k].y - m.y) }));
     const ds = moves.map((m) => m.d);
@@ -325,8 +325,8 @@ const b4: MissionDef = {
   },
   feedback: {
     // 공전 주기: 이오 1.77일, 칼리스토 16.69일(NASA Jupiter Fact Sheet, 위성 궤도 요소)
-    correct: '위성은 목성 둘레를 돌고 있어 위치가 바뀝니다. 목성에 가까운 이오(공전 주기 약 1.8일)가 멀리 있는 칼리스토(약 16.7일)보다 빨리 움직입니다.',
-    incorrect: '기록한 두 시각의 위성 위치를 비교해 보세요. 위성마다 목성에서 떨어진 거리와 공전 주기가 달라 움직인 거리도 다릅니다.',
+    correct: '위성은 목성 둘레를 돌고 있어 위치가 바뀌어요. 목성에 가까운 이오(공전 주기 약 1.8일)가 멀리 있는 칼리스토(약 16.7일)보다 빨리 움직여요.',
+    incorrect: '기록한 두 시각의 위성 위치를 비교해 보세요. 위성마다 목성에서 떨어진 거리와 공전 주기가 달라 움직인 거리도 달라요.',
   },
   record: ['시각', '배율', '갈릴레이 위성 위치'],
 };
@@ -346,7 +346,7 @@ function lowestSplit(entries: LogEntry[]): LogEntry | null {
 const b5Group = (log: LogEntry[]) => B5_DOUBLES.map((id) => doubleLogs(log, id)).filter((g) => g.length);
 const b5: MissionDef = {
   id: 'b5', title: '실제 이중성의 색', module: 'B',
-  goal: '색이 다른 실제 이중성을 나누어 보고, 필요한 배율이 두 별 사이로 정해짐을 확인합니다.',
+  goal: '색이 다른 실제 이중성을 나누어 보고, 필요한 배율이 무엇으로 정해지는지 알아봐요.',
   initial: { target: 'hip95947', preset: 'refractor70', eyepiece: 'e10', barlow: 1 },
   allowed: ['대상', '접안렌즈', '바로 렌즈', '관측 기록'],
   prediction: {
@@ -372,18 +372,18 @@ const b5: MissionDef = {
     correct: 'eye',
   },
   steps: [
-    { id: 'target', instruction: '알비레오나 알마크를 대상으로 고릅니다.', hint: "관측 대상 목록의 '이중성' 묶음에 있습니다. 두 별의 색을 비교하세요.",
+    { id: 'target', instruction: '알비레오나 알마크를 대상으로 고르세요.', hint: "관측 대상 목록의 '이중성' 묶음에 있어요. 두 별의 색을 비교하세요.",
       check: (c) => B5_DOUBLES.includes(c.target.doubleId ?? '') },
-    { id: 'scan', instruction: '접안렌즈를 바꿔 가며 세 가지 이상의 배율에서 관측 기록을 남깁니다.', hint: '배율이 낮을수록 시야가 넓고 별이 밝습니다.',
+    { id: 'scan', instruction: '접안렌즈를 바꿔 가며 세 가지 이상의 배율에서 관측 기록을 남기세요.', hint: '배율이 낮을수록 시야가 넓고 별이 밝아요.',
       check: (c) => b5Group(c.log).some((g) => distinctMags(g) >= 3) },
-    { id: 'lowest', instruction: '두 별로 보이는 가장 낮은 배율을 찾아 기록합니다.', hint: '가장 긴 접안렌즈(32 mm)에 바로 렌즈 없이도 나뉘는지 확인하세요.',
+    { id: 'lowest', instruction: '두 별로 보이는 가장 낮은 배율을 찾아 기록하세요.', hint: '가장 긴 접안렌즈(32 mm)에 바로 렌즈 없이도 나뉘는지 확인하세요.',
       check: (c) => b5Group(c.log).some((g) => !!lowestSplit(g)) },
   ],
   verify({ log, prediction }) {
     const group = b5Group(log).find((g) => lowestSplit(g)) ?? b5Group(log)[0];
     const low = group ? lowestSplit(group) : null;
     const sep = group?.[0]?.pairSep;
-    if (!group || !sep) return { actual: '기록이 없습니다.', actualChoice: '', matchesPrediction: false };
+    if (!group || !sep) return { actual: '기록이 없어요.', actualChoice: '', matchesPrediction: false };
     // 육안 분해능 약 1′(60″, optics.resolution과 같은 가정): 두 별 사이를 60″ 이상으로 키우는 배율
     const need = 60 / sep;
     const actualChoice = need <= 20 ? 'x10' : need <= 70 ? 'x50' : need <= 150 ? 'x100' : 'x200';
@@ -394,8 +394,8 @@ const b5: MissionDef = {
     };
   },
   feedback: {
-    correct: '두 별 사이가 넓으면 낮은 배율로도 나뉩니다. 배율은 두 별 사이를 눈이 구별할 수 있는 크기(약 1′)로 키우면 충분하고, 낮은 배율이 시야도 넓고 별도 밝습니다.',
-    incorrect: '필요한 배율 ≈ 60″ ÷ 두 별 사이(″)입니다. 알비레오처럼 넓은 이중성은 높은 배율이 필요하지 않습니다.',
+    correct: '두 별 사이가 넓으면 낮은 배율로도 나뉘어요. 배율은 두 별 사이를 눈이 구별할 수 있는 크기(약 1′)로 키우면 충분해요. 낮은 배율이 시야도 넓고 별도 밝아요.',
+    incorrect: '필요한 배율은 약 60″ ÷ 두 별 사이(″)예요. 알비레오처럼 넓은 이중성은 높은 배율이 필요하지 않아요.',
   },
   record: ['대상', '배율', '두 별로 보임'],
 };
@@ -403,7 +403,7 @@ const b5: MissionDef = {
 // ── b6 색수차와 망원경 종류 ──
 const b6: MissionDef = {
   id: 'b6', title: '색수차와 망원경 종류', module: 'B',
-  goal: '렌즈를 쓰는 굴절 망원경과 거울을 쓰는 반사 망원경의 별상 차이를 비교합니다.',
+  goal: '렌즈를 쓰는 굴절 망원경과 거울을 쓰는 반사 망원경의 별상 차이를 비교해요.',
   initial: { target: 'hip32349', preset: 'refractor100', scope: { objective: 'singlet' }, eyepiece: 'e10', barlow: 1 },
   allowed: ['광학계', '대물렌즈'],
   prediction: {
@@ -426,17 +426,17 @@ const b6: MissionDef = {
     correct: 'refraction',
   },
   steps: [
-    { id: 'singlet', instruction: '밝은 별이나 목성을 단렌즈 굴절 망원경으로 봅니다.', hint: '굴절 망원경을 고르고 대물렌즈를 단렌즈로 바꾸세요.',
+    { id: 'singlet', instruction: '밝은 별이나 목성을 단렌즈 굴절 망원경으로 보세요.', hint: '굴절 망원경을 고르고 대물렌즈를 단렌즈로 바꾸세요.',
       check: (c) => bright(c.target) && !c.optics.reflector && c.optics.objective === 'singlet' },
-    { id: 'achromat', instruction: '대물렌즈를 색지움 렌즈로 바꿔 봅니다.', hint: '확대 창에서 별 둘레의 색을 비교하세요.',
+    { id: 'achromat', instruction: '대물렌즈를 색지움 렌즈로 바꿔 보세요.', hint: '확대 창에서 별 둘레의 색을 비교하세요.',
       check: (c) => bright(c.target) && !c.optics.reflector && c.optics.objective === 'achromat' },
-    { id: 'reflector', instruction: '반사 망원경으로 바꿔 봅니다.', hint: "'뉴턴식 114 mm'나 '돕소니안 200 mm'를 고르세요.",
+    { id: 'reflector', instruction: '반사 망원경으로 바꿔 보세요.', hint: "'뉴턴식 114 mm'나 '돕소니안 200 mm'를 고르세요.",
       check: (c) => bright(c.target) && c.optics.reflector },
   ],
   verify({ done, prediction }) {
     const ids = ['singlet', 'achromat', 'reflector'] as const;
     const blur = ids.map((id) => done[id]?.optics.chromaticBlur ?? NaN);
-    if (blur.some((b) => !Number.isFinite(b))) return { actual: '단계를 모두 마치지 않았습니다.', actualChoice: '', matchesPrediction: false };
+    if (blur.some((b) => !Number.isFinite(b))) return { actual: '단계를 모두 마치지 않았어요.', actualChoice: '', matchesPrediction: false };
     const actualChoice = ids[blur.indexOf(Math.max(...blur))];
     return {
       actualChoice, matchesPrediction: prediction.choice === actualChoice,
@@ -444,8 +444,8 @@ const b6: MissionDef = {
     };
   },
   feedback: {
-    correct: '렌즈는 색마다 빛을 꺾는 정도가 달라 색마다 초점이 어긋납니다(색수차). 색지움 렌즈는 이를 크게 줄이고, 거울은 모든 색을 한 점에 모읍니다.',
-    incorrect: '단렌즈는 파란빛과 붉은빛의 초점이 크게 어긋나 보라색 테두리가 생깁니다. 거울은 빛을 꺾지 않고 반사하므로 색수차가 없습니다.',
+    correct: '렌즈는 색마다 빛을 꺾는 정도가 달라 색마다 초점이 어긋나요(색수차). 색지움 렌즈는 이를 크게 줄이고, 거울은 모든 색을 한 점에 모아요.',
+    incorrect: '단렌즈는 파란빛과 붉은빛의 초점이 크게 어긋나 보라색 테두리가 생겨요. 거울은 빛을 꺾지 않고 반사해서 색수차가 없어요.',
   },
   record: ['광학계', '대물렌즈', '색수차 흐림'],
 };

@@ -165,7 +165,7 @@ export class ExploreMode implements Mode {
           h('dt', {}, `${f ? `${info.name} ` : ''}무게`), h('dd', {}, `약 ${m >= 1 ? `${m.toFixed(1)} kg` : `${Math.round(m * 100) * 10} g`} (재질로 계산한 모형 값)`)),
       ] : [
         h('h2', {}, '부품을 눌러 보세요'),
-        h('p', {}, '모형이나 이름표를 누르면 하는 일이 나옵니다. 아래 막대를 밀면 부품이 서로 떨어져 펼쳐집니다.'),
+        h('p', {}, '모형, 이름표, 아래 카드 어디를 눌러도 돼요.'),
       ]),
       inside.length > 1 ? h('div', { class: 'chips' }, ...inside.map((k) => h('button', {
         'aria-pressed': String(k === this.feature), 'data-key': k, onclick: () => this.show(part!, k === this.feature ? null : k),

@@ -14,7 +14,7 @@
 .guide-ask { flex: none; font: 700 15.5px/1.45 var(--serif); letter-spacing: -.04em; color: var(--accent); }
 .guide-steps { display: flex; flex-wrap: wrap; gap: 2px clamp(12px, 1.5vw, 24px); margin: 0; padding: 0; list-style: none; counter-reset: step; min-width: 0; }
 .guide-steps li { counter-increment: step; display: flex; gap: 6px; align-items: baseline; }
-.guide-steps li::before { content: counter(step); flex: none; font: 600 12px/17px var(--mono); width: 17px; text-align: center; color: #171a1c; background: var(--accent2); border-radius: 50%; }
+.guide-steps li::before { content: counter(step); flex: none; font: 700 12px/17px var(--sans); width: 17px; text-align: center; color: #171a1c; background: var(--accent2); border-radius: 50%; }
 .guide-bar .guide-toggle { margin-left: auto; flex: none; min-height: 24px; padding: 0 4px; font-size: 13px; }
 /* 할 일은 누르면 그곳을 짚어 준다. 점선 밑줄로 누를 수 있음을 알린다 */
 .guide-steps { flex: 1 1 auto; }
@@ -91,7 +91,7 @@ body[data-mission] .guide-bar { display: none; }
 .tour-head strong { font: 700 18px/1.35 var(--serif); letter-spacing: -.045em; }
 .spot-bubble.tour p { margin: 6px 0 12px; font-size: 14.5px; line-height: 1.65; color: var(--text); }
 .tour-foot { display: flex; align-items: center; gap: 8px; }
-.tour-count { margin-right: auto; font: 13px var(--mono); color: #4d605f; }
+.tour-count { margin-right: auto; font-size: 13px; color: #4d605f; }
 .spot-bubble.tour button { min-height: 36px; color: #172e35; border: 1px solid #89988f; }
 .spot-bubble.tour button.primary { min-width: 84px; color: #fff; background: #125955; border-color: #125955; }
 .spot-bubble.tour button.primary:hover { background: #0a4142; }
@@ -176,7 +176,6 @@ dialog .home-form { display: block; justify-content: initial; }
 .home-list { columns: 2; column-gap: clamp(26px, 3vw, 52px); padding: clamp(18px, 3.4vh, 40px) clamp(20px, 3vw, 52px) 32px; align-self: start; }
 .home-list section { margin-bottom: 18px; break-inside: avoid; }
 .home-list h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 0; padding-bottom: 6px; border-bottom: 2px solid var(--accent); font: 700 19px/1.4 var(--serif); letter-spacing: -.045em; color: var(--accent); break-after: avoid; }
-.home-list h3 small { font: 400 13px/1.5 var(--sans); letter-spacing: -.015em; color: var(--muted); }
 .home-item {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

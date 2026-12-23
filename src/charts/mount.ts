@@ -18,6 +18,9 @@ export interface MountChartScale {
   bottom: number;
 }
 
+/** 선 위에 글자가 놓여도 읽히게 배경색 테두리를 두른다 */
+const HALO = { 'paint-order': 'stroke', stroke: '#06121f', 'stroke-width': 3, 'stroke-linejoin': 'round' };
+
 const wrap180 = (d: number) => ((((d + 180) % 360) + 360) % 360) - 180;
 
 /** 고도·시차각 그래프 (배경과 곡선). 반환한 scale로 지금 시각 표시를 맞춘다 */
@@ -89,8 +92,17 @@ export function mountChartSvg(p: MountParams, o: { hours?: number; width?: numbe
   }
   body.push(el('rect', { x: left, y: ay(0), width: right - left, height: Math.max(0, ALT.bottom - ay(0)), fill: 'rgba(139,221,171,.07)' }));
   body.push(text(left + 4, ALT.top - 8, '고도', { fill: COLORS.alt, 'font-size': 13, 'font-weight': 700 }));
-  if (a0 < 0) body.push(text(right - 4, ay(0) + 13, '지평선 아래', { 'text-anchor': 'end', fill: COLORS.horizon, 'font-size': 12 }));
   body.push(el('path', { d: pathD(alt.map(([t, a]) => [x(t), ay(a)])), fill: 'none', stroke: COLORS.alt, 'stroke-width': 2 }));
+  if (a0 < 0) {
+    // 고도 곡선과 가장 덜 겹치는 자리. 같으면 오른쪽을 고른다 (왼쪽 끝에는 시차각 이름이 있다)
+    const half = 36, y = ay(0) + 13;
+    let at = right - 4 - half, room = -1;
+    for (let cx = at; cx >= left + 150 + half && room < 14; cx -= 12) {
+      const near = Math.min(...alt.filter(([t]) => Math.abs(x(t) - cx) <= half + 4).map(([, a]) => Math.abs(ay(a) - (y - 4))));
+      if (near > room) [at, room] = [cx, near];
+    }
+    body.push(text(at, y, '지평선 아래', { 'text-anchor': 'middle', fill: COLORS.horizon, 'font-size': 12, ...HALO }));
+  }
   // 시차각 칸
   for (let v = q0; v <= q1; v += (q1 - q0) / 2) {
     body.push(hline(qy(v), COLORS.grid), text(left - 7, qy(v) + 4, (v < 0 ? '−' : v > 0 ? '+' : '') + Math.abs(Math.round(v)) + '°', { 'text-anchor': 'end', fill: COLORS.text, 'font-size': 12 }));
@@ -102,7 +114,8 @@ export function mountChartSvg(p: MountParams, o: { hours?: number; width?: numbe
     const t = ((360 * k - p.h0Deg) / 360) * SIDEREAL_DAY_S;
     if (t > span) break;
     body.push(el('line', { x1: x(t), y1: ALT.top, x2: x(t), y2: Q.bottom, stroke: COLORS.transit, 'stroke-dasharray': '1 4', opacity: 0.7 }),
-      text(x(t) + 4, ALT.top + 10, '남중', { fill: COLORS.transit, 'font-size': 12 }));
+      // 곡선이 가장 높은 때라 그림 안에 쓰면 곡선과 겹친다. 위쪽 바깥, '고도'의 오른쪽에 쓴다
+      text(Math.max(left + 48, Math.min(right - 12, x(t))), ALT.top - 8, '남중', { 'text-anchor': 'middle', fill: COLORS.transit, 'font-size': 12 }));
   }
   // 시간 축
   const every = width < 600 ? 4 : 2;
@@ -121,7 +134,7 @@ export function mountCursorSvg(sc: MountChartScale, t: number, exposureSec: numb
   const out: string[] = [];
   if (exposureSec > 0) out.push(el('rect', { x: sc.x(t), y: sc.top, width: Math.max(1.5, sc.x(end) - sc.x(t)), height: sc.bottom - sc.top, fill: 'rgba(239,194,127,.22)' }));
   out.push(el('line', { x1: sc.x(refT), y1: sc.top, x2: sc.x(refT), y2: sc.bottom, stroke: '#90d4cb', 'stroke-dasharray': '5 3' }),
-    text(sc.x(refT) + 4, sc.bottom - 5, '기준', { fill: '#90d4cb', 'font-size': 12 }));
+    text(sc.x(refT) + 4, sc.bottom - 5, '기준', { fill: '#90d4cb', 'font-size': 12, ...HALO }));
   out.push(el('line', { x1: sc.x(t), y1: sc.top - 4, x2: sc.x(t), y2: sc.bottom, stroke: '#efc27f', 'stroke-width': 2 }));
   return out.join('');
 }

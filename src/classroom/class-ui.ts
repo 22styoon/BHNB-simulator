@@ -78,7 +78,7 @@ const JOIN_ERRORS: Partial<Record<JoinError, string>> = {
   'bad-name': '이름 또는 별명을 써 주세요.',
   'name-in-use': '같은 조에 같은 이름이 이미 들어와 있어요. 조와 이름을 확인하고, 맞으면 이름 뒤에 숫자를 붙여 주세요.',
   'class-full': '더 들어올 자리가 없어요. 선생님께 알려 주세요.',
-  'old-app': '화면이 예전 버전이에요. 새로 고침(F5)을 한 번 눌러 주세요.',
+  'old-app': '화면이 예전 버전이에요. 새로 고침(F5)을 눌러 주세요.',
 };
 
 function browserName(): string {
@@ -102,7 +102,7 @@ function hasWebgl(): boolean {
 
 /** 등록하기 전에 기록이 어디로 가는지 알린다 (첫 화면과 들어오기 창이 함께 쓴다) */
 export const privacyNote = (where: 'local' | 'online' | 'alone'): string => ({
-  local: '선생님 화면에 이름, 지금 보는 화면, 고른 답이 보여요. 기록은 선생님 컴퓨터에만 저장되고 인터넷으로 나가지 않아요.',
+  local: '선생님 화면에 이름, 지금 보는 화면, 고른 답이 보여요. 기록은 선생님 컴퓨터와 이 노트북에만 저장되고 인터넷으로 나가지 않아요.',
   online: '이름, 지금 보는 화면, 고른 답이 인터넷의 수업 서버를 거쳐 선생님과 조교 화면에 보여요. 실명 대신 별명을 써도 돼요.',
   alone: '기록은 이 컴퓨터에만 저장돼요. 수업이 끝나면 위쪽의 [내 기록 파일로 저장]을 눌러 선생님께 내세요.',
 })[where];
@@ -134,9 +134,10 @@ export function setupClassroom(config: ClassConfig, host: ClassroomHost): Classr
   const link = h('span', { class: 'cls-link', role: 'status' });
   const now = h('button', { type: 'button', class: 'cls-now', title: '선생님이 연 활동으로 가기' });
   const help = h('button', { type: 'button', class: 'cls-help', 'aria-pressed': 'false' }, '도와주세요');
+  const helpNote = h('span', { class: 'cls-help-note', role: 'status', hidden: true });
   const file = h('button', { type: 'button', class: 'cls-file' }, '내 기록 파일로 저장');
   const leave = h('button', { type: 'button', class: 'cls-leave' }, '나가기');
-  const strip = h('div', { class: 'class-strip', id: 'class-strip', hidden: true }, title, who, link, now, file, help, leave);
+  const strip = h('div', { class: 'class-strip', id: 'class-strip', hidden: true }, title, who, link, now, file, helpNote, help, leave);
   document.querySelector('.topbar')!.before(strip);
 
   // ---------- 알림 ----------
@@ -396,7 +397,10 @@ export function setupClassroom(config: ClassConfig, host: ClassroomHost): Classr
     file.hidden = server && client.online;
     help.hidden = !server;
     help.setAttribute('aria-pressed', String(client.help.on));
-    help.textContent = !client.help.on ? '도와주세요' : client.helpBy ? `${client.helpBy} 선생님이 가고 있어요 · 취소` : client.code ? '도움을 기다리는 중 · 취소' : '선생님이 오고 있어요 · 취소';
+    help.textContent = client.help.on ? '요청 취소' : '도와주세요';
+    helpNote.hidden = !server || !client.help.on;
+    // 누가 가는지는 인터넷 수업에서만 안다. 모르면 오고 있다고 하지 않는다
+    helpNote.textContent = !client.online ? '다시 연결되면 도움을 요청해요' : client.helpBy ? `${client.helpBy} 선생님이 가고 있어요` : '도움을 요청했어요';
 
     const key = `${cls.activity}|${cls.locked}`;
     const changed = key !== lockKey;
@@ -418,7 +422,7 @@ export function setupClassroom(config: ClassConfig, host: ClassroomHost): Classr
   function syncNow() {
     const a = client.cls?.activity ?? null;
     now.hidden = !a || !client.joined || host.screen() === a || host.screen().startsWith(`${a}/`) || (a === 'A' && allowedScreen('A', true, host.screen()));
-    if (a) now.textContent = `지금 활동: ${activityLabel(a)} →`;
+    if (a) now.textContent = `지금 활동: ${activityLabel(a)}`;
   }
   function syncPause() {
     if (client.paused && !pause.open) pause.showModal();
@@ -465,7 +469,7 @@ export function setupClassroom(config: ClassConfig, host: ClassroomHost): Classr
       client.touch();
     },
     sentNote: () => (!client.joined ? null : !client.serverMode ? '기록이 이 컴퓨터에 저장됐어요. 맨 위의 [내 기록 파일로 저장]을 눌러 선생님께 내세요.'
-      : client.online && !client.unsent() ? '✓ 선생님께 기록을 보냈어요. 다음 안내를 기다려 주세요.'
+      : client.online && !client.unsent() ? '선생님께 기록을 보냈어요. 다음 안내를 기다려 주세요.'
       : client.online ? '선생님께 보내는 중이에요…' : `지금은 ${client.code ? '수업 서버' : '선생님 컴퓨터'}와 연결이 끊겼어요. 다시 이어지면 저절로 보내요.`),
   };
 }

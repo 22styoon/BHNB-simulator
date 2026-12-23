@@ -16,14 +16,14 @@ export function createDayLab(state: AppState, root: HTMLElement): LabPage {
   const ui = labLayout(root, change, click);
   ui.heading(
     '항성일과 태양일',
-    '지구는 자전하면서 같은 방향으로 공전도 해요. 먼 별을 다시 향하는 때와 태양을 다시 향하는 때가 같을까요?',
+    '지구는 자전하면서 같은 방향으로 공전도 해요.',
     `<ul class="model-badges" aria-label="모형의 가정">
-      <li class="virtual-badge" hidden>가상 행성 · 실제 지구 아님</li><li>평균 운동 모형</li><li>원궤도</li><li>자전축 기울기·균시차·세차 생략</li><li>크기·거리 축척은 실제가 아님</li>
+      <li class="virtual-badge" hidden>가상 행성, 실제 지구 아님</li><li>평균 운동 모형</li><li>원궤도</li><li>자전축 기울기·균시차·세차 생략</li><li>크기·거리 축척은 실제가 아님</li>
     </ul>`,
   );
   ui.stage.classList.add('day-stage');
   ui.stage.innerHTML = `<div class="day-views">
-      <figure><figcaption>태양계 바깥에서 · 북쪽에서 내려다봄</figcaption>
+      <figure><figcaption>태양계 바깥 북쪽에서 내려다봄</figcaption>
         <canvas class="orbit-view" role="img" aria-label="태양 둘레를 도는 지구와 관찰자 자오선, 먼 별 방향"></canvas></figure>
       <figure><figcaption>지구 중심 확대 · <b class="c-star">먼 별</b> · <b class="c-sun">태양</b> · <b class="c-meridian">관찰자 자오선</b></figcaption>
         <canvas class="earth-view" role="img" aria-label="지구 중심에서 본 먼 별, 태양, 관찰자 자오선 방향"></canvas></figure>
@@ -33,8 +33,7 @@ export function createDayLab(state: AppState, root: HTMLElement): LabPage {
     `<ol class="day-predict">
       <li>지구가 정확히 한 바퀴(360°) 자전하면 다시 정오가 될까요?</li>
       <li>아니라면 정오는 그보다 빠를까요, 늦을까요?</li>
-    </ol>
-    <p class="hint">예측한 뒤 아래 시간 막대의 재생을 누르세요. 한 항성일에서 저절로 멈춰요.</p>`)
+    </ol>`)
     + section('사건으로 가기',
       `<div class="lab-buttons">${button('go-start', '처음 (정오)')}${button('go-sidereal', '한 항성일')}${button('go-solar', '한 태양일')}</div>
       <label class="lab-check"><input type="checkbox" data-key="autoPause" /> 한 항성일에서 저절로 멈추기</label>
@@ -175,10 +174,10 @@ export function createDayLab(state: AppState, root: HTMLElement): LabPage {
     }
     ui.find('.virtual-badge').hidden = s.model !== 'virtual';
     ui.find('.model-note').textContent = s.model === 'virtual'
-      ? '가상 행성: 태양일은 24시간 그대로, 공전 주기만 30일입니다. 실제 지구가 아니에요. 한 태양일에 12° 공전합니다.'
-      : '실제 지구에 가까운 평균 모형입니다. 하루에 약 1° 공전합니다.';
+      ? '태양일은 24시간 그대로 두고 공전 주기만 30일로 줄였어요. 한 태양일에 12° 공전해요.'
+      : '하루에 약 1° 공전해요.';
     ui.find('.span-note').textContent = s.span === 'week'
-      ? '일주일: 노란 눈금(매일 정오)마다 먼 별은 어제보다 조금 더 서쪽에 있어요. 별은 날마다 일찍 남중합니다.'
+      ? '노란 눈금(매일 정오)마다 먼 별은 어제보다 조금 더 서쪽에 있어요. 별은 날마다 일찍 남중해요.'
       : '';
     seek(s.t);
   }
@@ -195,7 +194,7 @@ export function createDayLab(state: AppState, root: HTMLElement): LabPage {
     if (s.span === 'day' && near(p.solarDaySeconds)) {
       return `한 태양일: 자오선이 태양을 다시 향해 정오가 되었어요. 먼 별은 이미 ${hide ? '조금' : `${(st.spinDeg - 360).toFixed(2)}°`} 지나갔어요.`;
     }
-    if (near(0)) return '정오: 관찰자 자오선, 먼 별, 태양이 한 방향에 있어요. 재생을 눌러 보세요.';
+    if (near(0)) return '정오: 관찰자 자오선, 먼 별, 태양이 한 방향에 있어요.';
     if (s.span === 'week') {
       const day = Math.round(s.t / p.solarDaySeconds);
       if (day >= 1 && near(day * p.solarDaySeconds)) {
@@ -220,7 +219,6 @@ export function createDayLab(state: AppState, root: HTMLElement): LabPage {
     eventLine.textContent = eventText();
     const hidden = '숨김';
     ui.stats.innerHTML = metrics([
-      ['경과 시간', fmtDuration(s.t)],
       ['자전각 (먼 별 기준, 누적)', s.hideNumbers ? hidden : st.spinDeg.toFixed(4) + '°'],
       ['공전각', s.hideNumbers ? hidden : st.orbitDeg.toFixed(4) + '°'],
       ['태양을 다시 향할 때까지', s.hideNumbers ? hidden : st.toNoonDeg.toFixed(4) + '°'],
@@ -282,14 +280,14 @@ export function createDayLab(state: AppState, root: HTMLElement): LabPage {
     ctx.textBaseline = 'top';
     ctx.font = font(19, true);
     ctx.fillStyle = '#eef3fc';
-    ctx.fillText('항성일과 태양일' + (s.model === 'virtual' ? ' (가상 행성 · 실제 지구 아님)' : ''), M, M);
+    ctx.fillText('항성일과 태양일' + (s.model === 'virtual' ? ' (가상 행성, 실제 지구 아님)' : ''), M, M);
     ctx.font = font(13);
     ctx.fillStyle = DAY_COLORS.muted;
     ctx.fillText(`경과 ${fmtDuration(s.t)} · ${s.span === 'week' ? '일주일 보기' : '하루 보기'} · 평균 운동 모형, 원궤도 · 크기와 거리는 실제 비율이 아님`, M, M + 30);
     const st = dayState(s.t, p);
     const o = { hideNumbers: s.hideNumbers, inset: s.span === 'day', size: { w: VW, h: VH, scale: S } };
     const views: [string, (cv: HTMLCanvasElement) => void][] = [
-      ['태양계 바깥에서 · 북쪽에서 내려다봄', (cv) => drawOrbitView(cv, st, p, o)],
+      ['태양계 바깥 북쪽에서 내려다봄', (cv) => drawOrbitView(cv, st, p, o)],
       ['지구 중심 확대 · 먼 별(흰색) · 태양(노랑) · 관찰자 자오선(파랑)', (cv) => drawEarthView(cv, st, p, o)],
     ];
     views.forEach(([caption, paint], i) => {
@@ -319,10 +317,10 @@ export function createDayLab(state: AppState, root: HTMLElement): LabPage {
     if (action === 'save-png') {
       const blob = await canvasPng(exportCanvas(), exportMeta());
       ok = !!blob && downloadBlob(name + '.png', blob);
-      out.textContent = ok ? `${name}.png 를 저장했어요 (2배 해상도, 설정 정보 포함).` : 'PNG를 만들지 못했어요.';
+      out.textContent = ok ? `${name}.png를 저장했어요 (2배 해상도, 설정 정보 포함).` : 'PNG를 만들지 못했어요.';
     } else if (action === 'save-json') {
       ok = downloadFile(name + '.json', JSON.stringify(exportMeta(), null, 2), 'application/json');
-      out.textContent = ok ? `${name}.json 을 저장했어요. 입력값·결과·가정·주소가 들어 있어요.` : 'JSON을 저장하지 못했어요.';
+      out.textContent = ok ? `${name}.json을 저장했어요. 입력값·결과·가정·주소가 들어 있어요.` : 'JSON을 저장하지 못했어요.';
     } else if (action === 'copy-link') {
       const url = sceneLink();
       ok = await copyText(url);
@@ -334,8 +332,8 @@ export function createDayLab(state: AppState, root: HTMLElement): LabPage {
     const q = (title: string, answer: string) => `<details class="inquiry"><summary>${title}</summary><p>${answer}</p></details>`;
     return `<p class="hint">답은 생각해 본 뒤 눌러서 여세요.</p>`
       + q('한 바퀴 자전했을 때 정오일까?', '아니에요. 한 바퀴(한 항성일, 약 23시간 56분 4초) 돌면 관찰자는 먼 별을 다시 향하지만, 그동안 지구가 공전해서 태양은 약 1° 옮겨 가 있어요.')
-      + q('왜 조금 더 돌아야 할까?', '자전과 공전의 방향이 같아서, 태양을 다시 향하려면 하루 동안 공전한 만큼(약 1°) 더 돌아야 해요. 1°를 도는 데 약 3분 56초가 걸려서 태양일이 24시간이 됩니다.')
-      + q('같은 시각에 관측하면 별은 다음 날 어느 쪽으로 이동했을까?', '같은 시각(같은 평균 태양시)에는 지구가 먼 별 기준으로 360°보다 약 1° 더 돌아 있어서, 별은 약 1° 서쪽에 있어요. 그래서 별은 날마다 약 4분 일찍 남중하고, 한 달이면 약 2시간 일찍, 일 년이면 제자리로 돌아와요. 계절마다 밤하늘의 별자리가 바뀌는 까닭입니다.');
+      + q('왜 조금 더 돌아야 할까?', '자전과 공전의 방향이 같아서, 태양을 다시 향하려면 하루 동안 공전한 만큼(약 1°) 더 돌아야 해요. 1°를 도는 데 약 3분 56초가 걸려서 태양일이 24시간이 돼요.')
+      + q('같은 시각에 관측하면 별은 다음 날 어느 쪽으로 이동했을까?', '같은 시각(같은 평균 태양시)에는 지구가 먼 별 기준으로 360°보다 약 1° 더 돌아 있어서, 별은 약 1° 서쪽에 있어요. 그래서 별은 날마다 약 4분 일찍 남중하고, 한 달이면 약 2시간 일찍, 일 년이면 제자리로 돌아와요. 계절마다 밤하늘의 별자리가 바뀌는 까닭이에요.');
   }
 
   return {

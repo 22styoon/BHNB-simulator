@@ -98,6 +98,10 @@ export function equipmentOn(s: Telescope, action: string): boolean {
 /** 접안렌즈 상자 버튼에 쓰는 배율(바로 렌즈 포함) */
 export const kitMagnification = (s: Telescope, focal: number) => Math.round(s.focal * (s.barlow ?? 1) / focal) + '×';
 
+/** 접안렌즈 상자에 없는 렌즈를 쓰고 있으면 지금 값을 알린다. 상자의 렌즈면 빈 글 */
+export const eyepieceNote = (s: Telescope) => (EYEPIECE_KIT.some((e) => equipmentOn(s, 'ep-' + e.id)) ? ''
+  : `지금 접안렌즈: ${s.eyepiece} mm, 겉보기 시야 ${s.apparent}° (직접 조절)`);
+
 const chip = (s: Telescope, action: string, label: string, extra = '') => {
   const on = equipmentOn(s, action);
   return `<button data-action="${action}" class="chip${on ? ' on' : ''}" aria-pressed="${on}">${label}${extra}</button>`;
@@ -114,7 +118,7 @@ export function equipmentControls(s: Telescope, manualOpen: boolean, quick = '')
     + select('design', '광학계', s.design, DESIGNS)
     + (refractor ? label('대물렌즈') + `<div class="seg">${Object.entries(OBJECTIVES).map(([id, name]) => chip(s, 'obj-' + id, name)).join('')}</div>` : '')
     + label('접안렌즈 · 배율') + `<div class="kit">${EYEPIECE_KIT.map((e) =>
-      chip(s, 'ep-' + e.id, e.focal + ' mm', `<small data-mag="${e.focal}">${kitMagnification(s, e.focal)}</small>`)).join('')}</div>`
+      chip(s, 'ep-' + e.id, e.focal + ' mm', `<small data-mag="${e.focal}">${kitMagnification(s, e.focal)}</small>`)).join('')}</div><p class="hint kit-note">${eyepieceNote(s)}</p>`
     + label('바로 렌즈') + `<div class="seg">${BARLOWS.map((b) => chip(s, 'barlow-' + b, b === 1 ? '없음' : b + '×')).join('')}</div>`
     + quick
     + `<details class="manual"${manualOpen ? ' open' : ''}><summary>직접 조절</summary>${scopeSliders(s, true)}</details>`;

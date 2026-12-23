@@ -150,7 +150,7 @@ export const escapeHtml = (s: string) =>
 
 /** 오른쪽 창에 보일 기록 표(최근 것부터 limit개) */
 export function logTable(entries: LogEntry[], limit = 6): string {
-  if (!entries.length) return '<p class="hint">관측 기록 버튼을 누르면 지금 장비와 결과가 여기에 쌓입니다.</p>';
+  if (!entries.length) return '<p class="hint">관측 기록 버튼을 누르면 지금 장비와 결과가 여기에 쌓여요.</p>';
   const rows = entries.slice(-limit).reverse().map((e) => {
     const time = localTime(e.timeMs, e.tz).slice(5);
     const result = e.kind === 'mission' ? `과제 ${escapeHtml(e.mission ?? '')} · 예측 ${e.match ? '맞음' : '다름'}`

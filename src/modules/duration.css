@@ -36,7 +36,6 @@
 .duration-head .current-alt { color: var(--accent); }
 .duration-head button, .duration-head span:not(.star-class) { margin-left: auto; }
 .duration-head button { padding-inline: 4px; gap: 5px; }
-.duration-head button svg { width: 15px; }
 .duration-sky canvas { display: block; width: 100%; height: 100%; min-height: 0; cursor: grab; touch-action: none; }
 .duration-sky canvas:active { cursor: grabbing; }
 .duration-key, .compare-lat {
@@ -142,7 +141,7 @@
   #d-duration .lab-main { grid-template-rows: auto auto; }
   #d-duration .lab-stage {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: clamp(340px, min(108vw, 100dvh - 480px), 535px) 286px 265px;
+    grid-template-rows: clamp(340px, min(108vw, 100dvh - 504px), 535px) 286px 265px;
   }
   .duration-sky { grid-row: auto; border: none; border-bottom: 1px solid var(--line); }
   .duration-head { min-height: 40px; padding-top: 5px; }

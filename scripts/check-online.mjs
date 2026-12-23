@@ -266,14 +266,14 @@ try {
   check(t.ok && t.ms < 1200, `도움 요청이 조교에게 바로 보임 (${t.ms} ms)`);
   await press(ta, '별하나', '#groups');
   await ta.waitForSelector('#detail:not([hidden])');
-  await press(ta, '내가 갈게요', '#detail');
+  await press(ta, '내가 맡기', '#detail');
   check(await has(desk, '#groups', '박조교 가는 중'), '누가 가는지 강사 화면에 보임');
-  check(await has(a, '.cls-help', '박조교 선생님이 가고 있어요'), '학생에게도 보임');
+  check(await has(a, '.cls-help-note', '박조교 선생님이 가고 있어요'), '학생에게도 보임');
   await shot(a, 'student-help');
   await shot(desk, 'lead-help');
   await shot(ta, 'ta-detail-phone');
-  await press(ta, '도와줬음', '#detail');
-  check(await until(a, () => document.querySelector('.cls-help').getAttribute('aria-pressed') === 'false'), '[도와줬음]을 누르면 풀림');
+  await press(ta, '도움 완료', '#detail');
+  check(await until(a, () => document.querySelector('.cls-help').getAttribute('aria-pressed') === 'false'), '[도움 완료]를 누르면 풀림');
   await ta.evaluate(() => document.querySelector('#detail button[data-key=close]').click());
 
   section('학생이 고르는 답 지켜보기');
@@ -351,7 +351,7 @@ try {
   const perHour = 40 * (3600 / 3) / 20;
   check(perHour < 100_000 / 10, `WebSocket 소식은 20개가 요청 하나: 40명이 한 시간에 약 ${perHour}건 (무료 한도 하루 100,000건)`);
 
-  section('새 학생 그만 받기, 조교 빼기');
+  section('새 학생 그만 받기, 조교 내보내기');
   await desk.click('[data-tab=records]');
   await press(desk, '새 학생 그만 받기', '#staff-box');
   check(await has(desk, '#staff-box', '새 학생은 들어올 수 없습니다'), '문을 닫음');
@@ -362,7 +362,7 @@ try {
   const x = await desk.evaluateHandle(() => [...document.querySelectorAll('.people li')].find((l) => l.innerText.includes('박조교')).querySelector('button'));
   await x.click();
   await shot(desk, 'lead-remove-ta');
-  await press(desk, '빼기', 'dialog[open]');
+  await press(desk, '내보내기', 'dialog[open]');
   check(await has(ta, '#gate', '다시 들어와 주세요', 8000), '뺀 조교의 화면이 닫힘');
   check((await postJson(`c/${CODE}/admin/login`, { key: taKey, name: '박조교' })).status === 401, '옛 조교 코드로 다시 못 들어옴');
   await ta.evaluate((c, k) => (location.hash = `#c=${c}&k=${k}`), CODE, taKey);

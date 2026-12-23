@@ -43,12 +43,14 @@ export function createMountLab(state: AppState, root: HTMLElement): LabPage {
   let lastExposure = s.exposureSec || 600;
   let presetNote = '';
   applyQuery(s, (n) => { presetNote = n; });
+  /** 시간이나 노출을 바꿔 봤는가. 그 전에는 예측 질문의 답을 알려 주지 않는다 */
+  let tried = false;
   const ui = labLayout(root, change, click);
   ui.heading(
     '적도의·경위대식과 시야 회전',
-    '같은 별을 같은 카메라로 따라가며 찍어요. 적도의식은 하늘과 함께 돌고, 경위대식은 위아래·좌우로만 움직여요. 사진은 어떻게 다를까요?',
+    '같은 별을 같은 카메라로 따라가며 찍어요. 적도의식은 하늘과 함께 돌고, 경위대식은 위아래·좌우로만 움직여요.',
     `<ul class="model-badges" aria-label="모형의 가정">
-      <li>모의 별밭 · 실제 하늘 아님</li><li>대기 굴절·추적 오차 무시</li><li>센서 ${W}×${H} 화소</li>
+      <li>모의 별밭, 실제 하늘 아님</li><li>대기 굴절·추적 오차 무시</li><li>센서 ${W}×${H} 화소</li>
     </ul>`,
   );
   ui.stage.classList.add('mount-stage');
@@ -72,8 +74,7 @@ export function createMountLab(state: AppState, root: HTMLElement): LabPage {
     `<ol class="day-predict">
       <li>두 가대 모두 가운데 별은 계속 가운데에 있어요. 둘레의 별은 어떻게 보일까요?</li>
       <li>시야가 돈다면 언제 가장 빨리 돌까요? 천정 근처일까요, 지평선 근처일까요?</li>
-    </ol>
-    <p class="hint">예측한 뒤 아래 시간 막대에서 재생을 누르거나 노출 시간을 바꿔 보세요.</p>`)
+    </ol>`)
     + section('관측 조건',
       `<p class="field-label">상황 고르기</p><div class="chips">${PRESETS.map((p) => button('preset-' + p.id, p.label, 'chip')).join('')}</div>
       <p class="hint preset-note"></p>`
@@ -98,11 +99,11 @@ export function createMountLab(state: AppState, root: HTMLElement): LabPage {
     + section('교사용',
       `<label class="lab-check"><input type="checkbox" data-key="hideNumbers" /> 수치와 각도 숨기기</label>
       <details class="teacher-notes"><summary>교사용 설명 (식과 가정)</summary>
-        <p>시차각 q = atan2(cos φ · sin H, sin φ · cos δ − cos φ · sin δ · cos H). 대상에서 천구 북극 쪽과 천정 쪽 사이의 각이며, 경위대식 카메라에 대해 하늘이 돈 각은 q의 변화량과 같아요. 시간각 H는 항성일(${SIDEREAL_DAY_S.toFixed(4)} s)마다 360° 늘어요.</p>
-        <p>q는 −180°~180°에서 잘리지 않게 이어 붙여(unwrap) 누적합니다. 회전 방향은 식과 별개로, 3차원 방향 벡터를 카메라 축에 투영한 결과로 검증했어요. 북반구에서 남쪽 하늘의 별을 경위대식으로 따라가면 사진 속 하늘은 시계 방향으로 돌아요.</p>
-        <p>천정에서 ${ALTAZ_ZENITH_LIMIT_DEG}° 안을 지나면 경위대식은 방위각을 무한히 빨리 돌려야 해서 추적할 수 없다고 봅니다(이 제한은 경위대식에만 적용). 노출 중 지평선 아래로 내려가면 사진을 만들지 않아요.</p>
-        <p>장노출은 [시작, 시작 + 노출] 구간을 한 단계마다 별이 0.5화소 이하로 움직이도록 나눠 더합니다. 각 별의 빛의 양은 보존되고, 재생 중 이전 화면이 남지 않아요. 별밭은 고정 씨앗(${starfield.seed})으로 만든 모의 자료이고, 대기 굴절·추적 오차·광학 왜곡은 다루지 않아요.</p>
-        <p>가대 원리 그림은 같은 순간의 시선, 두 회전축, 센서 위쪽을 동남동 위에서 본 모식도예요. 적도의의 적위축은 극축과 시선에 모두 수직이고, 경위대의 고도축은 수평이에요. 크기 비율은 없어요.</p>
+        <p>시차각 q = atan2(cos φ · sin H, sin φ · cos δ − cos φ · sin δ · cos H). 대상에서 천구 북극 쪽과 천정 쪽 사이의 각이며, 경위대식 카메라에 대해 하늘이 돈 각은 q의 변화량과 같습니다. 시간각 H는 항성일(${SIDEREAL_DAY_S.toFixed(4)} s)마다 360° 늘어납니다.</p>
+        <p>q는 −180°~180°에서 잘리지 않게 이어 붙여(unwrap) 누적합니다. 회전 방향은 식과 별개로, 3차원 방향 벡터를 카메라 축에 투영한 결과로 검증했습니다. 북반구에서 남쪽 하늘의 별을 경위대식으로 따라가면 사진 속 하늘은 시계 방향으로 돕니다.</p>
+        <p>천정에서 ${ALTAZ_ZENITH_LIMIT_DEG}° 안을 지나면 경위대식은 방위각을 무한히 빨리 돌려야 해서 추적할 수 없다고 봅니다(이 제한은 경위대식에만 적용). 노출 중 지평선 아래로 내려가면 사진을 만들지 않습니다.</p>
+        <p>장노출은 [시작, 시작 + 노출] 구간을 한 단계마다 별이 0.5화소 이하로 움직이도록 나눠 더합니다. 각 별의 빛의 양은 보존되고, 재생 중 이전 화면이 남지 않습니다. 별밭은 고정 씨앗(${starfield.seed})으로 만든 모의 자료이고, 대기 굴절·추적 오차·광학 왜곡은 다루지 않습니다.</p>
+        <p>가대 원리 그림은 같은 순간의 시선, 두 회전축, 센서 위쪽을 동남동 위에서 본 모식도입니다. 적도의의 적위축은 극축과 시선에 모두 수직이고, 경위대의 고도축은 수평입니다. 크기 비율은 없습니다.</p>
       </details>
       <p class="field-label">교재용 저장</p>
       <div class="lab-buttons">${button('save-png', '카메라 그림 PNG')}${button('save-svg', '그래프 SVG')}${button('save-json', '설정 JSON')}${button('copy-link', '이 장면 주소 복사')}</div>
@@ -161,6 +162,7 @@ export function createMountLab(state: AppState, root: HTMLElement): LabPage {
   }
 
   function seek(t: number) {
+    tried = true;
     s.t = Math.max(0, Math.min(SPAN, t));
     draw(true);
   }
@@ -171,6 +173,7 @@ export function createMountLab(state: AppState, root: HTMLElement): LabPage {
       s[key] = Number(value);
       presetNote = '';
     } else if (key === 'exposureSec') {
+      tried = true;
       s.exposureSec = Number(value);
       if (s.exposureSec > 0) lastExposure = s.exposureSec;
     } else if (key === 'derotator' || key === 'showAxes' || key === 'showCross' || key === 'showGrid' || key === 'showDiagram' || key === 'hideNumbers') {
@@ -189,9 +192,10 @@ export function createMountLab(state: AppState, root: HTMLElement): LabPage {
       const p = PRESETS.find((x) => 'preset-' + x.id === action);
       if (p) applyPreset(s, p, (n) => { presetNote = n; });
       setPlaying(false);
-    } else if (action === 'mode-instant') s.exposureSec = 0;
-    else if (action === 'mode-long') s.exposureSec = lastExposure;
-    else if (action === 'ref-now') s.refT = s.t;
+    } else if (action === 'mode-instant' || action === 'mode-long') {
+      tried = true;
+      s.exposureSec = action === 'mode-long' ? lastExposure : 0;
+    } else if (action === 'ref-now') s.refT = s.t;
     else if (action === 'ref-start') s.refT = 0;
     syncControls();
     draw(true);
@@ -202,6 +206,7 @@ export function createMountLab(state: AppState, root: HTMLElement): LabPage {
     if (!b) return;
     if (b === play) {
       if (!s.playing && s.t >= SPAN) seek(0);
+      tried = true;
       setPlaying(!s.playing);
     } else if (b.dataset.step) {
       setPlaying(false);
@@ -214,6 +219,7 @@ export function createMountLab(state: AppState, root: HTMLElement): LabPage {
     } else if (b.classList.contains('model-reset')) {
       Object.assign(s, defaultMountLab(), { hideNumbers: s.hideNumbers, showDiagram: s.showDiagram });
       lastExposure = s.exposureSec;
+      tried = false;
       presetNote = '';
       setPlaying(false);
       syncControls();
@@ -292,7 +298,7 @@ export function createMountLab(state: AppState, root: HTMLElement): LabPage {
     const altaz = kind === 'altaz';
     let rot0 = 0;
     if (altaz) {
-      if (now.altazLimited) return { ok: false, msg: `대상이 천정에서 ${ALTAZ_ZENITH_LIMIT_DEG}° 안을 지나요. 경위대식은 이곳을 따라갈 수 없어요 (방위각을 순간적으로 180° 돌려야 함).` };
+      if (now.altazLimited) return { ok: false, msg: `대상이 천정에서 ${ALTAZ_ZENITH_LIMIT_DEG}° 안을 지나요. 경위대식은 방위각을 순간적으로 180° 돌려야 해서 따라갈 수 없어요.` };
       const r = rotationSince(p, s.refT, t);
       if (!r.ok) {
         const why = r.reason === 'below-horizon' ? '기준 시각과 지금 사이에 대상이 지평선 아래에 있었어요'
@@ -590,15 +596,15 @@ export function createMountLab(state: AppState, root: HTMLElement): LabPage {
     if (action === 'save-png') {
       const blob = await canvasPng(exportCanvas(), exportMeta());
       ok = !!blob && downloadBlob(name + '.png', blob);
-      out.textContent = ok ? `${name}.png 를 저장했어요 (${W * 2}×${H * 2} 화소 카메라 두 대, 설정 정보 포함).` : 'PNG를 만들지 못했어요.';
+      out.textContent = ok ? `${name}.png를 저장했어요 (${W * 2}×${H * 2} 화소 카메라 두 대, 설정 정보 포함).` : 'PNG를 만들지 못했어요.';
     } else if (action === 'save-svg') {
       const c = mountChartSvg(params(), { width: 900, height: 240, title: '0~12시간 동안 대상의 고도와 시차각' });
       const svg = c.svg.replace('<g class="mount-cursor"/>', `<g class="mount-cursor">${mountCursorSvg(c.scale, s.t, s.exposureSec, s.refT)}</g>`);
       ok = downloadFile(name + '.svg', svgWithMeta(svg, exportMeta(), '#06121f'), 'image/svg+xml');
-      out.textContent = ok ? `${name}.svg 를 저장했어요 (벡터 그래프, 설정 정보 포함).` : 'SVG를 저장하지 못했어요.';
+      out.textContent = ok ? `${name}.svg를 저장했어요 (벡터 그래프, 설정 정보 포함).` : 'SVG를 저장하지 못했어요.';
     } else if (action === 'save-json') {
       ok = downloadFile(name + '.json', JSON.stringify(exportMeta(), null, 2), 'application/json');
-      out.textContent = ok ? `${name}.json 을 저장했어요. 입력값·결과·가정·씨앗·주소가 들어 있어요.` : 'JSON을 저장하지 못했어요.';
+      out.textContent = ok ? `${name}.json을 저장했어요. 입력값·결과·가정·씨앗·주소가 들어 있어요.` : 'JSON을 저장하지 못했어요.';
     } else if (action === 'copy-link') {
       const url = sceneLink();
       ok = await copyText(url);
@@ -662,19 +668,21 @@ export function createMountLab(state: AppState, root: HTMLElement): LabPage {
 
   function noteText(alt: number, st: ReturnType<typeof intervalStatus>, tracking: boolean): string {
     if (alt < 0) return '대상이 지평선 아래에 있어요.';
-    if (st.belowHorizon) return '노출 도중 대상이 집니다. 두 카메라 모두 사진을 만들지 않아요.';
+    if (st.belowHorizon) return '노출 도중 대상이 져요. 두 카메라 모두 사진을 만들지 않아요.';
     if (st.altazLimited) return '천정 바로 근처예요. 적도의식은 문제없지만 경위대식은 따라갈 수 없어요.';
     if (!tracking) return '경위대식은 기준 시각 뒤로 추적이 끊겼어요. 두 카메라를 다시 맞춰 보세요.';
     if (s.latDeg === 90 || s.latDeg === -90) return '극에서는 두 가대의 회전축이 같아서 시야가 돌지 않아요.';
     if (s.derotator) return '디로테이터가 센서를 하늘과 함께 돌려서 경위대식 사진도 적도의식과 같아졌어요.';
-    if (s.exposureSec === 0) return '순간 영상: 별은 점으로 찍혀요. 시간을 옮기면 경위대식 쪽 하늘이 도는 것을 볼 수 있어요.';
+    if (!tried) return s.exposureSec === 0 ? '두 카메라로 같은 별을 찍은 순간 영상이에요.'
+      : `두 카메라로 같은 별을 ${EXPOSURES[String(s.exposureSec)]} 동안 따라가며 찍은 사진이에요.`;
+    if (s.exposureSec === 0) return '순간 영상: 별은 점으로 찍혀요. 시간을 옮기면 경위대식 쪽 하늘이 돌아요.';
     return '장노출: 경위대식에서는 가운데 별을 중심으로 둘레의 별이 호를 그려요. 가장자리일수록 호가 길어요.';
   }
 
   function questions() {
     const q = (title: string, answer: string) => `<details class="inquiry"><summary>${title}</summary><p>${answer}</p></details>`;
     return `<p class="hint">답은 생각해 본 뒤 눌러서 여세요.</p>`
-      + q('경위대식 사진에서 별이 호를 그리는 까닭은?', '경위대식은 센서 위쪽이 늘 천정을 향해요. 그런데 대상 둘레의 하늘(천구 북극 쪽 방향)은 천정 방향에 대해 시간에 따라 돌아서(시차각 q가 변해서), 센서에 대해 하늘이 가운데 별을 중심으로 돌아요.')
+      + q('경위대식 사진에서 별이 호를 그리는 까닭은?', '경위대식은 센서 위쪽이 늘 천정을 향해요. 그런데 대상에서 천구 북극 쪽과 천정 쪽이 이루는 각(시차각 q)은 시간에 따라 바뀌어요. 그래서 센서 위에서 하늘이 가운데 별을 중심으로 돌아요.')
       + q('시야는 언제 가장 빨리 돌까?', '천정 가까이를 지날 때예요. 천정 근처에서는 방위각이 빠르게 변해서 q도 빠르게 변해요. 정확히 천정을 지나면 순간적으로 180° 돌아야 해서 따라갈 수 없어요.')
       + q('적도의식이나 디로테이터는 어떻게 문제를 없앨까?', '적도의식은 한 축을 자전축과 나란히 두고 하늘과 같은 빠르기로 돌려서 센서가 하늘과 함께 돌아요. 필드 디로테이터는 경위대식에서 카메라를 q의 변화만큼 거꾸로 돌려 같은 효과를 내요.');
   }

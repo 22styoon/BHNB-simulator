@@ -193,7 +193,7 @@ export function summarize(missionId: string, students: Student[]): Summary | nul
     if (st.kind === 'predict') {
       charts.push(
         { id: 'side', title: '처음 예측한 하늘', bars: bars([{ id: 'north', label: '북쪽 하늘' }, { id: 'south', label: '남쪽 하늘' }], sent, predictedSide) },
-        { id: 'basis', title: '무엇을 보고 예측했나', bars: bars(choices(st.basis.options), sent, (r) => r.prediction.basis) },
+        { id: 'basis', title: '예측: 처음 고른 근거', bars: bars(choices(st.basis.options), sent, (r) => r.prediction.basis) },
       );
     } else if (st.kind === 'verify') {
       codePicks.push({ has: (r) => !!r.result, pick: (r) => r.result?.diagnosis || null });
@@ -239,7 +239,7 @@ export function summarize(missionId: string, students: Student[]): Summary | nul
   if (tasks.length > 1) {
     charts.push({
       id: 'task-first',
-      title: '문항마다 처음 답에 맞힌 학생',
+      title: '문항마다 처음에 맞힌 학생',
       bars: tasks.map((st) => ({ id: st.id, label: st.label, students: firstPicks((r) => !!firstTry(r, st.id), (r) => (firstTry(r, st.id)!.ok ? 'ok' : null)).map((g) => g.student) })),
     });
   }
@@ -249,7 +249,7 @@ export function summarize(missionId: string, students: Student[]): Summary | nul
     charts.push({
       id: 'code',
       title: '근거 선택 유형',
-      hint: '고른 근거와 답을 조합한 것입니다. 오개념을 확정하지 않으니 학생에게 말로 물어 확인해 주세요.',
+      hint: '고른 근거와 답을 묶어 나눈 유형입니다. 오개념인지는 학생에게 말로 물어 확인해 주세요.',
       codes: true,
       bars: seen.map((id) => ({ id, label: id, students: [...new Set(got.filter((g) => g.ids.includes(id)).map((g) => g.student))] })),
     });

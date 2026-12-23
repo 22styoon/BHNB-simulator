@@ -93,7 +93,7 @@ export const DOUBLE_STARS: DoubleStar[] = [
     // AB: WDS STFA 43 AB, 2025년 34.3″·54°.
     components: [primary(3.08, 1.13), star('B', 34.3, 54, 5.11, -0.10)],
     measures: [{ from: 'A', to: 'B', sep: 34.3, pa: 54, year: 2025, source: WDS + ' STFA 43 AB' }],
-    note: '주황빛 주성과 푸른빛 반성의 색 대비가 뚜렷합니다. 낮은 배율에서도 두 별로 나뉩니다.',
+    note: '주황빛 주성과 푸른빛 반성의 색 대비가 뚜렷해요. 낮은 배율에서도 두 별로 나뉘어요.',
     source: 'WDS STFA 43 AB(2025), 등급·색지수는 예일 밝은 별 목록(BSC5)', epoch: 2025,
   },
   {
@@ -108,7 +108,7 @@ export const DOUBLE_STARS: DoubleStar[] = [
       { from: 'C', to: 'D', sep: 2.4, pa: 74, year: 2025, source: WDS + ' STF 2383 CD' },
       { from: 'A', to: 'D', sep: 208.2, pa: 172, year: 2021, source: WDS + ' STFA 37 AD' },
     ],
-    note: '맨눈·쌍안경으로는 ε¹과 ε² 두 별(약 3.5′)로 보이고, 구경이 크고 배율이 높으면 각각이 다시 둘로 나뉘어 네 별이 됩니다(이중의 이중성).',
+    note: '맨눈·쌍안경으로는 ε¹과 ε² 두 별(약 3.5′)로 보여요. 구경이 크고 배율이 높으면 각각이 다시 둘로 나뉘어 네 별이 돼요(이중의 이중성).',
     source: 'WDS STF 2382 AB·STF 2383 CD(2025), STFA 37 AD(2021), 등급·색지수는 Tycho-2·TDSC', epoch: 2025,
   },
   {
@@ -123,7 +123,7 @@ export const DOUBLE_STARS: DoubleStar[] = [
       { from: 'A', to: 'B', sep: 14.4, pa: 153, year: 2022, source: WDS + ' STF 1744 AB' },
       { from: 'A', to: '알코르', sep: 708.5, pa: 71.3, year: 1991.25, source: '히파르코스 신판 위치(van Leeuwen 2007)' },
     ],
-    note: '맨눈으로 미자르와 알코르(약 12′)가 나뉘고, 망원경으로 보면 미자르가 다시 A·B 두 별(14″)로 나뉩니다.',
+    note: '맨눈으로 미자르와 알코르(약 12′)가 나뉘어요. 망원경으로 보면 미자르가 다시 A·B 두 별(14″)로 나뉘어요.',
     source: 'WDS STF 1744 AB(2022), 알코르는 히파르코스 신판 위치, 등급·색지수는 BSC5', epoch: 2022,
   },
   {
@@ -134,7 +134,7 @@ export const DOUBLE_STARS: DoubleStar[] = [
     // 별 목록의 등급 1.58은 A와 B를 합친 빛이다.
     components: [primary(1.98, 0.03), star('B', 5.4, 51, 2.88, 0.04)],
     measures: [{ from: 'A', to: 'B', sep: 5.4, pa: 51, year: 2023, source: WDS + ' STF 1110 AB' }],
-    note: '밝기가 비슷한 흰 별 두 개가 약 5″ 떨어져 있습니다. 두 별이 서로 돌고 있어 위치각이 해마다 조금씩 바뀝니다.',
+    note: '밝기가 비슷한 흰 별 두 개가 약 5″ 떨어져 있어요. 두 별이 서로 돌고 있어 위치각이 해마다 조금씩 바뀌어요.',
     source: 'WDS STF 1110 AB(2023), 등급·색지수는 BSC5', epoch: 2023,
   },
   {
@@ -145,7 +145,7 @@ export const DOUBLE_STARS: DoubleStar[] = [
     // A–BC: WDS STF 668 A,BC, 2023년 9.4″·204°.
     components: [primary(0.12, -0.03), star('B', 9.4, 204, 6.8, -0.07)],
     measures: [{ from: 'A', to: 'B', sep: 9.4, pa: 204, year: 2023, source: WDS + ' STF 668 A,BC' }],
-    note: '두 별의 밝기 차이가 약 6.7등급(약 470배)이라 반성이 주성 빛에 묻히기 쉽습니다. 시상이 좋은 밤에 중간 배율 이상으로 찾아보세요.',
+    note: '두 별의 밝기 차이가 약 6.7등급(약 470배)이라 반성이 주성 빛에 묻히기 쉬워요. 시상이 좋은 밤에 중간 배율 이상으로 찾아보세요.',
     source: 'WDS STF 668 A,BC(2023), A 등급·색지수는 BSC5, B 색지수는 분광형으로 추정', epoch: 2023,
   },
   {
@@ -155,7 +155,7 @@ export const DOUBLE_STARS: DoubleStar[] = [
     // A–BC: WDS STF 205 A,BC, 2024년 9.5″·63°.
     components: [primary(2.26, 1.37), star('B', 9.5, 63, 4.84, 0.03)],
     measures: [{ from: 'A', to: 'B', sep: 9.5, pa: 63, year: 2024, source: WDS + ' STF 205 A,BC' }],
-    note: '금빛 주성과 푸른빛 반성이 대비를 이룹니다. 알비레오보다 가까워 배율을 조금 더 높여야 나뉩니다.',
+    note: '금빛 주성과 푸른빛 반성이 대비를 이뤄요. 알비레오보다 가까워 배율을 조금 더 높여야 나뉘어요.',
     source: 'WDS STF 205 A,BC(2024), 등급·색지수는 BSC5', epoch: 2024,
   },
   {
@@ -167,7 +167,7 @@ export const DOUBLE_STARS: DoubleStar[] = [
     // AB: WDS STF 93 AB, 2016년 18.4″·236°.
     components: [primary(2.02, 0.60), star('B', 18.4, 236, 8.7, 0.39)],
     measures: [{ from: 'A', to: 'B', sep: 18.4, pa: 236, year: 2016, source: WDS + ' STF 93 AB' }],
-    note: '밝은 주성에서 약 18″ 떨어진 곳에 9등급에 가까운 어두운 반성이 있습니다. 두 별의 밝기 차이(약 6.7등급)가 커서 반성을 찾기 어렵습니다.',
+    note: '밝은 주성에서 약 18″ 떨어진 곳에 9등급에 가까운 어두운 반성이 있어요. 두 별의 밝기 차이(약 6.7등급)가 커서 반성을 찾기 어려워요.',
     source: 'WDS STF 93 AB(2016), A 등급·색지수는 BSC5, B 등급은 Gaia DR3에서 환산, B 색지수는 분광형으로 추정', epoch: 2016,
   },
 ];

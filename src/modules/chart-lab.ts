@@ -77,6 +77,8 @@ export function createChartLab(state: AppState, root: HTMLElement): LabPage {
   // 주소의 장면은 이 화면으로 바로 열 때만 쓴다 (다른 실험의 같은 이름 매개변수와 섞이지 않게)
   if (/^#D\/star-chart/.test(location.hash)) applyQuery(s);
   const ui = labLayout(root, change, click);
+  ui.heading('성도 만들기', '같은 별 목록으로 지평 성도와 적도 지도를 그려요.',
+    '<ul class="model-badges" aria-label="모형의 가정"><li>별 위치 J2000, 세차 무시</li><li>대기 굴절 무시</li></ul>');
   ui.stage.innerHTML = `<figure class="chart-one"><figcaption class="chart-cap"><b></b><small></small></figcaption><div class="sc-box" role="img"></div></figure>
     <div class="chart-four" hidden>${LETTERS.map((l) => `<figure data-letter="${l}"><figcaption><b>${l}</b><span></span></figcaption><div class="sc-box" role="img"></div></figure>`).join('')}</div>
     <p class="chart-note" aria-live="polite"></p>`;
@@ -100,12 +102,12 @@ export function createChartLab(state: AppState, root: HTMLElement): LabPage {
         ${select('hour', '관측 시각 (지방 태양시)', String(s.hoursFromMidnight), HOURS)}</div>
       <div data-show="date">${select('place', '장소', s.place, Object.fromEntries(LOCATIONS.map((l) => [l.id, l.name])))}
         <label class="row">날짜 (저녁 기준)<input type="date" data-key="date" /></label>
-        <div class="lab-buttons">${button('from-a', '천문 현상(A)의 시각과 장소로')}</div>
+        <div class="lab-buttons">${button('from-a', '천문 현상의 시각과 장소 가져오기')}</div>
         <p class="hint from-a-note" aria-live="polite"></p></div>
       <div data-show="season manual">${range('latDeg', '관측지 위도', s.latDeg, -90, 90, 0.5, '°')}</div>
       <p class="hint mode-note"></p></section>`
     + `<section data-show="four"><h3>네 계절 비교</h3>
-      <p class="hint">같은 곳, 같은 시각에 본 네 계절의 하늘을 섞어서 A~D로 보여요. 어느 것이 어느 계절일까요?</p>
+      <p class="hint">같은 곳, 같은 시각에 본 네 계절의 하늘을 섞어서 A~D로 보여요.</p>
       ${range('fourLat', '관측지 위도', s.latDeg, -90, 90, 0.5, '°')}
       ${select('fourHour', '관측 시각 (지방 태양시)', String(s.hoursFromMidnight), HOURS)}
       <label class="lab-check"><input type="checkbox" data-key="answers" /> 글자마다 계절 보이기 (정답)</label>
@@ -164,9 +166,10 @@ export function createChartLab(state: AppState, root: HTMLElement): LabPage {
   });
   const sunAlt = (c: ChartConditions) => (c.sun ? horVecToAltAz(eqToHorVec(c.sun, c.lstDeg, c.latDeg)).alt : null);
 
-  /** 성도 위에 쓰는 조건 (교사용) */
+  const kindText = () => `${KIND_LABEL[s.kind]} · ${s.magLimit}등급까지`;
+  /** 저장하는 성도 위에 쓰는 조건. 화면에서는 수치와 가정이 따로 보이므로 제목과 kindText만 쓴다 */
   function caption(c: ChartConditions): { title: string; notes: string[] } {
-    const kind = `${KIND_LABEL[s.kind]} · ${s.magLimit}등급까지`;
+    const kind = kindText();
     if (s.mode === 'season') {
       const sun = idealSun(s.sunLonDeg);
       return {
@@ -180,7 +183,7 @@ export function createChartLab(state: AppState, root: HTMLElement): LabPage {
     if (s.mode === 'manual') {
       return {
         title: `${latText(s.latDeg)} · 지방항성시 ${fmtHours(c.lstDeg)}`,
-        notes: [`날짜와 태양을 정하지 않은 하늘: 위도와 지방항성시만으로 그렸어요`, `${kind} · 별 J2000`],
+        notes: [`날짜와 태양을 정하지 않은 하늘: 위도와 지방항성시만으로 그림`, `${kind} · 별 J2000`],
       };
     }
     const p = place(), d = localDate(s.time, p.tz), alt = sunAlt(c)!;
@@ -229,7 +232,7 @@ export function createChartLab(state: AppState, root: HTMLElement): LabPage {
       // 조건 글을 먼저 써서 그 높이를 뺀 자리에 그림을 맞춘다
       oneCap.hidden = !s.caption;
       oneCap.querySelector('b')!.textContent = cap.title;
-      oneCap.querySelector('small')!.textContent = cap.notes.join(' · ');
+      oneCap.querySelector('small')!.textContent = kindText();
       if (narrow.matches) {
         px = one.clientWidth;
         oneBox.style.width = oneBox.style.height = '';
@@ -316,8 +319,8 @@ export function createChartLab(state: AppState, root: HTMLElement): LabPage {
       if (here) s.place = here.id;
       s.time = state.clock.time;
       ui.find('.from-a-note').textContent = here
-        ? `A의 시각과 장소(${here.name})를 가져왔어요.`
-        : `A의 관측지(${a.name})는 이 목록에 없어 시각만 가져왔어요. 장소를 골라 주세요.`;
+        ? `천문 현상의 시각과 장소(${here.name})를 가져왔어요.`
+        : `천문 현상에서 고른 장소(${a.name})는 이 목록에 없어서 시각만 가져왔어요. 장소를 골라 주세요.`;
     }
     sync();
   }
@@ -476,24 +479,8 @@ export function createChartLab(state: AppState, root: HTMLElement): LabPage {
     note.textContent = alt !== null && alt > -6 ? '태양이 지평선 가까이나 위에 있어 실제로는 하늘이 밝아 별이 잘 보이지 않아요.' : '';
   }
 
-  let headFor = '';
-  function syncHeading() {
-    const badges = [
-      '별 위치 J2000 · 세차 무시', '대기 굴절 무시',
-      s.view === 'four' || s.mode === 'season' ? '태양은 황도를 고르게 (이상화)' : s.mode === 'date' ? '실제 천문력' : '날짜 없이 위도·항성시만',
-    ];
-    const key = badges.join();
-    if (key === headFor) return;
-    headFor = key;
-    ui.heading(
-      '성도 만들기',
-      '같은 별 목록으로 지평 성도와 적도 지도를 그려요. 계절과 시각을 바꾸면 자오선에 걸리는 하늘이 어떻게 달라질까요?',
-      `<ul class="model-badges" aria-label="모형의 가정">${badges.map((b) => `<li>${b}</li>`).join('')}</ul>`,
-    );
-  }
 
   function sync() {
-    syncHeading();
     one.hidden = s.view !== 'one';
     four.hidden = s.view !== 'four';
     syncControls();
@@ -576,27 +563,27 @@ export function createChartLab(state: AppState, root: HTMLElement): LabPage {
     if (action === 'save-svg') {
       const name = `chart01-${stamp()}`;
       ok = downloadFile(name + '.svg', svgAddMeta(chartSvg().svg, exportMeta()), 'image/svg+xml');
-      out.textContent = ok ? `${name}.svg 를 저장했어요 (벡터, 설정 정보 포함).` : 'SVG를 저장하지 못했어요.';
+      out.textContent = ok ? `${name}.svg를 저장했어요 (벡터, 설정 정보 포함).` : 'SVG를 저장하지 못했어요.';
     } else if (action === 'save-png') {
       const name = `chart01-${stamp()}`;
       const { svg, w, h } = chartSvg();
       const canvas = await svgCanvas(svg, w, h, 2.4);
       const blob = canvas && await canvasPng(canvas, exportMeta());
       ok = !!blob && downloadBlob(name + '.png', blob);
-      out.textContent = ok ? `${name}.png 를 저장했어요 (${canvas!.width}×${canvas!.height} 화소, 설정 정보 포함).` : 'PNG를 만들지 못했어요.';
+      out.textContent = ok ? `${name}.png를 저장했어요 (${canvas!.width}×${canvas!.height} 화소, 설정 정보 포함).` : 'PNG를 만들지 못했어요.';
     } else if (action === 'save-json') {
       const name = `chart01-${stamp()}`;
       ok = downloadFile(name + '.json', JSON.stringify(exportMeta(), null, 2), 'application/json');
-      out.textContent = ok ? `${name}.json 을 저장했어요.` : 'JSON을 저장하지 못했어요.';
+      out.textContent = ok ? `${name}.json을 저장했어요.` : 'JSON을 저장하지 못했어요.';
     } else if (action === 'sheet-student') {
       // 파일 이름에도 계절·씨앗을 넣지 않는다 (교사용과 같은 실험 ID만)
       const name = `annual01-student-${stamp()}`;
       ok = downloadFile(name + '.svg', studentSheet(seasonSet(s.latDeg, s.hoursFromMidnight, s.seed), sheetOptions()), 'image/svg+xml');
-      out.textContent = ok ? `${name}.svg 를 저장했어요 (A4, 학생용). 브라우저로 열어 인쇄할 수 있어요.` : '활동지를 저장하지 못했어요.';
+      out.textContent = ok ? `${name}.svg를 저장했어요 (A4, 학생용). 브라우저로 열어 인쇄할 수 있어요.` : '활동지를 저장하지 못했어요.';
     } else if (action === 'sheet-teacher') {
       const name = `annual01-teacher-${stamp()}`;
       ok = downloadFile(name + '.svg', teacherSheet(seasonSet(s.latDeg, s.hoursFromMidnight, s.seed), sheetOptions(), s.seed, sceneLink()), 'image/svg+xml');
-      out.textContent = ok ? `${name}.svg 를 저장했어요 (A4, 교사용 정답).` : '정답지를 저장하지 못했어요.';
+      out.textContent = ok ? `${name}.svg를 저장했어요 (A4, 교사용 정답).` : '정답지를 저장하지 못했어요.';
     } else if (action === 'sheet-json') {
       const name = `annual01-answers-${stamp()}`;
       const set = seasonSet(s.latDeg, s.hoursFromMidnight, s.seed);
@@ -613,7 +600,7 @@ export function createChartLab(state: AppState, root: HTMLElement): LabPage {
         url: sceneLink(),
       };
       ok = downloadFile(name + '.json', JSON.stringify(meta, null, 2), 'application/json');
-      out.textContent = ok ? `${name}.json 을 저장했어요 (정답과 조건).` : 'JSON을 저장하지 못했어요.';
+      out.textContent = ok ? `${name}.json을 저장했어요 (정답과 조건).` : 'JSON을 저장하지 못했어요.';
     } else if (action === 'copy-link') {
       const url = sceneLink();
       ok = await copyText(url);
@@ -623,10 +610,10 @@ export function createChartLab(state: AppState, root: HTMLElement): LabPage {
 
   function teacherPanel(): string {
     return `<details class="teacher-notes"><summary>교사용 설명 (투영과 가정)</summary>
-        <p>별·선·눈금은 모두 같은 별 목록(히파르코스 기반, J2000)의 방향벡터에서 계산해요. 지평 성도는 방위정거 투영(천정 가운데, 천정거리에 비례한 반지름, 북 위·동 왼쪽)이고, 적도 지도는 적경-적위 직사각형(동이 왼쪽)이에요. 적도 지도는 극에 가까울수록 동서로 늘어나 보이고, 지도 양 끝에서 선을 끊어요.</p>
-        <p><b>계절(이상화)</b>은 태양이 황도 위를 고르게 돈다고 보고, 태양 황경 L에서 태양의 적경 α☉를 구한 뒤 지방항성시 = α☉ + 15° × (지방 태양시 − 12시)로 정해요. 한밤중이면 태양의 정반대 적경이 자오선에 와요. 실제 분점·지점 날짜나 표준시 자정이 아니에요.</p>
-        <p><b>날짜와 시각</b>은 astronomy-engine으로 그 장소의 항성시와 태양·달·행성의 방향을 계산해요. 별은 J2000이라 세차(25년에 약 0.35°)만큼 어긋날 수 있고, 대기 굴절은 넣지 않았어요.</p>
-        <p><b>네 계절 비교</b>의 학생용 활동지에는 날짜·계절·순서 씨앗을 넣지 않고, 태양·행성·별자리 이름을 지워요. 순서는 씨앗으로 섞되 계절 차례대로(앞으로나 뒤로 한 칸씩) 놓이는 순서는 쓰지 않아요. 공전 그림의 분점·지점과 춘분점 방향이 정답을 하나로 정하는 단서예요. 새 상황 문제는 <b>성도 한 장</b>에서 조건 글을 끄고 원하는 태양 황경으로 저장하세요.</p>
+        <p>별·선·눈금은 모두 같은 별 목록(히파르코스 기반, J2000)의 방향벡터에서 계산합니다. 지평 성도는 방위정거 투영(천정 가운데, 천정거리에 비례한 반지름, 북 위·동 왼쪽)이고, 적도 지도는 적경-적위 직사각형(동이 왼쪽)입니다. 적도 지도는 극에 가까울수록 동서로 늘어나 보이고, 지도 양 끝에서 선을 끊습니다.</p>
+        <p><b>계절(이상화)</b>은 태양이 황도 위를 고르게 돈다고 보고, 태양 황경 L에서 태양의 적경 α☉를 구한 뒤 지방항성시 = α☉ + 15° × (지방 태양시 − 12시)로 정합니다. 한밤중이면 태양의 정반대 적경이 자오선에 옵니다. 실제 분점·지점 날짜나 표준시 자정이 아닙니다.</p>
+        <p><b>날짜와 시각</b>은 astronomy-engine으로 그 장소의 항성시와 태양·달·행성의 방향을 계산합니다. 별은 J2000이라 세차(25년에 약 0.35°)만큼 어긋날 수 있고, 대기 굴절은 넣지 않았습니다.</p>
+        <p><b>네 계절 비교</b>의 학생용 활동지에는 날짜·계절·순서 씨앗을 넣지 않고, 태양·행성·별자리 이름을 지웁니다. 순서는 씨앗으로 섞되 계절 차례대로(앞으로나 뒤로 한 칸씩) 놓이는 순서는 쓰지 않습니다. 공전 그림의 분점·지점과 춘분점 방향이 정답을 하나로 정하는 단서입니다. 새 상황 문제는 <b>성도 한 장</b>에서 조건 글을 끄고 원하는 태양 황경으로 저장하면 됩니다.</p>
       </details>
       <div data-show="one">
         <p class="field-label">교재용 저장</p>

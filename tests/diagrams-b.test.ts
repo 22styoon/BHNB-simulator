@@ -86,10 +86,10 @@ describe('초점 조절(접안렌즈 위치)', () => {
 
   it('그림에는 상태와 과장 표시를 적는다', () => {
     const at = (d: number) => assemblyDiagram(scope(), { focusOffsetMm: d });
-    expect(at(0)).toContain('나가는 빛이 평행합니다');
+    expect(at(0)).toContain('나가는 빛이 평행해요');
     expect(at(0)).not.toContain('과장해 그림');
-    expect(at(1.2)).toMatch(/바깥으로 1\.2 mm 뺐을 때: 나가는 빛이 모입니다/);
-    expect(at(-0.5)).toMatch(/안으로 0\.5 mm 넣었을 때: 나가는 빛이 퍼집니다/);
+    expect(at(1.2)).toMatch(/바깥으로 1\.2 mm 뺐을 때: 나가는 빛이 모여요/);
+    expect(at(-0.5)).toMatch(/안으로 0\.5 mm 넣었을 때: 나가는 빛이 퍼져요/);
     expect(at(1.2)).toContain('초점 이동은 과장해 그림');
     expect(at(1.2)).toContain('렌즈 사이 거리 809.2 mm');
   });
@@ -184,7 +184,7 @@ describe('색수차 확대 그림', () => {
       const c = assemblyGeometry(scope({ design, objective: 'singlet' })).chromatic;
       expect(c).toMatchObject({ objective: null, shiftMm: 0, spreadPx: 0, blue: 0, green: 0, red: 0 });
       const svg = assemblyDiagram(scope({ design }), { showChromatic: true });
-      expect(svg).toContain('모든 색이 한 점에 모입니다');
+      expect(svg).toContain('모든 색이 한 점에');
       expect(attr(svg, 'focus-blue', 'cx')).toBe(attr(svg, 'focus-red', 'cx'));
     }
   });

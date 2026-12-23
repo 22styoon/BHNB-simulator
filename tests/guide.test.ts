@@ -1,7 +1,7 @@
 // 할 일 줄: 모든 단계가 짚을 곳을 갖고, '다음'이 활동 고르기의 차례를 따른다.
 import { describe, expect, it } from 'vitest';
 import { ACTIVITY_GROUPS } from '../src/classroom/activities';
-import { GUIDES, GUIDE_ORDER, nextActivity, stepNames } from '../src/ui/guide';
+import { GUIDES, GUIDE_ORDER, guideFor, nextActivity, stepNames } from '../src/ui/guide';
 
 describe('할 일 짚기', () => {
   it('단계마다 [단추 이름]이나 짚을 곳(at)이 있다', () => {
@@ -10,6 +10,20 @@ describe('할 일 짚기', () => {
         expect(stepNames(step).length > 0 || !!g.at?.[i], `${id} ${i + 1}단계: ${step}`).toBe(true);
       });
     }
+  });
+  it('세 번째 할 일이 잠긴 활동으로 가면 지금 화면에서 할 일로 바꾼다', () => {
+    const open = () => true, locked = () => false;
+    for (const [id, g] of Object.entries(GUIDES)) {
+      expect(guideFor(id, open), id).toBe(g);
+      if (!g.instead) continue;
+      const now = guideFor(id, locked)!;
+      expect(now.steps.slice(0, 2), id).toEqual(g.steps.slice(0, 2));
+      expect(now.steps[2], id).toBe(g.instead.step);
+      expect(now.steps[2], id).toMatch(/요$/);
+      expect(stepNames(now.steps[2]).length > 0 || !!now.at?.[2], id).toBe(true);
+    }
+    expect(guideFor('free', locked)!.steps[2]).not.toContain('망원경');
+    expect(guideFor('없는/화면', open)).toBeUndefined();
   });
   it('[ ] 안의 이름을 뽑는다', () => {
     expect(stepNames('[동], [남], [서]를 눌러 비교하세요')).toEqual(['동', '남', '서']);

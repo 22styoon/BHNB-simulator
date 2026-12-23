@@ -132,7 +132,7 @@ export class DurationSphere extends SphereCanvas {
       mark(scale(zenith, -1), '천저', TRACK.horizon, 2, TRACK.horizon);
       ['북', '동', '남', '서'].forEach((name, i) => mark(altAzToHorVec(i * 90, 0), name, TRACK.horizon, 1.4));
     }
-    mark(origin, '관측자', '#e0e8ef', 3, '#e0e8ef');
+    mark(origin, '관찰자', '#e0e8ef', 3, '#e0e8ef');
     mark(current.enu, '', TRACK.current, 8, sky);
     mark(current.enu, '', TRACK.current, 3.8, TRACK.current);
 

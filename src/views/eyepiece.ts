@@ -1137,7 +1137,7 @@ export function drawEyepiece(canvas: HTMLCanvasElement, scope: Telescope, target
   // 화면 안 알림(모의·단순화 표시)
   const note = (text: string) => label(c, text, cx, cy + 0.86 * r, Math.round(fontPx * 0.78), 'rgba(255,214,150,0.95)');
   if (body?.body === 'Moon') note('단순화한 지도: 주요 지형의 위치만');
-  else if (body?.body === 'Sun') note('실제 태양은 전용 필터 없이 절대 보면 안 됩니다');
+  else if (body?.body === 'Sun') note('실제 태양은 전용 필터 없이 절대 보면 안 돼요');
   else if (body && (body.body === 'Jupiter' || body.body === 'Saturn' || body.body === 'Mars')) note('표면 무늬는 단순화한 모습');
   c.restore();
   report.frameMs = performance.now() - start;

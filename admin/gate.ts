@@ -5,9 +5,9 @@ import { ApiFailure, enterClass, openClass } from './api';
 
 const ERRORS: Record<string, string> = {
   'bad-pass': '강사 암호나 조교 코드가 맞지 않습니다.',
-  'bad-name': '이름을 써 주세요.',
-  'no-class': '그 코드의 수업이 없습니다. 숫자를 확인하세요. 이미 마쳤거나 오래되어 지워졌을 수도 있습니다.',
-  'too-many-tries': '너무 여러 번 틀렸습니다. 1분 뒤에 다시 해 주세요.',
+  'bad-name': '이름을 쓰세요.',
+  'no-class': '그 코드의 수업이 없습니다. 숫자를 확인하세요. 이미 마쳤거나 오래되어 지워진 수업일 수 있습니다.',
+  'too-many-tries': '여러 번 틀려서 잠시 막혔습니다. 1분 뒤에 다시 하세요.',
   'not-ready': '수업 서버에 강사 암호(LEAD_PASS)가 아직 없거나 너무 짧습니다. 배포 안내를 확인하세요.',
   offline: '수업 서버에 연결하지 못했습니다. 인터넷을 확인하세요.',
 };
@@ -55,7 +55,7 @@ export function setupGate(root: HTMLElement, entered: () => Promise<void>): Gate
           await send();
         } catch (err) {
           const why = err instanceof ApiFailure ? err.code : '';
-          problem.textContent = invited && why === 'bad-pass' ? '이 조교용 링크는 더 쓸 수 없습니다. 강사에게 새 링크를 받으세요.' : ERRORS[why] ?? '들어가지 못했습니다. 다시 한 번 눌러 보세요.';
+          problem.textContent = invited && why === 'bad-pass' ? '이 조교용 링크는 더 쓸 수 없습니다. 강사에게 새 링크를 받으세요.' : ERRORS[why] ?? '들어가지 못했습니다. 다시 눌러 보세요.';
           return;
         } finally {
           go.disabled = false;
@@ -71,7 +71,7 @@ export function setupGate(root: HTMLElement, entered: () => Promise<void>): Gate
     code.input.value = invite ? showCode(invite.code) : last.code ? showCode(last.code) : '';
     const pass = field('조교 코드 또는 강사 암호', 'in-pass', { type: 'password' });
     const enter = form('enter-class', invited ? '수업에 함께하기' : '열려 있는 수업에 들어가기', invited ? [h('p', { class: 'code' }, showCode(invite!.code)), name.row] : [code.row, pass.row, name.row],
-      invited ? '받은 링크로 조교로 들어갑니다. 이름은 다른 선생님과, 도움을 요청한 학생에게 보입니다.' : '', '들어가기', true, async () => {
+      invited ? '조교로 들어갑니다. 이름은 다른 선생님과 도움을 요청한 학생에게 보입니다.' : '', '들어가기', true, async () => {
         const c = invited ? invite!.code : cleanCode(code.input.value);
         if (!c) throw new ApiFailure('no-class');
         await enterClass(c, invited ? invite!.key : pass.input.value, name.input.value);

@@ -30,7 +30,7 @@ import { setupAppInstall } from './ui/app-install';
 import { version as appVersion } from '../package.json';
 import { MissionController } from './education/mission-controller';
 import { newId, pickStorage } from './education/record';
-import { GUIDES, setupGuide, stepText } from './ui/guide';
+import { guideFor, setupGuide, stepText } from './ui/guide';
 import { setupHome } from './ui/home';
 import { setupMissionPanel } from './ui/mission-panel';
 import { runTour, shown } from './ui/spotlight';
@@ -50,7 +50,7 @@ function initSpaceView() {
   } catch (error) {
     console.warn('우주 시점 초기화 실패', error);
     spaceView = null;
-    $('space-body').textContent = '우주 시점에는 WebGL이 필요합니다. 지상 시점과 망원경, 천체 사진은 계속 사용할 수 있습니다.';
+    $('space-body').textContent = '우주 시점에는 WebGL이 필요해요. 지상 시점과 망원경, 천체 사진은 그대로 쓸 수 있어요.';
   }
 }
 const skyView = new SkyView(state, $('sky-body'));
@@ -148,17 +148,22 @@ function startTour(): void {
   const panel = root ? labPart(root, '.lab-controls') : $('panel');
   const panelInView = shown(panel) && panel.getBoundingClientRect().top < innerHeight - 80;
   const toggleName = panelToggle.textContent!.trim();
+  // 미션에서는 주제, 장소, 시각을 바꿀 수 없다
+  const mission = !!missions.activeId;
+  const timeText = mission ? '이 미션에서는 관측 시각이 정해져 있어요.'
+    : state.clock.locked ? '지금은 관측 시각이 고정돼 있어요. [고정 풀기]를 누르면 시간을 움직일 수 있어요.'
+    : '재생 단추(스페이스 바)로 시간을 흐르게 하고, 막대를 끌어 시각을 바꿔요. 시계를 누르면 날짜를 고를 수 있어요.';
   runTour([
-    { el: $('modules'), title: '주제 고르기', text: '천문 현상, 망원경, 천체 사진, 모형 실험 가운데 하나를 골라요.' },
-    { el: shown($('tabs')) ? $('tabs') : $('lesson-select'), title: '주제 안의 활동', text: a ? '고른 주제 안의 활동이에요. 왼쪽부터 차례로 해 보세요.' : '고른 주제 안의 활동이에요. 번호 차례로 하면 돼요.' },
+    { el: mission ? null : $('modules'), title: '주제 고르기', text: '천문 현상, 망원경, 천체 사진, 모형 실험 가운데 하나를 골라요.' },
+    { el: shown($('tabs')) ? $('tabs') : $('lesson-select'), title: '주제 안의 활동', text: '고른 주제 안의 활동이에요. 앞에서부터 차례로 해 보세요.' },
     { el: $('guide'), title: '질문과 할 일', text: `이 화면에서 알아볼 질문과 할 일 세 가지예요.${$('guide-steps').hidden ? ' ‘할 일 보기’를 누르면 펼쳐져요.' : ''} 할 일을 누르면 어디를 만지면 되는지 빛나는 테두리로 짚어 줘요. 다 하면 끝에 있는 다음 활동으로 넘어가요.` },
     { el: a ? $('sky-body') : labPart(root, '.lab-stage'), title: a ? '하늘' : '실험 화면', text: a ? '끌면 하늘이 돌아가고, 휠이나 두 손가락으로 확대해요. 별이나 행성을 누르면 골라요.' : '조건을 바꾸면 결과가 여기 그려져요. 끌거나 눌러서 움직이는 그림도 있어요.' },
-    { el: a ? $('space-body') : null, title: '우주 시점', text: '같은 순간을 우주에서 본 모습이에요. 끌어 돌려 볼 수 있어요. 크기와 거리는 실제와 달라요.' },
+    { el: a ? $('space-body') : null, title: '우주 시점', text: '같은 순간을 우주에서 본 모습이에요. 끌면 돌아가요. 크기와 거리는 실제와 달라요.' },
     panelInView
-      ? { el: panel, title: a ? '관측 노트' : '조작 패널', text: a ? '고른 천체의 좌표, 관측값, 탐구 질문을 여기서 읽어요.' : '막대를 끌고 단추를 눌러 조건을 바꿔요. 위에서부터 차례로 보면 돼요.' }
+      ? { el: panel, title: mission ? '미션 안내' : a ? '관측 노트' : '조작 패널', text: mission ? '단계마다 무엇을 할지 여기에 나와요. 답도 여기서 골라요.' : a ? '고른 천체의 좌표, 관측값, 탐구 질문을 여기서 읽어요.' : '막대를 끌고 단추를 눌러 조건을 바꿔요. 위에서부터 차례로 보면 돼요.' }
       : { el: panelToggle, title: toggleName, text: scrolls(id) ? '누르면 값을 바꾸는 칸으로 내려가요. 다시 누르면 그림으로 돌아와요.' : '누르면 값을 바꾸는 칸과 탐구 질문이 열려요.' },
-    { el: document.querySelector<HTMLElement>('footer.timeline:not([hidden])'), title: '시간 막대', text: a || id === 'B' || id === 'C' ? '재생 단추(스페이스 바)로 시간을 흐르게 하고, 막대를 끌어 시각을 바꿔요. 시계를 누르면 날짜를 고를 수 있어요.' : '재생 단추로 움직여 보고, 막대를 끌어 조건을 바꿔요.' },
-    { el: $('site-button'), title: '관측 장소', text: '눌러서 관측하는 곳과 위도를 바꿔요.' },
+    { el: document.querySelector<HTMLElement>('footer.timeline:not([hidden])'), title: '시간 막대', text: a || id === 'B' || id === 'C' ? timeText : '재생 단추로 움직여 보고, 막대를 끌어 조건을 바꿔요.' },
+    { el: mission ? null : $('site-button'), title: '관측 장소', text: '눌러서 관측하는 곳과 위도를 바꿔요.' },
     { el: $('home-button'), title: '활동 고르기', text: '모든 활동을 질문으로 보고 골라요. 학생 등록도 여기서 해요.' },
     { el: $('help'), title: '사용 안내', text: '막히면 여기를 눌러요. 화면 안내도 여기서 다시 볼 수 있어요.' },
   ]);
@@ -170,7 +175,7 @@ $('tour-start').addEventListener('click', () => {
 });
 function showHelp(forTeacher = false): void {
   const screen = activeScreen();
-  const g = home.isOpen ? null : GUIDES[screen];
+  const g = home.isOpen ? null : guideFor(screen, allowed);
   const now = $('help-now');
   now.hidden = !g;
   if (g) {
@@ -194,7 +199,7 @@ function showHelp(forTeacher = false): void {
     });
     const tip = document.createElement('p');
     tip.className = 'hint';
-    tip.textContent = '단계를 누르면 화면에서 그곳을 짚어 줘요.';
+    tip.textContent = '궁금한 단계를 눌러 보세요.';
     now.replaceChildren(title, list, tip);
   }
   $<HTMLDetailsElement>('help-teacher').open = forTeacher;
@@ -303,11 +308,6 @@ function buildTabs(): void {
   for (const t of items) {
     const b = document.createElement('button');
     b.textContent = t.label;
-    if (c) {
-      const step = document.createElement('span');
-      step.textContent = String(tabs.childElementCount + 1).padStart(2, '0');
-      b.prepend(step);
-    }
     b.dataset.tab = t.id;
     lesson.add(new Option(t.label, t.id));
     b.addEventListener('click', () => {
@@ -358,7 +358,7 @@ function updatePanelLabel() {
   const id = state.module;
   const jump = scrolls(id);
   const back = jump && atControls(moduleRoots[id as SubModule]);
-  const label = jump ? (back ? '실습 보기 ↑' : '조작 보기 ↓') : id === 'A' ? '관측 노트' : '조작 패널';
+  const label = jump ? (back ? '실습 보기' : '조작 보기') : id === 'A' ? '관측 노트' : '조작 패널';
   if (panelLabel.textContent !== label) panelLabel.textContent = label;
   if (jump) panelToggle.removeAttribute('aria-expanded');
   else panelToggle.setAttribute('aria-expanded', String(panelOpen[id] && (id !== 'A' || !settingsOpen)));
@@ -494,7 +494,7 @@ $('retro-go').addEventListener('click', goRetro);
 // ---------- 관측 장소 ----------
 const locSel = $<HTMLSelectElement>('location');
 for (const l of LOCATIONS) locSel.add(new Option(l.name, l.id));
-locSel.add(new Option('직접 입력 (위도 슬라이더)', 'custom'));
+locSel.add(new Option('위도 직접 고르기', 'custom'));
 locSel.addEventListener('change', () => {
   if (locSel.value === 'custom') {
     state.location = { ...state.location, id: 'custom', name: '사용자 지정' };

@@ -25,10 +25,11 @@ body[data-class] .cls-link.off { color: var(--accent); }
 body[data-class] .cls-link.off::before { background: none; border: 2px solid var(--accent); }
 body[data-class] .cls-link.file::before { border-radius: 2px; }
 body[data-class] .cls-now { margin-left: auto; color: var(--accent); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-body[data-class] .cls-now[hidden] + .cls-file, body[data-class] .cls-now[hidden] + .cls-file[hidden] + .cls-help,
-body[data-class] .cls-now[hidden] + .cls-file[hidden] + .cls-help[hidden] + .cls-leave { margin-left: auto; }
+body[data-class] .cls-now[hidden] + .cls-file, body[data-class] .cls-now[hidden] + .cls-file[hidden] + .cls-help-note,
+body[data-class] .cls-now[hidden] + .cls-file[hidden] + .cls-help-note[hidden] + .cls-help,
+body[data-class] .cls-now[hidden] + .cls-file[hidden] + .cls-help-note[hidden] + .cls-help[hidden] + .cls-leave { margin-left: auto; }
 body[data-class] .cls-help { font-weight: 700; }
-body[data-class] .cls-help[aria-pressed=true] { background: var(--accent); color: #171a1c; border-color: var(--accent); }
+body[data-class] .cls-help-note { color: var(--accent); font-weight: 700; }
 body[data-class] .cls-leave { border: 0; color: var(--muted); padding-inline: 4px; }
 
 /* 잠금: 지금 활동과 관계없는 이동 단추를 치운다 */
@@ -106,6 +107,6 @@ body[data-class] .modules button:disabled { opacity: .35; }
   body[data-class] .cls-link { font-size: 12px; white-space: nowrap; }
   body[data-class=web] .cls-link { display: none; }
   body[data-class] .cls-now { order: 9; flex-basis: 100%; margin: 0; justify-content: flex-start; border: 0; padding-inline: 0; }
-  body[data-class] .cls-help { margin-left: auto; }
+  body[data-class] .cls-help-note, body[data-class] .cls-help-note[hidden] + .cls-help { margin-left: auto; }
   .cls-toast { top: 130px; width: max-content; }
 }

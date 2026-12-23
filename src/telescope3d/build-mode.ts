@@ -17,6 +17,8 @@ export interface Progress {
   mistakes: number;
 }
 const OVERVIEW: View = { at: [0.62, 0.5, 0.02], dist: 4.3, yaw: 20, pitch: 21 };
+/** 좁은 화면: 삼각대 자리와 바닥에 놓인 부품이 함께 보이게 */
+const OVERVIEW_NARROW: View = { at: [0.72, 0.36, 0.05], dist: 4.3, yaw: 20, pitch: 26 };
 const ALONE: View = { at: [0.04, 0.76, 0], dist: 3.7, yaw: 32, pitch: 12 };
 /** 스스로 조립에서는 차례가 드러나지 않게 섞어 놓는다 */
 const SHUFFLED: PartId[] = [
@@ -24,10 +26,10 @@ const SHUFFLED: PartId[] = [
   'p_finder', 'p_slow_dec', 'p_tray', 'p_diagonal', 'p_cw_shaft', 'p_slow_ra',
 ];
 const KIND: Record<Problem['kind'], string> = {
-  socket: '끼울 자리가 아직 없습니다',
-  order: '순서를 다시 생각해 봅시다',
-  unsafe: '위험한 순서입니다',
-  loose: '조이지 않은 나사가 있습니다',
+  socket: '끼울 자리가 아직 없어요',
+  order: '순서를 다시 생각해 보세요',
+  unsafe: '위험한 순서예요',
+  loose: '조이지 않은 나사가 있어요',
 };
 const kg = (id: PartId) => {
   const m = partMass(id);
@@ -220,7 +222,7 @@ export class BuildMode implements Mode {
     if (this.asm.done) {
       void stage.fly(ALONE, ms);
     } else if (!next || (next.id === 'p_tripod' && next.kind === 'attach')) {
-      void stage.fly(narrow ? ALONE : OVERVIEW, ms);
+      void stage.fly(narrow ? OVERVIEW_NARROW : OVERVIEW, ms);
     } else {
       const { view, screwView } = INFO[next.id];
       if (next.kind === 'tighten' && screwView) {
@@ -261,7 +263,7 @@ export class BuildMode implements Mode {
     this.app.pins.set([]);
     this.app.hover(null);
     await this.insert(id);
-    this.finish(this.asm.needsTightening(id) && this.guided ? `이제 ${josa(INFO[id].screw!, '을', '를')} 조입니다. 빛나는 곳을 누르세요.` : `${josa(INFO[id].name, '을', '를')} 끼웠습니다.`);
+    this.finish(this.asm.needsTightening(id) && this.guided ? `이제 ${josa(INFO[id].screw!, '을', '를')} 조여요. 빛나는 곳을 누르세요.` : `${josa(INFO[id].name, '을', '를')} 끼웠어요.`);
     return true;
   }
   private async insert(id: PartId): Promise<void> {
@@ -307,14 +309,14 @@ export class BuildMode implements Mode {
     await move(750, (t) => {
       for (const k of RULES[id].screws!) rig.turnScrew(k, 1 - t);
     });
-    this.finish('단단히 조였습니다.');
+    this.finish('단단히 조였어요.');
   }
   private finish(message: string): void {
     this.busy = false;
     if (!this.active) return;
     this.selectNext();
     this.render();
-    this.app.notice(this.asm.done ? '조립을 마쳤습니다.' : message, 'good', 3200);
+    this.app.notice(this.asm.done ? '조립을 마쳤어요.' : message, 'good', 3200);
     this.frame();
   }
   undo(): void {
@@ -504,12 +506,12 @@ export class BuildMode implements Mode {
     let body: (HTMLElement | null)[];
     if (asm.done) {
       body = [
-        h('h2', {}, '조립을 마쳤습니다'),
+        h('h2', {}, '조립을 마쳤어요'),
         h('p', {}, asm.mistakes
-          ? `스스로 조립하면서 순서가 어긋난 적이 ${asm.mistakes}번 있었습니다. 다시 해 보며 줄여 봅시다.`
-          : '가대, 추, 경통을 안전한 순서로 올렸습니다.'),
-        h('p', {}, '아직 남은 일이 있습니다. 추와 경통의 자리를 옮겨 두 축의 균형을 맞춰야 합니다.'),
-        h('p', { class: 'care' }, h('strong', {}, '주의'), ' 망원경을 태양 쪽으로 향하게 하지 않습니다. 눈을 다치거나 불이 날 수 있습니다.'),
+          ? `스스로 조립하면서 순서가 어긋난 적이 ${asm.mistakes}번 있었어요. 다시 해 보며 줄여 보세요.`
+          : '가대, 추, 경통을 안전한 순서로 올렸어요.'),
+        h('p', {}, '추와 경통의 자리를 옮겨 두 축의 균형을 맞춰야 해요.'),
+        h('p', { class: 'care' }, h('strong', {}, '주의'), ' 망원경을 태양 쪽으로 향하게 하지 마세요. 눈을 다치거나 불이 날 수 있어요.'),
         h('div', { class: 'actions' },
           h('button', { class: 'main', onclick: () => this.app.go('motion') }, '균형 맞추러 가기'),
           h('button', { onclick: () => this.undo() }, '되돌리기'),
@@ -517,10 +519,10 @@ export class BuildMode implements Mode {
       ];
     } else {
       let title = n ? '다음은 무엇일까요?' : '무엇부터 할까요?';
-      let text = '부품을 하나 골라 끌어다 놓으세요. 순서가 틀리면 까닭을 알려 줍니다.';
+      let text = '부품 카드를 누르면 하는 일이 나와요.';
       if (!guided && loose.length) {
-        title = '조이지 않은 나사가 있습니다';
-        text = `부품은 모두 끼웠습니다. ${loose.map((id) => INFO[id].name).join(', ')}의 빛나는 나사를 누르세요.`;
+        title = '조이지 않은 나사가 있어요';
+        text = `부품은 모두 끼웠어요. ${loose.map((id) => INFO[id].name).join(', ')}의 빛나는 나사를 누르세요.`;
       } else if (info) {
         title = tightening ? `${info.screw} 조이기` : info.name;
         text = tightening ? info.tighten! : info.role;
@@ -544,7 +546,7 @@ export class BuildMode implements Mode {
 
     // 남은 부품이 앞, 끼운 부품이 뒤
     const order = (guided ? [...PART_IDS] : [...SHUFFLED]).sort((a, b) => Number(asm.on.has(a)) - Number(asm.on.has(b)));
-    const cards = h('div', { class: 'cards' }, ...order.map((id) => {
+    const cards = h('div', { class: 'cards', role: 'group', 'aria-label': '부품' }, ...order.map((id) => {
       const on = asm.on.has(id);
       return h('button', {
         class: 'card',
@@ -567,8 +569,10 @@ export class BuildMode implements Mode {
     const { panel } = this.app;
     const focus = document.activeElement?.id || document.activeElement?.getAttribute('data-id');
     const [scrollY, scrollX] = [panel.scrollTop, panel.querySelector('.cards')?.scrollLeft ?? 0];
-    panel.replaceChildren(top, bar, ...body.filter((b): b is HTMLElement => !!b), h('h3', {}, '부품'),
-      h('p', { class: 'hint', hidden: asm.done }, '카드나 매트 위의 부품을 끌어, 끼울 자리에 놓으세요.'), cards);
+    const text = body.filter((b): b is HTMLElement => !!b);
+    // 휴대폰에서는 끌어 쓸 카드 한 줄을 설명보다 먼저 둔다
+    if (matchMedia('(max-width: 679px)').matches) panel.replaceChildren(top, bar, cards, ...text);
+    else panel.replaceChildren(top, bar, ...text, h('h3', {}, '부품'), h('p', { class: 'hint', hidden: asm.done }, '카드를 끌어다 놓아도 돼요.'), cards);
     this.mat.visible = !asm.done;
     panel.scrollTop = scrollY;
     cards.scrollLeft = scrollX;

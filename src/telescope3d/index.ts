@@ -14,8 +14,8 @@ import { thumbnails } from './thumbs';
 import './telescope3d.css';
 
 const MODES: [ModeName, string, string][] = [
-  ['build', '조립하기', '부품을 끌어 빛나는 자리에 놓으세요. 순서가 틀리면 까닭을 알려 줍니다.'],
-  ['explore', '살펴보기', '부품을 누르면 이름과 하는 일이 나옵니다.'],
+  ['build', '조립하기', '순서가 틀리면 까닭을 알려 줘요.'],
+  ['explore', '살펴보기', '부품을 누르면 이름과 하는 일이 나와요.'],
   ['motion', '움직이기', '균형을 맞추고 극축을 북극에 맞춘 다음 별을 따라가 보세요.'],
 ];
 
@@ -37,7 +37,7 @@ export function createTelescopeLab(host: HTMLElement, onProgress: (p: Progress) 
     h('div', { class: 'lab-main t3d-main' },
       h('div', { class: 'lab-head' }, h('div', {}, h('h2', {}, '망원경 조립'), lead),
         h('div', { class: 'lab-actions' }, h('div', { class: 'seg t3d-modes', role: 'group', 'aria-label': '할 일' }, ...tabs.values()),
-          h('button', { type: 'button', class: 'primary', 'data-action': 'eye' }, '접안 시야 →'))),
+          h('button', { type: 'button', class: 'primary', 'data-action': 'eye' }, '접안 시야'))),
       stageHost),
     panel);
   // 이 탭의 입력은 망원경 장비 설정(모듈 B의 data-key)과 상관이 없다
@@ -69,7 +69,7 @@ export function createTelescopeLab(host: HTMLElement, onProgress: (p: Progress) 
       const rig = await Rig.load();
       const thumbs = thumbnails(rig);
       const stage = new Stage(stageHost);
-      stage.renderer.domElement.setAttribute('aria-label', '적도의 망원경 3D 모형. 끌면 돌아가고, 휠이나 두 손가락으로 확대합니다.');
+      stage.renderer.domElement.setAttribute('aria-label', '적도의 망원경 3D 모형. 끌면 돌아가고, 휠이나 두 손가락으로 확대해요.');
       stage.scene.add(ground(), rig.root);
       const app = new App(stage, rig, thumbs, { panel, pins, notice }, go);
       const build = new BuildMode(app);
@@ -82,7 +82,7 @@ export function createTelescopeLab(host: HTMLElement, onProgress: (p: Progress) 
       Object.assign(host, { t3d: ready }); // 브라우저 검사에서 쓴다
     } catch (e) {
       console.error(e);
-      loading.textContent = '3D 화면을 열지 못했어요. 크롬이나 엣지에서 열고, 인터넷이나 선생님 컴퓨터와 연결되어 있는지 확인한 뒤 새로 고침해 주세요.';
+      loading.textContent = '3D 화면을 열지 못했어요. 크롬이나 엣지에서 열어 보세요. 인터넷이나 선생님 컴퓨터와 연결돼 있는지 확인한 뒤 새로 고침해 주세요.';
     } finally {
       starting = false;
     }

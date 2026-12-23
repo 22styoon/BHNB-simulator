@@ -8,18 +8,18 @@ const options = (items: (string | number)[], unit = '') =>
 export function planControls(state: AppState, c: Camera) {
   return section('대상과 시각', targetControl(state)
     + select('practiceSky', '관측 조건', String(c.practiceSky), { false: '현재 장소와 시각', true: '연습용 밤하늘' })
-    + '<div class="sky-report"></div>')
+    + '<div class="sky-report"></div>'
+    + '<p class="hint">그래프는 대상의 적경과 적위가 지금 그대로라고 가정해요.</p>')
     + section('하늘 상태', range('sky', '배경 밝기', c.sky, 16, 22, 0.5, ' mag/arcsec²')
     + range('clouds', '구름에 막힌 빛', c.clouds, 0, 95, 5, '%')
     + range('seeing', '시상', state.instrument.scope.seeing, 0, 5, 0.1, '″')
-    + '<p class="hint">배경 등급이 작을수록 하늘이 밝습니다. 달빛과 박명은 따로 더합니다.</p>')
-    + section('탐구 질문', '<p>대상이 높이 뜨고 태양이 충분히 낮은 시간은 언제인가요? 그래프는 현재 적경과 적위가 유지된다고 가정합니다.</p>');
+    + '<p class="hint">배경 등급이 작을수록 하늘이 밝아요. 달빛과 박명은 따로 더해요.</p>');
 }
 
 export function gearControls(state: AppState, c: Camera) {
   const names = Object.keys(filters);
   return section('망원경 설정', scopeControls(state.instrument.scope, false)
-    + '<p class="hint">망원경 실습과 같은 장비입니다. 접안렌즈를 빼고 초점면에 카메라를 놓습니다.</p>')
+    + '<p class="hint">접안렌즈만 빼고 망원경 실습과 같은 장비를 써요.</p>')
     + section('단색 카메라', select('filter', '필터', 'v'+names.indexOf(c.filter), options(names))
       + range('pixel', '화소 크기', c.pixel, 2, 9, 0.5, ' µm')
       + range('qe', '양자 효율', c.qe, 20, 95, 5, '%')
@@ -38,7 +38,7 @@ export function exposeControls(state: AppState, c: Camera) {
     + section('초점과 추적', range('focus', '초점 이탈', c.focus, 0, 7, 0.5, ' px')
       + range('trail', '노출 중 이동', c.trail, 0, 24, 1, ' px')
       + buttons(button('focus', '초점·추적 초기화')))
-    + section('노출 비교', '<p>같은 별을 1초, 10초, 100초로 찍고 측정값을 기록하세요. 주황색 화소는 포화되어 밝기를 잴 수 없습니다.</p>');
+    + section('노출 비교', '<p>같은 별을 1초, 10초, 100초로 찍고 측정값을 기록하세요. 포화된 화소는 밝기를 잴 수 없어요.</p>');
 }
 
 export function calibrationControls(mask: Corrections) {
@@ -46,8 +46,8 @@ export function calibrationControls(mask: Corrections) {
     `<label class="lab-check"><input data-key="${key}" type="checkbox" ${mask[key] ? 'checked' : ''}/>
     ${['바이어스 빼기','다크 빼기','플랫으로 나누기'][j]}</label>`).join('')
     + buttons(button('raw','모두 끄기'),button('full','모두 적용')))
-    + section('전처리 순서', '<p>바이어스는 센서가 더한 기본값이고, 다크는 노출 중 쌓인 열 신호입니다. 둘을 뺀 뒤 플랫으로 나누어 가장자리와 먼지 그림자를 보정합니다.</p>'
-      + '<p class="hint">잡음이 없는 이상적인 마스터를 사용합니다. 원본의 무작위 잡음은 남습니다.</p>');
+    + section('전처리 순서', '<p>바이어스는 센서가 더한 기본값이에요. 다크는 노출 중 쌓인 열 신호예요. 둘을 뺀 뒤 플랫으로 나눠 가장자리와 먼지 그림자를 보정해요.</p>'
+      + '<p class="hint">잡음이 없는 이상적인 마스터를 써요. 원본의 무작위 잡음은 남아요.</p>');
 }
 
 export function changeCamera(c: Camera, key: string, value: string) {

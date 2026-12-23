@@ -43,15 +43,15 @@ export interface Home {
   sync(): void;
 }
 
-const SECTIONS: Record<string, { title: string; lead: string }> = {
-  미션: { title: '미션', lead: '먼저 예측하고, 실험으로 확인해요' },
-  'A 천문 현상': { title: '천문 현상', lead: '하늘과 우주를 나란히 놓고 움직임을 봐요' },
-  'B 망원경': { title: '망원경', lead: '원리를 알고, 조립하고, 들여다봐요' },
-  'C 천체 사진': { title: '천체 사진', lead: '계획부터 측정까지 차례로 이어져요' },
-  'D 모형 실험': { title: '모형 실험', lead: '조건을 바꿔 가며 까닭을 찾아요' },
+const SECTIONS: Record<string, string> = {
+  미션: '미션',
+  'A 천문 현상': '천문 현상',
+  'B 망원경': '망원경',
+  'C 천체 사진': '천체 사진',
+  'D 모형 실험': '모형 실험',
 };
 const MISSION_ASK: Record<string, string> = {
-  'mission/coord-01': '적위가 양수인 별은 꼭 북쪽 하늘에 있을까?',
+  'mission/coord-01': '적위가 양수인 별은 반드시 북쪽 하늘에 있을까?',
   'mission/coord-02': '좌표만 보고 별을 찾을 수 있을까?',
   'mission/coord-03': '이 관측 기록, 어디가 틀렸을까?',
   'mission/diurnal-01': '모든 별은 뜨고 질까?',
@@ -130,17 +130,16 @@ export function setupHome(dialog: HTMLDialogElement, host: HomeHost): Home {
   const left = h('div', { class: 'home-side' },
     h('p', { class: 'home-brand' }, '별 헤는 밤 · 가상 천문대'),
     h('h2', { id: 'home-title' }, '무엇이 궁금한가요?'),
-    h('p', { class: 'home-lead' }, '궁금한 질문을 누르면 바로 해 볼 수 있어요.'),
+    h('p', { class: 'home-lead' }, '질문을 누르면 그 활동이 열려요.'),
     form, badge, staff,
     h('div', { class: 'home-links' }, close, tourBtn, teacherBtn));
 
   // ---------- 오른쪽: 질문으로 고르는 활동 ----------
   const marks = new Map<string, HTMLElement>();
   const list = h('div', { class: 'home-list' }, ...ACTIVITY_GROUPS.map((g) => {
-    const s = SECTIONS[g.label];
     // 'B'처럼 모듈 전체를 가리키는 것은 수업 잠금에만 쓴다
     const items = g.items.filter((a) => GUIDES[a.id] || MISSION_ASK[a.id]);
-    return h('section', {}, h('h3', {}, s.title, h('small', {}, s.lead)), ...items.map((a) => {
+    return h('section', {}, h('h3', {}, SECTIONS[g.label]), ...items.map((a) => {
       const mark = h('span', { class: 'home-mark' });
       marks.set(a.id, mark);
       const b = h('button', { type: 'button', class: 'home-item', 'data-go': a.id },
@@ -151,7 +150,7 @@ export function setupHome(dialog: HTMLDialogElement, host: HomeHost): Home {
       });
       return b;
     }));
-  }), h('p', { class: 'home-small' }, h('span', { class: 'home-mark on' }, '기록'), ' 표시가 있는 활동은 예측과 결과가 저장돼요.'));
+  }), h('p', { class: 'home-small' }, h('span', { class: 'home-mark on' }, '기록'), ' 표시가 있는 활동은 한 일이 저장돼요.'));
 
   dialog.append(left, list);
   dialog.setAttribute('aria-labelledby', 'home-title');

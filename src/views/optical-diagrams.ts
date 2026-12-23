@@ -82,7 +82,7 @@ export function benchDiagram(type: ElementType, distance: number, focal: number)
   body += '</g>' + (result.mirror ? mirror(460, 240, 135, f < 0) : glass(460, 240, 135, f > 0));
   body += label(460, 82, ELEMENTS[type], blue, 19);
   if (inside) body += arrow(X(x), magnification! * h, magnification! > 0 ? '허상' : '실상', rose, magnification! > 0);
-  else body += label(460, 420, x === null ? '나가는 빛이 평행합니다' : '상이 그림 범위를 벗어났습니다', rose);
+  else body += label(460, 420, x === null ? '나가는 빛이 평행해요' : '상이 그림 범위를 벗어났어요', rose);
   body += `<g class="object-handle">${arrow(object, h, '물체', mint)}${dot(object, Y(h), mint, 6)}
     <rect x="${n(object-22)}" y="${n(Y(h)-34)}" width="44" height="${h*scale+42}" fill="transparent"/></g>`;
   return {
@@ -308,10 +308,10 @@ function chromaticInset(g: AssemblyGeometry) {
   const reflector = !c.objective;
   const title = `색수차 확대 · ${reflector ? '반사 거울' : OBJECTIVES[c.objective!]}`;
   // 좁은 화면에서는 글자가 커지므로(labs.css) 한 줄을 짧게 둔다.
-  const caption = reflector ? '모든 색이 한 점에 모입니다'
+  const caption = reflector ? '모든 색이 한 점에'
     : c.objective === 'singlet' ? '파랑은 앞, 빨강은 뒤에'
     : c.objective === 'achromat' ? '빨강·파랑 함께, 초록은 앞' : '세 색이 거의 한 점에';
-  const note = reflector ? '반사식은 색수차가 없습니다' : `간격 ${mm(c.shiftMm)} mm · 과장해 그림`;
+  const note = reflector ? '반사식은 색수차가 없어요' : `간격 ${mm(c.shiftMm)} mm · 과장해 그림`;
   return `<g data-role="chromatic-inset">
     <rect x="${X}" y="${Y}" width="${W}" height="${H}" rx="8" fill="#0b1626" stroke="#3a4f73" stroke-width="1.5"/>
     <defs><clipPath id="asm-chroma"><rect x="${X + 2}" y="${axis - 34}" width="${W - 4}" height="68"/></clipPath></defs>
@@ -445,9 +445,9 @@ export function assemblyDiagram(s: Telescope, opts: AssemblyOptions = {}): strin
   const delta = g.focusOffsetMm;
   const shown = Math.round(delta * 100) / 100;
   const moved = Math.abs(delta).toFixed(Math.abs(delta) >= 0.05 ? 1 : 2);
-  const status = shown === 0 ? '초점이 맞았을 때: 나가는 빛이 평행합니다'
-    : shown > 0 ? `접안렌즈를 바깥으로 ${moved} mm 뺐을 때: 나가는 빛이 모입니다`
-    : `접안렌즈를 안으로 ${moved} mm 넣었을 때: 나가는 빛이 퍼집니다`;
+  const status = shown === 0 ? '초점이 맞았을 때: 나가는 빛이 평행해요'
+    : shown > 0 ? `접안렌즈를 바깥으로 ${moved} mm 뺐을 때: 나가는 빛이 모여요`
+    : `접안렌즈를 안으로 ${moved} mm 넣었을 때: 나가는 빛이 퍼져요`;
   body += label(30, 462, status, shown === 0 ? mint : rose, 18, 'start');
   const F = finite(s.focal, 0);
   const focalText = g.barlow > 1.001

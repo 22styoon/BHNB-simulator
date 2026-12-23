@@ -33,10 +33,8 @@ export function createDurationLab(state: AppState, root: HTMLElement): LabPage {
   ui.find('.lab-head').hidden = true;
   ui.stage.innerHTML = `<section class="duration-sky">
     <div class="duration-head"><h3>천구 모형</h3><span class="star-class"></span>
-      <button class="plain" data-action="view" title="천구 시점 복원">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3.5 10a8.5 8.5 0 1 1 1 6"/></svg>시점 복원
-      </button></div>
-    <canvas tabindex="0" title="끌거나 방향키로 천구 회전" aria-label="천구의 일주권과 출몰 지점. 끌거나 방향키로 회전합니다."></canvas>
+      <button class="plain" data-action="view" title="천구 모형을 처음 방향으로">처음 방향으로</button></div>
+    <canvas tabindex="0" title="끌거나 방향키로 천구 회전" aria-label="천구의 일주권과 출몰 지점. 끌거나 방향키로 돌려요."></canvas>
     <div class="duration-key">
       ${legend('현재 위치', TRACK.current, 'dot')}${legend('기준 이상', TRACK.above)}${legend('기준 미만', TRACK.below, 'dash')}
       ${legend('천구 적도', TRACK.equator)}${legend('지평선', TRACK.horizon)}${legend('기준 고도', TRACK.limit, 'dash limit-key')}
@@ -55,7 +53,7 @@ export function createDurationLab(state: AppState, root: HTMLElement): LabPage {
     <div class="duration-plot" role="slider" tabindex="0" aria-valuemin="-180" aria-valuemax="180" aria-label="시간각별 고도" title="끌거나 방향키로 시간각 변경"></div>
   </section>`;
   ui.panel.innerHTML = section('관측 조건',
-    angleInput('latDeg', '관측자 위도 φ', 0, 90)
+    angleInput('latDeg', '관찰자 위도 φ', 0, 90)
     + angleInput('decDeg', '천체 적위 δ', -90, 90)
     + angleInput('limitDeg', '기준 고도 h₀', 0, 90)
     + `<div class="seg" role="group" aria-label="기준 고도 선택">${[0, 15, 30, 45].map(d => button('limit-' + d, d + '°')).join('')}</div>`
@@ -166,11 +164,11 @@ export function createDurationLab(state: AppState, root: HTMLElement): LabPage {
     ];
     if (s.limitDeg > 0) readings.push(['기준 통과 시간각', angles(limit)]);
     ui.find('.duration-results').innerHTML = rows(readings);
-    const note = horizon.kind === 'coincident' ? '천체가 항상 지평선에 있어 위·아래 시간은 모두 0입니다. 0° 이상에는 한 주기 전체가 포함됩니다.'
-      : fixedAltitude ? (Math.abs(s.decDeg) === 90 ? '천극에서는 천체가 고정되어 시간각을 바꿔도 위치가 같습니다.' : '북극에서는 천체가 지평선과 평행하게 움직여 고도가 일정합니다.')
-      : limit.touchDeg !== null ? `기준 고도에 한 번 접합니다. ${limit.touchDeg === 0 ? '그 순간만 기준에 도달해 체류 시간은 0입니다.' : '한 주기 내내 기준 고도 이상입니다.'}`
-      : s.limitDeg > 0 ? `그래프 배경은 지평선 기준입니다. 한 주기 중 지평선 위는 ${percent(horizon.fraction)}, ${s.limitDeg}° 이상은 ${percent(limit.fraction)}입니다.`
-      : '그래프를 눌러 적위와 시간각을 조절하세요.';
+    const note = horizon.kind === 'coincident' ? '천체가 항상 지평선에 있어 위·아래 시간은 모두 0이에요. 0° 이상에는 한 주기 전체가 들어가요.'
+      : fixedAltitude ? (Math.abs(s.decDeg) === 90 ? '천극에서는 천체가 고정돼 있어 시간각을 바꿔도 위치가 같아요.' : '북극에서는 천체가 지평선과 평행하게 움직여 고도가 일정해요.')
+      : limit.touchDeg !== null ? `기준 고도에 한 번 접해요. ${limit.touchDeg === 0 ? '그 순간만 기준에 닿아 체류 시간은 0이에요.' : '한 주기 내내 기준 고도 이상이에요.'}`
+      : s.limitDeg > 0 ? `그래프 배경은 지평선 기준이에요. 한 주기 가운데 지평선 위는 ${percent(horizon.fraction)}, ${s.limitDeg}° 이상은 ${percent(limit.fraction)}예요.`
+      : '그래프를 누르거나 끌어도 적위와 시간각이 바뀌어요.';
     ui.find('.duration-note').textContent = note;
     ui.stats.innerHTML = metrics([
       ['지평선 위', hours(aboveSeconds)], ['지평선 아래', hours(belowSeconds)],

@@ -37,7 +37,7 @@ export function createOrionLab(state: AppState, root: HTMLElement): LabPage {
   const ui = labLayout(root, change, click);
   ui.heading(
     '오리온자리의 깊이',
-    '오리온자리의 별들은 지구에서 저마다 다른 거리에 있어요. 그런데 왜 한 평면에 그린 그림처럼 보일까요?',
+    '지구를 떠나 오리온자리를 옆에서 본 뒤 다시 지구로 돌아와요.',
     `<ul class="model-badges" aria-label="모형의 가정">
       <li>별의 방향과 거리 비율은 실제</li><li>별 크기는 밝기 표시</li><li>지구 크기와 천구 반지름은 그림용</li>
     </ul>`,
@@ -45,7 +45,7 @@ export function createOrionLab(state: AppState, root: HTMLElement): LabPage {
   const key = (color: string, text: string, style = '') => `<span><i class="${style}" style="border-color:${color}"></i>${text}</span>`;
   ui.stage.innerHTML = `<div class="orion-views">
       <figure class="orion-space"><figcaption><span>우주에서 본 모습 · 3차원</span><small>끌어서 돌리기 · 휠로 확대 · 별을 눌러 고르기</small></figcaption>
-        <canvas tabindex="0" role="img" aria-label="지구와 오리온자리 여덟 별의 3차원 배치. 끌거나 방향키로 돌리고 더하기·빼기 키로 확대합니다."></canvas>
+        <canvas tabindex="0" role="img" aria-label="지구와 오리온자리 여덟 별의 3차원 배치. 끌거나 방향키로 돌리고 더하기·빼기 키로 확대해요."></canvas>
         <div class="orion-key">${key(ORION_COLORS.real, '실제 별을 이은 선')}${key(ORION_COLORS.sight, '지구에서 본 시선')}${key(ORION_COLORS.flat, '천구에 비친 모습')}${key(ORION_COLORS.pair, '두 별의 실제 간격', 'dot-line')}</div>
       </figure>
       <figure class="orion-sky"><figcaption><span>지구에서 본 하늘 · 평면</span></figcaption>
@@ -57,8 +57,7 @@ export function createOrionLab(state: AppState, root: HTMLElement): LabPage {
   const starOptions = Object.fromEntries(ORION_STARS.map((x) => [x.id, x.ko]));
   const guessOptions = { '': '고르세요', ...starOptions };
   ui.panel.innerHTML = section('먼저 예측해 보세요',
-    `<p class="hint">하늘의 모습만 보고 골라 보세요. 지구를 떠나면 답을 확인할 수 있어요.</p>`
-    + select('guessNear', '가장 가까운 별', s.guessNear, guessOptions)
+    select('guessNear', '가장 가까운 별', s.guessNear, guessOptions)
     + select('guessFar', '가장 먼 별', s.guessFar, guessOptions)
     + `<p class="hint guess-result" aria-live="polite"></p>`)
     + section('단계로 가기',
@@ -299,7 +298,7 @@ export function createOrionLab(state: AppState, root: HTMLElement): LabPage {
 
   function eventText(): string {
     const p = s.step;
-    if (p === 0) return '지구에서 본 오리온자리예요. 별들이 한 천장에 나란히 붙어 있는 것처럼 보이죠? 재생을 눌러 지구를 떠나 보세요.';
+    if (p === 0) return '지구에서 본 오리온자리예요. 별들이 한 천장에 나란히 붙어 있는 것처럼 보이죠?';
     if (p < 1) return '지구를 떠나 옆으로 가고 있어요. 별자리 모양이 어떻게 달라지나요?';
     if (p === 1) {
       const sorted = [...ORION_STARS].sort((a, b) => lyOf(a.id) - lyOf(b.id));
@@ -335,7 +334,7 @@ export function createOrionLab(state: AppState, root: HTMLElement): LabPage {
 
   function guessText(): string {
     if (!s.guessNear && !s.guessFar) return '';
-    if (!s.revealed) return '좋아요. 재생을 눌러 지구를 떠나 확인해 보세요.';
+    if (!s.revealed) return '지구를 떠나 확인해 보세요.';
     const sorted = [...ORION_STARS].sort((a, b) => measuredLy(a, s.source) - measuredLy(b, s.source));
     const line = (name: string, guess: OrionId | '', real: OrionId) =>
       !guess ? '' : `${name} 별은 ${orionStar(real).ko}${guess === real ? '. 예측이 맞았어요. ' : ` (내 예측은 ${orionStar(guess).ko}). `}`;
@@ -535,10 +534,10 @@ export function createOrionLab(state: AppState, root: HTMLElement): LabPage {
     if (action === 'save-png') {
       const blob = await canvasPng(exportCanvas(), exportMeta());
       ok = !!blob && downloadBlob(name + '.png', blob);
-      out.textContent = ok ? `${name}.png 를 저장했어요 (2배 해상도, 설정 정보 포함).` : 'PNG를 만들지 못했어요.';
+      out.textContent = ok ? `${name}.png를 저장했어요 (2배 해상도, 설정 정보 포함).` : 'PNG를 만들지 못했어요.';
     } else if (action === 'save-json') {
       ok = downloadFile(name + '.json', JSON.stringify(exportMeta(), null, 2), 'application/json');
-      out.textContent = ok ? `${name}.json 을 저장했어요. 별마다 쓴 거리와 근거가 들어 있어요.` : 'JSON을 저장하지 못했어요.';
+      out.textContent = ok ? `${name}.json을 저장했어요. 별마다 쓴 거리와 근거가 들어 있어요.` : 'JSON을 저장하지 못했어요.';
     } else if (action === 'copy-link') {
       const url = sceneLink();
       ok = await copyText(url);

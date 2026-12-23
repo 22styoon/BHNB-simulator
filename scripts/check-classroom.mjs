@@ -257,8 +257,8 @@ try {
   check(await until(desk, () => document.querySelector('#groups').innerText.includes('도움 요청')), '도움 요청이 보임');
   await press(desk, '김은하', '#groups');
   await until(desk, () => document.querySelector('#detail h2')?.textContent.includes('김은하'));
-  await press(desk, '도와줬음', '#detail');
-  check(await until(b, () => document.querySelector('.cls-help').getAttribute('aria-pressed') === 'false'), '[도와줬음]을 누르면 학생 쪽도 풀림');
+  await press(desk, '도움 완료', '#detail');
+  check(await until(b, () => document.querySelector('.cls-help').getAttribute('aria-pressed') === 'false'), '[도움 완료]를 누르면 학생 쪽도 풀림');
   await desk.click('#pause');
   check(await until(a, () => document.querySelector('dialog.cls-pause').open), '학생 화면 멈춤');
   await shot(a, 'student-paused');
@@ -302,7 +302,7 @@ try {
     document.querySelector('#b-build #do')?.click();
     return document.querySelector('#b-build').t3d.build.asm.done;
   }, { timeout: 30_000, polling: 60 });
-  check(await a.$eval('#b-build-controls', (x) => x.innerText.includes('조립을 마쳤습니다')), '안내대로 끝까지 조립됨');
+  check(await a.$eval('#b-build-controls', (x) => x.innerText.includes('조립을 마쳤어요')), '안내대로 끝까지 조립됨');
   check(await until(desk, () => /부품 13\/13/.test(document.querySelector('#groups').innerText)), '조립한 부품 수가 관리자 페이지에 보임');
   await shot(a, 'student-build');
 

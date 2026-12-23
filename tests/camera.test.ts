@@ -148,7 +148,7 @@ describe('스태킹과 구경 측광', () => {
     const image = stack(s,2,FULL);
     expect(Math.max(...s.raw[0])).toBe(4095);
     expect(measure(s,image,ap).snr).toBeNull();
-    expect(measure(s,image,{ ...ap,x:0 }).warning).toContain('잘립니다');
+    expect(measure(s,image,{ ...ap,x:0 }).warning).toContain('잘려요');
     image.image.fill(0);
     image.saturated.fill(0);
     expect(measure(s,image,ap).magnitude).toBeNull();

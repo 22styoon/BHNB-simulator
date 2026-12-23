@@ -51,10 +51,10 @@ export function measure(shot: Capture, result: ReturnType<typeof stack>, apertur
   const np = star.length;
   // 평균 영상의 분산에 배경 평균 추정의 불확도도 포함한다.
   const noise = Math.sqrt(Math.max(0, signal) / count + np * (1 + np/Math.max(samples.length, 1)) * variance * c.gain**2);
-  const warning = clipped ? '배경 고리가 잘립니다. 중심을 안쪽으로 옮기세요.'
-    : over ? '측광 원 안에 포화 화소가 있습니다. 노출 시간을 줄여 보세요.'
-    : samples.length < 10 ? '배경을 측정할 화소가 부족합니다.'
-    : signal <= 0 ? '배경보다 밝은 신호를 찾지 못했습니다.' : '';
+  const warning = clipped ? '배경 고리가 잘려요. 중심을 안쪽으로 옮기세요.'
+    : over ? '측광 원 안에 포화 화소가 있어요. 노출 시간을 줄여 보세요.'
+    : samples.length < 10 ? '배경을 측정할 화소가 부족해요.'
+    : signal <= 0 ? '배경보다 밝은 신호를 찾지 못했어요.' : '';
   const snr = warning ? null : signal / noise;
   return {
     signal, background, pixels: np, skyStd: Math.sqrt(variance), warning, snr,

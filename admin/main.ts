@@ -112,7 +112,7 @@ function showBoard() {
   const list = mirror.state?.addresses ?? [];
   const o = mirror.state?.online;
   const d = o ? h('dialog', { class: 'board', 'aria-label': '학생이 쓸 수업 코드' },
-    h('p', {}, '인터넷이 되는 곳이면 어디서나 이 주소를 엽니다'),
+    h('p', {}, '인터넷이 되는 곳에서 이 주소를 여세요'),
     h('p', { class: 'site' }, studentUrl().replace(/^https?:\/\//, '').replace(/\/$/, '')),
     h('p', {}, '수업 코드'),
     h('p', { class: 'big' }, showCode(o.code)),
@@ -120,7 +120,7 @@ function showBoard() {
     : h('dialog', { class: 'board', 'aria-label': '학생이 칠 주소' },
     h('p', {}, '크롬이나 엣지를 열고 주소창에 그대로 치세요'),
     h('p', { class: 'big' }, list[0] ?? '연결된 네트워크가 없습니다'),
-    list.length > 1 && h('p', { class: 'other' }, `열리지 않으면: ${list.slice(1).join(' , ')}`),
+    list.length > 1 && h('p', { class: 'other' }, `열리지 않으면: ${list.slice(1).join(', ')}`),
     h('p', {}, '조를 고르고 이름이나 별명을 쓴 뒤 [들어가기]를 누르세요')) as HTMLDialogElement;
   d.append(h('div', { class: 'acts' }, o && copyBtn('학생용 링크 복사', studentLink), btn('닫기', () => d.close())));
   d.addEventListener('close', () => d.remove());
@@ -186,9 +186,9 @@ function renderTop() {
   pause.setAttribute('aria-pressed', String(cls.paused));
   pause.textContent = cls.paused ? '멈춤 풀기' : '학생 화면 멈추기';
   const banner = $('banner');
-  const text = offline && ONLINE ? '수업 서버와 연결이 끊겼습니다. 이 컴퓨터의 인터넷을 확인하세요. 다시 이어지면 저절로 돌아옵니다. 학생들의 기록은 각자 노트북에도 남아 있습니다.'
-    : offline ? '수업 서버와 연결이 끊겼습니다. 검은 창(수업 서버)이 켜져 있는지 확인하세요. 학생들의 기록은 각자 노트북에 남아 있습니다.'
-    : st.problem && ONLINE ? `수업 서버가 기록을 저장하지 못하고 있습니다. 수업은 계속할 수 있지만, 마치기 전에 [기록과 설정 → 전체 저장]으로 이 컴퓨터에 꼭 저장하세요. (${st.problem})`
+  const text = offline && ONLINE ? '수업 서버와 연결이 끊겼습니다. 이 컴퓨터의 인터넷을 확인하세요. 다시 이어지면 저절로 돌아옵니다. 학생 기록은 각자 노트북에도 남아 있습니다.'
+    : offline ? '수업 서버와 연결이 끊겼습니다. 검은 창(수업 서버)이 켜져 있는지 확인하세요. 학생 기록은 각자 노트북에 남아 있습니다.'
+    : st.problem && ONLINE ? `수업 서버가 기록을 저장하지 못하고 있습니다. 수업은 계속해도 됩니다. 마치기 전에 [기록과 설정 → 전체 저장]으로 이 컴퓨터에 꼭 저장하세요. (${st.problem})`
     : st.problem ? `기록을 파일로 저장하지 못했습니다. 디스크 공간과 폴더 권한을 확인하세요. (${st.problem})`
     : cls.paused ? "학생 화면에 '선생님을 봐 주세요'가 떠 있습니다." : '';
   banner.hidden = !text;
@@ -244,7 +244,7 @@ function renderStudents() {
   const shown = groups.filter((g) => !onlyGroup || String(g.group ?? 0) === onlyGroup).map((g) => ({ ...g, all: g.rows.length, rows: g.rows.filter(matches) })).filter((g) => g.rows.length);
   redraw($('groups'), [shown, Object.keys(teacherNotes), selected, hideNames, rows.length ? 0 : st.addresses, [...odd], [...aliases]], () => {
     if (!rows.length) return [emptyGuide(st.addresses)];
-    if (!shown.length) return [h('p', { class: 'hint' }, '여기에 해당하는 학생이 없습니다.')];
+    if (!shown.length) return [h('p', { class: 'hint' }, '해당하는 학생이 없습니다.')];
     return shown.map((g) => h('div', { class: 'group' },
       h('h3', {}, g.group ? `${g.group}조` : '조 없음', h('small', {}, `${g.all}명`)),
       ...g.rows.map((r) => row(r, odd.has(r.id)))));
@@ -282,20 +282,20 @@ function emptyGuide(addresses: string[]): HTMLElement {
     return h('div', { class: 'empty' },
       h('h2', {}, '아직 들어온 학생이 없습니다'),
       h('ol', {},
-        h('li', {}, '학생이 인터넷이 되는 곳에서 ', h('code', {}, studentUrl()), ' 를 엽니다.'),
-        h('li', {}, '수업 코드 ', h('code', {}, showCode(o.code)), ' 와 조, 이름이나 별명을 쓰면 여기에 나타납니다.'),
+        h('li', {}, '학생이 인터넷이 되는 곳에서 이 주소를 엽니다: ', h('code', {}, studentUrl())),
+        h('li', {}, '조, 이름이나 별명, 수업 코드를 쓰면 여기에 나타납니다. 수업 코드: ', h('code', {}, showCode(o.code))),
         h('li', {}, '링크로 보내면 수업 코드가 미리 채워집니다.')),
       h('div', { class: 'acts' }, btn('수업 코드 크게 보이기', showBoard, { class: 'primary', 'data-key': 'board' }), copyBtn('학생용 링크 복사', studentLink, { 'data-key': 'copy' }),
         o.assistantKey && copyBtn('조교용 링크 복사', () => inviteUrl(o.assistantKey!), { 'data-key': 'copy-ta' })),
-      h('p', { class: 'hint' }, '수업 코드는 화면 위쪽에도 있고, 누르면 크게 보입니다. 조교용 링크는 학생에게 보이지 않게 조교에게만 보내세요.'));
+      h('p', { class: 'hint' }, '위쪽의 수업 코드를 눌러도 크게 보입니다. 조교용 링크는 조교에게만 보내세요.'));
   }
   return h('div', { class: 'empty' },
     h('h2', {}, '아직 들어온 학생이 없습니다'),
     h('ol', {},
       h('li', {}, '학생 노트북을 이 컴퓨터와 같은 와이파이(공유기)에 연결합니다.'),
-      h('li', {}, '크롬이나 엣지 주소창에 ', h('code', {}, addresses[0] ?? '(네트워크에 먼저 연결하세요)'), ' 를 칩니다.'),
+      h('li', {}, '크롬이나 엣지 주소창에 이 주소를 칩니다: ', h('code', {}, addresses[0] ?? '(네트워크에 먼저 연결하세요)')),
       h('li', {}, '조를 고르고 이름이나 별명을 쓰면 여기에 나타납니다.')),
-    h('p', { class: 'hint' }, '학생 노트북에서 주소가 열리지 않으면 이 컴퓨터의 방화벽이 막고 있거나, 와이파이가 기기끼리의 연결을 막는 경우입니다. 수업 안내의 "연결이 안 될 때"를 보세요.'));
+    h('p', { class: 'hint' }, '주소가 열리지 않으면 이 컴퓨터의 방화벽이나 와이파이가 기기끼리의 연결을 막고 있을 수 있습니다. 수업 안내의 "연결이 안 될 때"를 보세요.'));
 }
 
 // ---------- 학생 자세히 ----------
@@ -323,11 +323,11 @@ function renderDetail() {
     r.flagText && h('p', { class: 'hint' }, r.flagText),
     h('div', { class: 'acts' },
       s.help && me && (s.helpBy === me.name
-        ? btn('다른 사람에게 맡기기', () => void act(() => post('student', { id: s.id, action: 'not-going' })), { 'data-key': 'going' })
-        : btn(s.helpBy ? '대신 갈게요' : '내가 갈게요', () => void act(() => post('student', { id: s.id, action: 'going' })), { class: s.helpBy ? '' : 'primary', 'data-key': 'going' })),
-      s.help && btn('도와줬음', () => void act(() => post('student', { id: s.id, action: 'helped' })), { class: 'primary', 'data-key': 'helped' }),
-      me?.role !== 'assistant' && btn('명단에서 빼기', async () => {
-        if (await ask([`${fullName(s)} 학생을 이 수업에서 뺄까요?`, (ONLINE ? '수업 서버에 있는' : '이 컴퓨터에 있는') + ' 이 학생의 기록이 지워집니다. 접속해 있으면 들어가기 화면으로 돌아갑니다.'], '빼기', true)) {
+        ? btn('맡기 취소', () => void act(() => post('student', { id: s.id, action: 'not-going' })), { 'data-key': 'going' })
+        : btn(s.helpBy ? '대신 맡기' : '내가 맡기', () => void act(() => post('student', { id: s.id, action: 'going' })), { class: s.helpBy ? '' : 'primary', 'data-key': 'going' })),
+      s.help && btn('도움 완료', () => void act(() => post('student', { id: s.id, action: 'helped' })), { class: 'primary', 'data-key': 'helped' }),
+      me?.role !== 'assistant' && btn('내보내고 기록 지우기', async () => {
+        if (await ask([`${fullName(s)} 학생을 내보내고 기록을 지우시겠습니까?`, (ONLINE ? '수업 서버에 있는' : '이 컴퓨터에 있는') + ' 이 학생의 기록이 지워집니다. 접속해 있으면 들어가기 화면으로 돌아갑니다.'], '내보내고 지우기', true)) {
           selected = null;
           await act(() => post('student', { id: s.id, action: 'remove' }));
         }
@@ -347,7 +347,7 @@ const currentApp = () => (ONLINE ? __BUILD__ : mirror.state!.app);
 function deviceNote(s: Student): Child {
   const d = s.device;
   if (!d) return null;
-  const bad = [!d.storage && '기록이 이 노트북에 저장되지 않음(시크릿 창)', !d.webgl && '3차원 화면을 쓸 수 없음', d.app !== currentApp() && `앱 버전이 다름(${d.app}) → 새로 고침 필요`].filter(Boolean);
+  const bad = [!d.storage && '기록이 이 노트북에 저장되지 않음(시크릿 창)', !d.webgl && '3차원 화면을 쓸 수 없음', d.app !== currentApp() && `앱 버전이 다름(${d.app}), 새로 고침 필요`].filter(Boolean);
   return bad.length ? h('p', { class: 'tip' }, h('b', {}, '노트북 확인 '), bad.join(' · ')) : h('p', { class: 'hint' }, `${d.browser} · 화면 ${d.width} × ${d.height}`);
 }
 
@@ -484,9 +484,9 @@ function renderSummary() {
     return [
       missions.length > 1 ? pick : h('h2', {}, s.mission.title),
       h('div', { class: 'tiles' }, tile('미션 시작', s.joined, students.length), tile(s.submittedLabel, s.submitted, s.joined), tile('완료', s.completed, s.joined)),
-      h('p', { class: 'hint' }, '막대를 누르면 학생 이름이 나옵니다. 예측과 답은 학생마다 처음 낸 것으로 셉니다(두 번째부터는 답을 본 뒤의 생각이라서). 학생이 글로 쓰는 칸은 없습니다.'),
+      h('p', { class: 'hint' }, '막대를 누르면 학생 이름이 나옵니다. 예측과 답은 학생마다 처음 낸 것만 셉니다. 두 번째부터는 답을 본 뒤에 낸 것입니다.'),
       h('div', { class: 'charts' },
-        chart('stage', '지금 어느 단계에 있나', s.stages),
+        chart('stage', '지금 있는 단계', s.stages),
         ...s.charts.map((c) => chart(c.id, c.title, c.codes ? c.bars.map((b) => ({ ...b, label: `${b.id} ${codes[b.id]?.label ?? ''}` })) : c.bars, c.hint))),
       s.reasons.length > 0 && h('div', { class: 'reasons' }, h('h3', {}, '예측할 때 쓴 까닭 (예전 판 기록)'),
         h('table', {}, ...s.reasons.map((r) => h('tr', {}, h('td', {}, fullName(r.student)), h('td', {}, r.side), h('td', {}, r.text, h('span', { class: 'hint' }, ` ${r.basis}`)))))),
@@ -506,7 +506,7 @@ function buildRecords() {
     const t = (mirror.state?.cls.title || '수업').replace(/[\\/:*?"<>|\s]+/g, '_');
     const name = `별헤는밤_${t}_${kind}_${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}.${ext}`;
     const ok = downloadFile(name, text, type);
-    said.export.textContent = ok ? `저장했습니다: ${name}` : '파일을 저장하지 못했습니다.';
+    said.export.textContent = ok ? `저장한 파일: ${name}` : '파일을 저장하지 못했습니다.';
     return ok;
   };
   const saveAll = () => save('전체기록', 'json', JSON.stringify({
@@ -574,10 +574,10 @@ function buildRecords() {
       return failed(unreachable);
     }
     const n = students.length;
-    let note = n ? `방금 학생 ${n}명의 전체 기록을 파일로 저장했습니다. 다운로드 폴더에 있는지 먼저 확인하세요. ${said.export.textContent}` : '';
+    let note = n ? `학생 ${n}명의 전체 기록을 파일로 저장했습니다. 다운로드 폴더에 있는지 먼저 확인하세요. ${said.export.textContent}` : '';
     for (;;) {
-      const ok = await ask([close ? '수업을 마치고 모두 지울까요?' : '기록을 지우고 같은 코드로 새 수업을 시작할까요?', ...(note ? [note] : []),
-        `누르면 수업 서버에 있는 학생 이름과 기록이 지워지고 되돌릴 수 없습니다. ${close ? '수업 코드도 없어져서 학생과 조교가 모두 나가게 됩니다.' : '수업 코드, 조교, 명단은 그대로이고 학생은 다시 들어와야 합니다.'}`],
+      const ok = await ask([close ? '수업을 마치고 기록을 모두 지우시겠습니까?' : '기록을 지우고 같은 코드로 새 수업을 시작하시겠습니까?', ...(note ? [note] : []),
+        `수업 서버의 학생 이름과 기록이 지워집니다. 되돌릴 수 없습니다. ${close ? '수업 코드가 없어지고 학생과 조교는 모두 나갑니다.' : '수업 코드, 조교, 명단은 그대로입니다. 학생은 다시 들어와야 합니다.'}`],
         close ? '지우고 수업 마치기' : '지우고 새로 시작', true);
       if (!ok) return '';
       selected = null;
@@ -590,7 +590,7 @@ function buildRecords() {
         const why = err instanceof ApiFailure ? err.code : '';
         if (why === 'no-class' && close) break;
         if (why !== 'changed') return failed(unreachable);
-        note = '저장하는 사이에 새 답이 또 들어와서 아직 지우지 않았습니다. 학생들이 계속 쓰고 있으면 [취소]를 누르고 [학생 화면 멈추기]를 먼저 누르세요. 다시 누르면 새 답까지 저장하고 지웁니다.';
+        note = `저장하는 사이에 새 답이 들어와서 아직 지우지 않았습니다. ${close ? '[지우고 수업 마치기]를' : '[지우고 새로 시작]을'} 다시 누르면 새 답까지 저장하고 지웁니다. 답이 계속 들어오면 [취소]를 누르고 [학생 화면 멈추기]를 먼저 누르세요.`;
       }
     }
     const where = files > 1 ? '확인하는 사이에 들어온 기록이 있어 한 번 더 저장했습니다. 다운로드 폴더의 가장 새 파일에 모두 들어 있습니다.' : files ? '기록 파일은 다운로드 폴더에 있습니다.' : '';
@@ -604,8 +604,8 @@ function buildRecords() {
 
   const finish = async (keep: boolean) => {
     const ok = keep
-      ? await ask(['수업을 마치고 새 수업을 시작할까요?', '지금까지의 기록은 이 컴퓨터의 기록 폴더에 파일로 남습니다. 접속해 있는 학생은 들어가기 화면으로 돌아갑니다. 명단은 그대로 둡니다.'], '수업 마치기')
-      : await ask([`학생 ${students.length}명의 기록을 지울까요?`, '이 컴퓨터에 파일로 남기지 않고 모두 지웁니다. 되돌릴 수 없습니다. 필요하면 먼저 [표로 저장]이나 [전체 저장]을 하세요.'], '기록 지우기', true);
+      ? await ask(['수업을 마치고 새 수업을 시작하시겠습니까?', '지금까지의 기록은 이 컴퓨터의 기록 폴더에 파일로 남습니다. 접속해 있는 학생은 들어가기 화면으로 돌아갑니다. 명단은 그대로 둡니다.'], '수업 마치기')
+      : await ask([`학생 ${students.length}명의 기록을 지우시겠습니까?`, '이 컴퓨터에 파일로 남기지 않고 모두 지웁니다. 되돌릴 수 없습니다. 필요하면 먼저 [미션 기록 표로 저장]이나 [전체 저장]을 누르세요.'], '기록 지우기', true);
     if (!ok) return;
     selected = null;
     await act(async () => {
@@ -617,7 +617,7 @@ function buildRecords() {
   $('records').append(
     ...(ONLINE ? [h('div', { class: 'box', id: 'staff-box' })] : []),
     h('div', { class: 'box' }, h('h2', {}, '기록 내보내기'),
-      h('p', { class: 'hint' }, '표는 엑셀에서 바로 열립니다. 미션 표는 한 줄이 한 번의 시도입니다.'),
+      h('p', { class: 'hint' }, 'CSV 표는 엑셀에서 열립니다. 미션 표는 한 줄이 한 번의 시도입니다.'),
       h('div', { class: 'acts' },
         btn('미션 기록 표로 저장 (CSV)', () => {
           const used = missionsInUse(students);
@@ -627,10 +627,10 @@ function buildRecords() {
         btn('전체 저장 (JSON)', () => void saveAll())),
       said.export),
     h('div', { class: 'box' }, h('h2', {}, '학생 파일 불러오기'),
-      h('p', { class: 'hint' }, '연결이 안 되어 파일로 낸 학생의 기록을 더합니다. 여러 파일을 한 번에 고를 수 있고, 같은 파일을 또 골라도 겹치지 않습니다. 앞 수업의 기록 파일도 열 수 있습니다.'),
+      h('p', { class: 'hint' }, '연결이 안 되어 파일로 낸 학생 기록을 더합니다. 여러 파일을 한꺼번에 고를 수 있습니다. 같은 파일을 다시 골라도 겹치지 않습니다. 앞 수업의 기록 파일도 열립니다.'),
       files, said.import),
     h('div', { class: 'box' }, h('h2', {}, '인터넷·와이파이 없이 쓸 학생용 파일'),
-      h('p', { class: 'hint' }, '위에서 고른 활동과 잠금이 들어간 파일 하나를 만듭니다. USB로 나눠 주면 더블클릭으로 열리고, 학생은 끝날 때 자기 기록을 파일로 냅니다.'),
+      h('p', { class: 'hint' }, '위에서 고른 활동과 잠금이 들어간 파일 하나를 만듭니다. USB로 나눠 주면 학생이 더블클릭으로 엽니다. 학생은 끝날 때 자기 기록을 파일로 냅니다.'),
       btn('학생용 파일 만들기', () => void act(async () => {
         const html = await studentFile({ title: title.value, activity: activity.value || null, locked: lock.checked });
         const name = `별헤는밤_수업용_${(title.value || activityLabel(activity.value || null)).replace(/[\\/:*?"<>|\s]+/g, '_')}.html`;
@@ -638,7 +638,7 @@ function buildRecords() {
       })),
       said.file),
     h('div', { class: 'box' }, h('h2', {}, '명단 (선택)'),
-      h('p', { class: 'hint' }, '한 줄에 한 명씩 "3조 별하나"처럼 쓰거나 엑셀에서 조와 이름 두 칸을 복사해 붙입니다. 아직 안 들어온 학생과 잘못 쓴 이름을 찾는 데만 쓰고, 학생 화면에는 나가지 않습니다.'),
+      h('p', { class: 'hint' }, '한 줄에 한 명씩 "3조 별하나"처럼 쓰거나, 엑셀에서 조와 이름 두 칸을 복사해 붙입니다. 안 들어온 학생과 잘못 쓴 이름을 찾는 데만 씁니다. 학생 화면에는 나가지 않습니다.'),
       rosterText,
       btn('명단 저장', () => void act(async () => {
         const { count } = await post('roster', { text: rosterText.value });
@@ -651,7 +651,7 @@ function buildRecords() {
       h('div', { class: 'acts' }, btn('수업 마치기', () => void finishOnline(true), { class: 'primary' }), btn('같은 코드로 새 수업', () => void finishOnline(false))),
       said.finish)
     : h('div', { class: 'box' }, h('h2', {}, '수업 마치기'),
-      h('p', { class: 'hint' }, '학생 이름과 글이 들어 있으니 필요 없어진 기록은 지워 주세요. 남긴 파일은 기록 폴더에서 직접 지우면 됩니다.'),
+      h('p', { class: 'hint' }, '기록에는 학생 이름과 답이 들어 있습니다. 필요 없어진 기록은 지워 주세요. 남긴 파일은 기록 폴더에서 지우면 됩니다.'),
       h('div', { class: 'acts' }, btn('기록을 남기고 마치기', () => void finish(true), { class: 'primary' }), btn('기록을 지우고 마치기', () => void finish(false), { class: 'danger' })),
       said.finish),
   );
@@ -664,22 +664,22 @@ function renderStaff() {
   if (!o) return;
   const lead = o.me.role === 'lead';
   $('finish-box').hidden = !lead;
-  $('expires').textContent = `학생 이름과 글이 들어 있으니 수업이 끝나면 마쳐 주세요. 잊어도 아무도 쓰지 않으면 ${new Date(o.expiresAt).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' })}에 수업 서버에서 저절로 지워집니다.`;
+  $('expires').textContent = `기록에는 학생 이름과 답이 들어 있습니다. 수업이 끝나면 [수업 마치기]를 누르세요. 그냥 두어도 ${new Date(o.expiresAt).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' })}에 수업 서버에서 저절로 지워집니다.`;
   const list = people(o);
   redraw($('staff-box'), [o.me, o.assistantKey, st.cls.closed, list.map((s) => [s.id, s.here, s.devices]), o.log], () => [
     h('h2', {}, '함께 관리하는 사람'),
     h('ul', { class: 'people' }, ...list.map((s) => h('li', { class: s.here ? 'here' : '' },
       h('span', {}, `${ROLE_KO[s.role]} `, h('b', {}, s.name), s.id === o.me.id ? ` (나)${s.devices > 1 ? ` · 다른 기기 ${s.devices - 1}대` : ''}` : s.here ? '' : ` · ${duration(now() - s.lastSeen)} 전`),
       s.id === o.me.id && s.devices > 1 && btn('다른 기기에서 나가기', () => void act(() => post('leave', { others: true })), { class: 'plain', 'data-key': 'others' }),
-      lead && s.id !== o.me.id && btn('빼기', async () => {
-        if (await ask([`${ROLE_KO[s.role]} ${s.name} 님을 뺄까요?`, '이 사람의 화면에서 수업이 닫히고, 조교 코드가 새로 바뀝니다. 다른 조교는 그대로 쓸 수 있습니다.'], '빼기', true)) await act(() => post('staff', { action: 'remove', id: s.id }));
+      lead && s.id !== o.me.id && btn('내보내기', async () => {
+        if (await ask([`${ROLE_KO[s.role]} ${s.name} 님을 내보내시겠습니까?`, '이 사람의 화면에서 수업이 닫힙니다. 조교 코드도 바뀝니다. 이미 들어와 있는 다른 조교는 그대로입니다.'], '내보내기', true)) await act(() => post('staff', { action: 'remove', id: s.id }));
       }, { class: 'plain', 'data-key': `x-${s.id}` })))),
     lead && o.assistantKey && h('div', {},
-      h('p', { class: 'hint' }, '조교에게 링크를 보내면 이름만 쓰고 들어옵니다. 조교는 활동 열기, 멈추기, 도움 요청, 명단, 기록 보기와 저장을 할 수 있고, 학생을 빼거나 수업을 마칠 수는 없습니다.'),
+      h('p', { class: 'hint' }, '조교에게 링크를 보내면 이름만 쓰고 들어옵니다. 조교는 활동 열기, 멈추기, 도움 요청, 명단, 기록 보기와 저장을 할 수 있습니다. 학생을 내보내거나 수업을 마칠 수는 없습니다.'),
       h('p', {}, '조교 코드 ', h('code', {}, showKey(o.assistantKey))),
       h('div', { class: 'acts' }, copyBtn('조교용 링크 복사', () => inviteUrl(mirror.state!.online!.assistantKey!), { class: 'primary', 'data-key': 'invite' }),
         btn('조교 코드 새로 만들기', async () => {
-          if (await ask(['조교 코드를 새로 만들까요?', '앞서 보낸 링크로는 더 들어올 수 없습니다. 이미 들어와 있는 조교는 그대로입니다.'], '새로 만들기')) await act(() => post('staff', { action: 'new-key' }));
+          if (await ask(['조교 코드를 새로 만드시겠습니까?', '앞서 보낸 링크로는 더 들어올 수 없습니다. 이미 들어와 있는 조교는 그대로입니다.'], '새로 만들기')) await act(() => post('staff', { action: 'new-key' }));
         }, { 'data-key': 'new-key' }))),
     h('h3', {}, '학생 들어오기'),
     h('p', { class: 'hint' }, st.cls.closed ? '새 학생은 들어올 수 없습니다. 이미 들어왔던 학생은 같은 조와 이름으로 다시 들어올 수 있습니다.' : '수업 코드를 아는 사람은 누구나 들어올 수 있습니다. 모두 들어왔으면 닫아 두세요.'),
@@ -730,7 +730,7 @@ async function poll() {
     render();
   } catch (err) {
     if (mine !== visit) return;
-    if (err instanceof ApiFailure && err.code === 'unauthorized') return showLogin(ONLINE ? SIGNED_OUT : '수업 서버를 다시 켠 것 같습니다. 번호를 한 번 더 넣어 주세요.');
+    if (err instanceof ApiFailure && err.code === 'unauthorized') return showLogin(ONLINE ? SIGNED_OUT : '수업 서버를 다시 켠 것 같습니다. 번호를 다시 넣어 주세요.');
     if (err instanceof ApiFailure && err.code === 'no-class') return showLogin('수업이 끝났습니다.');
     offline = true;
     if (mirror.state) renderTop();
@@ -747,13 +747,13 @@ async function act(fn: () => Promise<unknown>) {
     const code = err instanceof ApiFailure ? err.code : '';
     if (code === 'unauthorized') return showLogin(ONLINE ? SIGNED_OUT : '번호를 다시 넣어 주세요.');
     if (code === 'no-class') return showLogin('수업이 끝났습니다.');
-    await ask(['보내지 못했습니다.', code === 'lead-only' ? '강사만 할 수 있는 일입니다.' : code !== 'offline' ? '다시 한 번 눌러 보세요.' : ONLINE ? '이 컴퓨터의 인터넷을 확인하세요.' : '수업 서버가 켜져 있는지 확인하세요.']);
+    await ask(['보내지 못했습니다.', code === 'lead-only' ? '강사만 할 수 있는 일입니다.' : code !== 'offline' ? '다시 눌러 보세요.' : ONLINE ? '이 컴퓨터의 인터넷을 확인하세요.' : '수업 서버가 켜져 있는지 확인하세요.']);
   }
   await poll();
 }
 
-const SIGNED_OUT = '다시 들어와 주세요. 하루 넘게 쓰지 않았거나, 다른 탭이나 기기에서 나갔거나, 강사가 이 수업에서 뺐습니다.';
-const LOGIN_ERRORS: Record<string, string> = { 'bad-pin': '번호가 맞지 않습니다.', 'too-many-tries': '너무 여러 번 틀렸습니다. 1분 뒤에 다시 해 주세요.', offline: '수업 서버에 연결하지 못했습니다.' };
+const SIGNED_OUT = '다시 들어와 주세요. 하루 넘게 쓰지 않았거나, 다른 탭이나 기기에서 나갔거나, 강사가 이 수업에서 내보냈습니다.';
+const LOGIN_ERRORS: Record<string, string> = { 'bad-pin': '번호가 맞지 않습니다.', 'too-many-tries': '여러 번 틀려서 잠시 막혔습니다. 1분 뒤에 다시 하세요.', offline: '수업 서버에 연결하지 못했습니다.' };
 const gate = setupGate($('gate'), start);
 function showLogin(note = '', invite: Invite | null = null) {
   clearTimeout(timer);

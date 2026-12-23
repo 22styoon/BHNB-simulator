@@ -185,7 +185,7 @@ export class MotionMode implements Mode {
     const ok = await this.goTo(axis === 'ra' ? { ra: 90, dec: 0 } : { ra: 90, dec: -lat }, 1200);
     if (!ok) return;
     this.free = { axis, speed: 0, still: 0, moved: false };
-    this.app.notice(`${axis === 'ra' ? '적경축' : '적위축'} 고정레버를 풀었습니다.`, 'info', 2000);
+    this.app.notice(`${axis === 'ra' ? '적경축' : '적위축'} 고정레버를 풀었어요.`, 'info', 2000);
     this.app.stage.draw();
   }
   private tick(dt: number): boolean {
@@ -196,13 +196,13 @@ export class MotionMode implements Mode {
       const [east, , up] = polarToHorizon(tubeDirection({ ra, dec: pose.dec }), pose.lat, pose.az);
       if (up < 0 && east < 0) {
         this.tracking = false;
-        this.app.notice('별이 서쪽 지평선 아래로 졌습니다.', 'info', 5000);
+        this.app.notice('별이 서쪽 지평선 아래로 졌어요.', 'info', 5000);
         this.update();
         return true;
       }
       if (ra < -C.RA_MAX) {
         this.tracking = false;
-        this.app.notice('추가 경통보다 높아지는 자리까지 왔습니다. 자오선을 넘긴 천체는 경통을 반대쪽으로 넘겨 다시 겨눕니다.', 'warn', 7000);
+        this.app.notice('추가 경통보다 높아지는 자리까지 왔어요. 자오선을 넘긴 천체는 경통을 반대쪽으로 넘겨 다시 겨눠요.', 'warn', 7000);
         this.update();
         return true;
       }
@@ -239,9 +239,9 @@ export class MotionMode implements Mode {
   }
   private verdict(f: Free): void {
     const b = this.app.rig.balance()[f.axis];
-    if (Math.abs(b) < BALANCED) this.app.notice('손을 놓아도 움직이지 않습니다. 균형이 맞았습니다.', 'good', 5000);
-    else if (f.axis === 'ra') this.app.notice(b > 0 ? '추 쪽이 내려갔습니다. 추를 가대 쪽으로 당기세요.' : '경통 쪽이 내려갔습니다. 추를 추봉 끝 쪽으로 미세요.', 'warn', 6000);
-    else this.app.notice(b > 0 ? '경통 앞쪽이 내려갔습니다. 경통을 뒤로 미세요.' : '접안부 쪽이 내려갔습니다. 경통을 앞으로 미세요.', 'warn', 6000);
+    if (Math.abs(b) < BALANCED) this.app.notice('손을 놓아도 움직이지 않아요. 균형이 맞았어요.', 'good', 5000);
+    else if (f.axis === 'ra') this.app.notice(b > 0 ? '추 쪽이 내려갔어요. 추를 가대 쪽으로 당기세요.' : '경통 쪽이 내려갔어요. 추를 추봉 끝 쪽으로 미세요.', 'warn', 6000);
+    else this.app.notice(b > 0 ? '경통 앞쪽이 내려갔어요. 경통을 뒤로 미세요.' : '접안부 쪽이 내려갔어요. 경통을 앞으로 미세요.', 'warn', 6000);
   }
 
   // ---------- 패널 ----------
@@ -284,7 +284,7 @@ export class MotionMode implements Mode {
 
       h('section', { id: 's-balance' },
         h('h3', {}, '1. 균형 맞추기'),
-        h('p', { class: 'hint' }, '추는 추봉을 따라, 경통은 밴드째 안장 위에서 옮깁니다. 그다음 고정레버를 풀어 움직이지 않으면 성공입니다.'),
+        h('p', { class: 'hint' }, '추는 추봉을 따라, 경통은 밴드째 안장 위에서 옮겨요. 그다음 고정레버를 풀어 움직이지 않으면 성공이에요.'),
         this.slider('cw', '추 위치', C.CW_MIN, C.CW_MAX, 1),
         gauge('g-ra', '경통', '추'),
         say('b-ra'),
@@ -310,9 +310,9 @@ export class MotionMode implements Mode {
         say('polar'),
         h('div', { class: 'actions' }, (this.out.peek = h('button', { id: 'peek', class: 'main', 'aria-pressed': 'false', onclick: () => this.peek(!this.scope.open) }, '극축 망원경 들여다보기'))),
         (this.out.night = h('div', { class: 'night', hidden: true },
-          h('p', { class: 'hint' }, '북극성은 하늘의 북극에서 조금 떨어져 하루에 한 바퀴 돕니다. 눈금이 있는 붉은 원이 그 길이고, 원 위의 작은 노란 동그라미가 이 시각에 북극성이 와야 할 자리입니다. 나사를 돌려 북극성을 그 안에 넣으세요.'),
-          h('p', { class: 'hint' }, '극축 망원경의 상은 위아래와 좌우가 뒤집혀 있습니다. 그래서 극축을 동쪽으로 돌리면 별은 시야의 서쪽, 곧 오른쪽으로 갑니다. 단추의 화살표가 별이 움직이는 쪽입니다.'),
-          (this.out.bright = h('p', { class: 'hint', hidden: true }, '이 시각에는 하늘이 밝아 실제로는 북극성을 보기 어렵습니다.')),
+          h('p', { class: 'hint' }, '북극성은 하늘의 북극에서 조금 떨어져 하루에 한 바퀴 돌아요. 눈금이 있는 붉은 원이 그 길이고, 원 위의 작은 노란 동그라미가 이 시각에 북극성이 와야 할 자리예요. 나사를 돌려 북극성을 그 안에 넣으세요.'),
+          h('p', { class: 'hint' }, '극축 망원경의 상은 위아래와 좌우가 뒤집혀 있어요. 그래서 극축을 동쪽으로 돌리면 별은 시야의 서쪽, 곧 오른쪽으로 가요. 단추의 화살표가 별이 움직이는 쪽이에요.'),
+          (this.out.bright = h('p', { class: 'hint', hidden: true }, '이 시각에는 하늘이 밝아 실제로는 북극성을 보기 어려워요.')),
           h('div', { class: 'field' }, h('label', { for: 'day' }, '날짜'), h('input', {
             id: 'day', type: 'date', value: this.day, min: '2000-01-01', max: '2099-12-31',
             // 연도를 치는 동안에는 '0002년'처럼 범위를 벗어난 값이 잠깐씩 들어온다. 다 칠 때까지 건드리지 않는다
@@ -352,7 +352,7 @@ export class MotionMode implements Mode {
           go('지는 별', () => ({ ha: 70, decl: 10 }))),
         h('dl', { class: 'read' }, ...row('ha', '시간각'), ...row('decl', '적위'), ...row('alt', '고도'), ...row('dir', '방위')),
         h('div', { class: 'actions' }, this.out.track),
-        h('p', { class: 'hint' }, '적경축 하나만 돌립니다. 1초에 10분씩 하늘이 흐릅니다.'),
+        h('p', { class: 'hint' }, '적경축 하나만 돌려요. 1초에 10분씩 하늘이 흘러요.'),
         say('hit')),
 
       h('section', { id: 's-focus' },
@@ -386,12 +386,12 @@ export class MotionMode implements Mode {
     needle(out['g-ra'], b.ra);
     needle(out['g-dec'], b.dec);
     const heavy = (v: number, plus: string, minus: string) =>
-      Math.abs(v) < BALANCED ? '균형이 맞았습니다.' : `${v > 0 ? plus : minus} 쪽이 ${Math.abs(v).toFixed(0)} kg·cm 무겁습니다.`;
+      Math.abs(v) < BALANCED ? '균형이 맞았어요.' : `${v > 0 ? plus : minus} 쪽이 ${Math.abs(v).toFixed(0)} kg·cm 무거워요.`;
     out['b-ra'].textContent = heavy(b.ra, '추', '경통');
     out['b-dec'].textContent = heavy(b.dec, '경통 앞', '접안부');
 
     const err = polarError(p.lat, p.az, this.site.lat);
-    out.polar.textContent = err < ALIGNED ? '극축이 하늘의 북극을 향합니다.' : `극축이 하늘의 북극에서 ${err.toFixed(1)}° 벗어났습니다.`;
+    out.polar.textContent = err < ALIGNED ? '극축이 하늘의 북극을 향해요.' : `극축이 하늘의 북극에서 ${err.toFixed(1)}° 벗어났어요.`;
     out.peek.setAttribute('aria-pressed', String(peeking));
     out.peek.textContent = peeking ? '그만 보기' : '극축 망원경 들여다보기';
     out.night.hidden = !peeking;
@@ -403,9 +403,9 @@ export class MotionMode implements Mode {
       out.clockBar.setAttribute('aria-valuetext', out.clock.textContent);
       out.bright.hidden = !tooBright(this.site, kst(this.day, this.minutes));
       if (err >= ALIGNED && Math.hypot(sky.polaris.x, sky.polaris.y) > FIELD) {
-        out.polar.textContent = `북극성이 시야 밖에 있습니다. 먼저 극축 고도를 ${this.site.name}의 위도 ${this.site.lat}°에, 방위를 정북에 가깝게 맞추세요.`;
+        out.polar.textContent = `북극성이 시야 밖에 있어요. 먼저 극축 고도를 ${this.site.name}의 위도 ${this.site.lat}°에, 방위를 정북에 가깝게 맞추세요.`;
       }
-      if (err < ALIGNED && !this.aligned) this.app.notice('북극성이 제자리에 왔습니다. 극축이 하늘의 북극을 향합니다.', 'good', 5000);
+      if (err < ALIGNED && !this.aligned) this.app.notice('북극성이 제자리에 왔어요. 극축이 하늘의 북극을 향해요.', 'good', 5000);
       else if (err >= ALIGNED && this.aligned) this.app.hush(); // 다시 어긋났으면 맞았다는 알림을 거둔다
       this.aligned = err < ALIGNED;
     }
@@ -424,13 +424,13 @@ export class MotionMode implements Mode {
 
     const near = rig.clearance();
     out.hit.textContent = Math.min(near.tube, near.cw) < 0
-      ? `${near.tube < near.cw ? '경통이' : '추가'} 삼각대나 가대에 닿는 자세입니다. 실제라면 여기서 멈춰야 합니다.`
-      : real.alt < 0 ? '경통이 지평선 아래를 향하고 있습니다.' : '';
+      ? `${near.tube < near.cw ? '경통이' : '추가'} 삼각대나 가대에 닿는 자세예요. 실제라면 여기서 멈춰야 해요.`
+      : real.alt < 0 ? '경통이 지평선 아래를 향하고 있어요.' : '';
     out.hit.classList.toggle('warn', !!out.hit.textContent);
 
     const off = Math.abs(p.focus - IN_FOCUS);
     out.stars.style.setProperty('--blur', `${Math.min(9, off * 0.45).toFixed(2)}px`);
-    out.sharp.textContent = off < 0.6 ? '별이 점으로 또렷합니다.' : '별이 퍼져 보입니다.';
+    out.sharp.textContent = off < 0.6 ? '별이 점으로 또렷해요.' : '별이 퍼져 보여요.';
   }
 }
 

@@ -18,6 +18,10 @@ export interface Guide {
   at?: [GuideSpot, GuideSpot, GuideSpot];
   /** 한 일이 기록으로 남는 활동 */
   records?: boolean;
+  /** 줄 끝의 '다음: 활동 이름' 대신 쓸 글 */
+  next?: string;
+  /** [수업 모드] 세 번째 할 일은 to 활동으로 간다. 그 활동이 잠겨 있으면 대신 이것을 한다 */
+  instead?: { to: string; step: string; at?: GuideSpot };
 }
 
 export const GUIDES: Record<string, Guide> = {
@@ -25,20 +29,21 @@ export const GUIDES: Record<string, Guide> = {
     ask: '오늘 밤하늘에는 무엇이 보일까?',
     steps: ['하늘을 끌어 둘러보세요', '별이나 행성을 눌러 고르세요', '[망원경으로 보기]를 눌러 크게 보세요'],
     at: ['stage', 'stage', null],
+    instead: { to: 'B/eyepiece', step: '[+]를 눌러 하늘을 확대해 보세요' },
   },
   celestial: {
     ask: '별이 어디 있는지 어떻게 말할까?',
-    steps: ['천구를 끌어 돌려 보세요', '별을 눌러 주황 호(방위각)와 빨간 호(고도)를 읽으세요', '[관찰자 하늘]로 바꿔 같은 별을 찾으세요'],
+    steps: ['천구를 끌어 돌리세요', '별을 눌러 주황 호(방위각)와 빨간 호(고도)를 읽으세요', '[관찰자 하늘]로 바꿔 같은 별을 찾으세요'],
     at: ['stage', 'stage', null],
   },
   equatorial: {
     ask: '시간이 지나도 바뀌지 않는 별의 주소가 있을까?',
-    steps: ['별을 눌러 하늘색 호(적경)와 연두색 호(적위)를 읽으세요', '[둘 다]를 눌러 방위각·고도와 비교하세요', '아래 탐구 질문에 답해 보세요'],
+    steps: ['별을 눌러 하늘색 호(적경)와 연두색 호(적위)를 읽으세요', '[둘 다]를 눌러 방위각·고도와 비교하세요', '아래 탐구 질문에 답하세요'],
     at: ['stage', null, 'questions'],
   },
   diurnal: {
     ask: '별은 밤새 어디로 움직일까?',
-    steps: ['별이 어느 쪽으로 도는지 보세요', '[동], [남], [서]를 눌러 다른 하늘과 비교하세요', '위쪽 장소를 눌러 북극점이나 적도로 가 보세요'],
+    steps: ['별이 어느 쪽으로 도는지 보세요', '[동], [남], [서]를 눌러 다른 하늘과 비교하세요', '위쪽 장소를 눌러 북극점이나 적도로 가세요'],
     at: ['stage', null, 'site'],
   },
   sun: {
@@ -58,7 +63,7 @@ export const GUIDES: Record<string, Guide> = {
   },
   'B/bench': {
     ask: '렌즈는 어디에 상을 만들까?',
-    steps: ['초록색 물체를 좌우로 끌어 보세요', '상이 커지거나 뒤집히는 곳을 찾으세요', '[광학 소자]를 거울이나 오목 렌즈로 바꾸세요'],
+    steps: ['초록색 물체를 끌어 좌우로 옮기세요', '상이 커지거나 뒤집히는 곳을 찾으세요', '[광학 소자]를 거울이나 오목 렌즈로 바꾸세요'],
     at: ['stage', 'stage', null],
   },
   'B/assembly': {
@@ -82,26 +87,32 @@ export const GUIDES: Record<string, Guide> = {
     ask: '언제 찍어야 잘 찍힐까?',
     steps: ['[대상]을 고르세요', '대상은 높고 태양은 낮은 시간을 찾으세요', '[장비 설정]으로 넘어가세요'],
     at: [null, 'stage', null],
+    instead: { to: 'C/gear', step: '[대상]을 바꿔 다시 비교하세요' },
   },
   'C/gear': {
     ask: '어떤 망원경과 카메라를 쓸까?',
-    steps: ['구경과 초점거리를 바꿔 보세요', '별이 화소 몇 개를 차지하는지 읽으세요', '[노출 설정]으로 넘어가세요'],
+    steps: ['구경과 초점거리를 바꾸세요', '별이 화소 몇 개를 차지하는지 읽으세요', '[노출 설정]으로 넘어가세요'],
     at: ['panel', 'metrics', null],
+    instead: { to: 'C/expose', step: '다른 장비로 바꿔 다시 비교하세요', at: 'panel' },
   },
   'C/expose': {
     ask: '몇 초씩, 몇 장을 찍을까?',
     steps: ['[한 장의 노출]과 [촬영 장수]를 정하세요', '주황색(포화)이 보이면 노출을 줄이세요', '[촬영하기]를 누르세요'],
     at: [null, 'stage', null],
+    // [촬영하기]를 누르면 저절로 보정으로 간다. 줄 끝의 단추는 찍지 않고 넘어간다
+    next: '촬영하지 않고 보정으로',
   },
   'C/calibrate': {
     ask: '사진의 얼룩은 어떻게 지울까?',
     steps: ['원본 사진에서 줄과 얼룩을 찾으세요', '보정을 하나씩 껐다 켜며 비교하세요', '[스태킹]으로 넘어가세요'],
     at: ['stage', 'panel', null],
+    instead: { to: 'C/stack', step: '보정하기 전과 뒤의 사진을 비교하세요', at: 'stage' },
   },
   'C/stack': {
     ask: '여러 장을 합치면 무엇이 좋아질까?',
-    steps: ['합성 장수를 1장부터 늘려 보세요', '두 사진의 배경 잡음을 비교하세요', '[구경 측광]으로 넘어가세요'],
+    steps: ['합성 장수를 1장부터 늘리세요', '두 사진의 배경 잡음을 비교하세요', '[구경 측광]으로 넘어가세요'],
     at: ['=합성 장수', 'stage', null],
+    instead: { to: 'C/measure', step: '별의 밝기도 달라지는지 두 사진을 비교하세요', at: 'stage' },
   },
   'C/measure': {
     ask: '사진에서 별의 밝기를 어떻게 잴까?',
@@ -111,12 +122,12 @@ export const GUIDES: Record<string, Guide> = {
   },
   'D/duration': {
     ask: '별은 하루에 몇 시간이나 떠 있을까?',
-    steps: ['[천체 적위]를 바꿔 보세요', '지평선 위에 있는 시간을 읽으세요', '[관측자 위도]를 바꿔 다시 비교하세요'],
+    steps: ['[천체 적위]를 바꾸세요', '지평선 위에 있는 시간을 읽으세요', '[관찰자 위도]를 바꿔 다시 비교하세요'],
     at: [null, 'metrics', null],
   },
   'D/sidereal-solar-day': {
     ask: '지구가 한 바퀴 돌면 꼭 하루일까?',
-    steps: ['질문에 먼저 예측해 보세요', '아래 재생 단추를 눌러 한 바퀴 돌려 보세요', '태양이 다시 정면에 올 때까지 이어서 재생하세요'],
+    steps: ['먼저 질문의 답을 예측하세요', '아래 재생 단추를 눌러 한 바퀴 돌리세요', '태양이 다시 정면에 올 때까지 이어서 재생하세요'],
     at: ['=먼저 예측해 보세요', 'play', 'play'],
   },
   'D/field-rotation': {
@@ -132,10 +143,18 @@ export const GUIDES: Record<string, Guide> = {
   },
   'D/star-chart': {
     ask: '계절마다 한밤중에 보이는 별자리는 왜 다를까?',
-    steps: ['아래 막대를 움직여 계절을 바꿔 보세요', '자오선에 걸린 적경이 어떻게 바뀌는지 읽으세요', '[네 계절 비교]에서 성도 A~D의 계절을 맞혀 보세요'],
+    steps: ['아래 막대를 움직이며 성도가 어떻게 바뀌는지 보세요', '자오선에 걸린 적경이 어떻게 바뀌는지 읽으세요', '[네 계절 비교]에서 성도 A~D의 계절을 맞히세요'],
     at: ['track', 'metrics', null],
   },
 };
+
+/** 이 화면의 할 일. 갈 수 없는 활동으로 보내는 단계는 바꿔 준다 */
+export function guideFor(screen: string, allowed: (screen: string) => boolean): Guide | undefined {
+  const g = GUIDES[screen];
+  if (!g?.instead || allowed(g.instead.to)) return g;
+  const { step, at = null } = g.instead;
+  return { ...g, steps: [g.steps[0], g.steps[1], step], at: [g.at?.[0] ?? null, g.at?.[1] ?? null, at] };
+}
 
 /** '[단추]'를 굵게 */
 export function stepText(text: string): (Node | string)[] {
@@ -265,6 +284,7 @@ export function setupGuide(bar: HTMLElement, host: GuideHost): { show(screen: st
   sync();
 
   let shownScreen = '';
+  let current: Guide | undefined;
   let following: Activity | null = null;
   nextButton.addEventListener('click', () => following && host.go(following.id));
 
@@ -285,13 +305,15 @@ export function setupGuide(bar: HTMLElement, host: GuideHost): { show(screen: st
 
   return {
     point(i) {
-      const g = GUIDES[shownScreen];
+      const g = current;
       if (!g) return;
       const from = steps.querySelectorAll<HTMLElement>('.guide-step')[i];
       point(g, i, shown(from) ? from : bar);
     },
     show(screen) {
-      const g = GUIDES[screen];
+      const g = guideFor(screen, host.allowed);
+      const same = shownScreen === screen && current?.steps[2] === g?.steps[2];
+      current = g;
       bar.hidden = !g;
       if (screen !== shownScreen) clearSpot();
       if (!g) {
@@ -300,7 +322,7 @@ export function setupGuide(bar: HTMLElement, host: GuideHost): { show(screen: st
       }
       following = nextActivity(screen);
       next.hidden = !following || !host.allowed(following.id);
-      if (shownScreen === screen) return;
+      if (same) return;
       shownScreen = screen;
       ask.textContent = g.ask;
       const items = g.steps.map((s, i) => {
@@ -309,7 +331,7 @@ export function setupGuide(bar: HTMLElement, host: GuideHost): { show(screen: st
         return h('li', {}, b);
       });
       if (following) {
-        nextButton.textContent = `다음: ${following.label} →`;
+        nextButton.textContent = g.next ?? `다음: ${following.label}`;
         nextButton.title = GUIDES[following.id].ask;
       }
       steps.replaceChildren(...items, next);

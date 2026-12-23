@@ -30,6 +30,11 @@ body[data-mission] .pane-body canvas.point-mode:active { cursor: crosshair; }
   padding: 2px 8px;
 }
 #mission-bar strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+#mission-bar .m-short { display: none; }
+@media (max-width: 679px) {
+  #mission-bar .m-long { display: none; }
+  #mission-bar .m-short { display: inline; }
+}
 #mission-exit { margin-left: auto; margin-right: var(--inset); flex: none; color: var(--text); border: 1px solid var(--border); }
 
 /* ── 확인 창 ── */
@@ -55,19 +60,19 @@ body[data-mission] .pane-body canvas.point-mode:active { cursor: crosshair; }
 #mission-panel .hint { font-size: 13px; color: var(--muted); }
 
 #mission-panel .m-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
-#mission-panel .m-stepper { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 2px; padding: 0; margin: 0; font-size: 13px; color: var(--muted); }
+#mission-panel .m-stepper { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 6px; padding: 0; margin: 0; font-size: 13px; color: var(--muted); }
 #mission-panel .m-stepper li:not(:last-child)::after { content: '·'; margin-left: 6px; color: var(--border); }
 #mission-panel .m-stepper li.now { color: var(--accent); font-weight: 700; }
 #mission-panel .m-stepper li.done { color: var(--accent2); }
 #mission-panel .m-head > button { margin-left: auto; font-size: 13px; }
-#mission-panel .m-chip { margin: 10px 0 0; padding: 5px 10px; border-radius: 4px; background: var(--surface); color: var(--text); font-size: 13px; border-left: 3px solid var(--accent); }
+#mission-panel .m-chip { margin: 10px 0 0; padding: 5px 10px; border-radius: 4px; background: var(--surface); color: var(--text); font-size: 13px; }
 
 #mission-panel .m-body { padding-block: 14px; flex: 1; }
 #mission-panel .m-prompt { font-size: 16px; font-weight: 600; color: var(--text); }
 #mission-panel .m-facts { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 10px 0 12px; font-size: 14px; }
 #mission-panel .m-facts dt { color: var(--muted); }
 #mission-panel .m-facts dd { margin: 0; color: var(--accent2); }
-#mission-panel .m-defs { border-left: 3px solid var(--accent); background: var(--surface); padding: 8px 12px; margin: 10px 0 12px; border-radius: 0 4px 4px 0; }
+#mission-panel .m-defs { background: var(--surface); padding: 8px 12px; margin: 10px 0 12px; border-radius: 4px; }
 #mission-panel .m-defs p { margin: 0; font-size: 14px; }
 #mission-panel .m-defs p + p { margin-top: 4px; }
 #mission-panel .m-howto { margin: 0 0 14px; padding-left: 18px; font-size: 14px; color: var(--muted); }
@@ -114,7 +119,7 @@ body[data-mission] .pane-body canvas.point-mode:active { cursor: crosshair; }
 #mission-panel .m-sentence select.wrong { border-color: var(--copper); border-bottom-color: var(--copper); }
 #mission-panel .m-sentence select.right { border-color: var(--accent); }
 #mission-panel .m-sentence select:disabled { opacity: 1; }
-#mission-panel .m-correct { font-size: 14px; padding: 8px 11px; border-left: 3px solid var(--accent); background: var(--surface); }
+#mission-panel .m-correct { font-size: 14px; padding: 8px 11px; border-radius: 4px; background: var(--surface); }
 #mission-panel .m-time { font-size: 14px; }
 #mission-panel .m-time output { font-weight: 700; color: var(--accent2); }
 #mission-panel .m-readouts { list-style: none; margin: 0 0 12px; padding: 8px 11px; background: var(--surface); border-radius: 4px; font-size: 14px; font-variant-numeric: tabular-nums; }
@@ -139,7 +144,7 @@ body[data-mission] .pane-body canvas.point-mode:active { cursor: crosshair; }
 #mission-panel .m-actions .m-name { margin: 0 0 -4px; }
 #mission-panel .m-actions .hint:empty { display: none; }
 
-#mission-panel .m-feedback { padding: 8px 11px; border-radius: 4px; border-left: 3px solid; background: var(--surface); margin: 10px 0; font-size: 14px; }
+#mission-panel .m-feedback { padding: 8px 11px; border-radius: 4px; border: 1px solid var(--line); background: var(--surface); margin: 10px 0; font-size: 14px; }
 #mission-panel .m-feedback.ok { border-color: var(--accent); }
 #mission-panel .m-feedback.warn { border-color: var(--copper); }
 #mission-panel .m-feedback.info { border-color: var(--retro); }
@@ -168,7 +173,7 @@ body[data-mission] .pane-body canvas.point-mode:active { cursor: crosshair; }
 #mission-panel .m-card dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0; font-size: 16px; }
 #mission-panel .m-card dt { color: var(--muted); }
 #mission-panel .m-card dd { margin: 0; }
-#mission-panel .m-goal { font-size: 14px; padding: 8px 12px; border-left: 3px solid var(--accent2); background: var(--surface); margin-bottom: 10px; }
+#mission-panel .m-goal { font-size: 14px; padding: 8px 12px; border-radius: 4px; background: var(--surface); margin-bottom: 10px; }
 #mission-panel .m-details summary { cursor: pointer; color: var(--muted); font-size: 14px; padding: 4px 0; }
 #mission-panel .m-details[open] { padding-bottom: 6px; }
 

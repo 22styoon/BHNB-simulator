@@ -3,6 +3,7 @@
 import { fmtAz, fmtSigned } from '../engine/coord-arcs';
 import { horVecToAltAz } from '../engine/coords';
 import { blankAnswer, filledSentence, fmtClock, regradeTry, sentenceParts, taskRetryText, tryText } from '../education/evaluator';
+import { activityLabel } from '../classroom/activities';
 import { SIDE_KO, compassKo, meridianReading, missionTarget } from '../education/geometry';
 import type { MissionController } from '../education/mission-controller';
 import type { Choice, ConcludeStage, ExperimentStage, PredictStage, Stage, TaskStage, TransferStage, VerifyStage } from '../education/mission-types';
@@ -62,7 +63,9 @@ export function setupMissionPanel(ctl: MissionController, skyView: SkyView, deps
   $('mission-exit').addEventListener('click', async () => {
     const r = ctl.run;
     if (r && r.status === 'in-progress') {
-      const ok = await askConfirm('지금까지 한 내용은 이 컴퓨터에 저장돼요. 미션에서 나갈까요? 나중에 이어서 할 수 있어요.', '나가기', '계속하기');
+      const ok = await askConfirm(ctl.persistent
+        ? '미션에서 나갈까요? 지금까지 한 내용은 이 컴퓨터에 저장돼서 나중에 이어서 할 수 있어요.'
+        : '미션에서 나갈까요? 이 컴퓨터에는 기록을 저장할 수 없어서, 이 창을 닫으면 지금까지 한 내용이 사라져요.', '나가기', '계속하기');
       if (!ok) return;
     }
     ctl.exit('button');
@@ -228,7 +231,7 @@ export function setupMissionPanel(ctl: MissionController, skyView: SkyView, deps
       const m = p.m;
       if (status) line.textContent = status;
       else if (m === null) line.textContent = '아직 표시하지 않았어요.';
-      else if (Math.abs(m - 90) < st.input.zenithGapDeg) line.textContent = '천정에 너무 가까워요. 북쪽이나 남쪽으로 조금 더 옮겨 주세요.';
+      else if (Math.abs(m - 90) < st.input.zenithGapDeg) line.textContent = '천정에 너무 가까워요.';
       else {
         const rd = meridianReading(m);
         line.textContent = `내 표시: ${SIDE_KO[rd.side]}쪽 하늘 · 지평선에서 약 ${Math.round(rd.altDeg)}° 위`;
@@ -431,7 +434,7 @@ export function setupMissionPanel(ctl: MissionController, skyView: SkyView, deps
     } else {
       const where = h('p', { class: 'm-status', 'aria-live': 'polite' });
       answerBox.append(where);
-      if (!done) answerBox.append(para('천구를 누르면 그 자리에 보라색 표시가 놓여요. 다시 누르면 옮겨져요. 천구를 끌어 돌려 보아도 돼요. 키보드: 천구를 고른 뒤 ←·→(방위각), ↑·↓(고도).', 'hint'));
+      if (!done) answerBox.append(para('천구를 누르면 그 자리에 보라색 표시가 놓이고, 다시 누르면 옮겨져요. 끌면 천구가 돌아가요. 키보드로는 천구를 고른 뒤 ←·→(방위각), ↑·↓(고도) 키로 옮겨요.', 'hint'));
       refreshAnswer = () => {
         const p = ctl.taskRecord()!.draft.point;
         if (status) where.textContent = status;
@@ -518,7 +521,7 @@ export function setupMissionPanel(ctl: MissionController, skyView: SkyView, deps
     const match = r.transfer.verdict === 'match';
     body.append(
       para(`내 답: ${SIDE_KO[r.transfer.choice!]}쪽 하늘`, 'hint'),
-      h('p', { class: `m-headline ${match ? 'ok' : 'warn'}` }, h('span', { 'aria-hidden': 'true' }, match ? '✓ ' : '↻ '), match ? '맞았어요!' : '예측과 달랐어요.'),
+      h('p', { class: `m-headline ${match ? 'ok' : 'warn'}` }, h('span', { 'aria-hidden': 'true' }, match ? '✓ ' : '↻ '), match ? '맞았어요.' : '예측과 달랐어요.'),
       para(t(st.feedback[r.transfer.verdict!])),
     );
     actions.append(primary(st.next, () => ctl.next()));
@@ -597,7 +600,7 @@ export function setupMissionPanel(ctl: MissionController, skyView: SkyView, deps
     const save = primary('선생님께 낼 파일 저장 (.json)', () => {
       const name = exportFileName(m.id, r.learner, 'json');
       const ok = downloadFile(name, JSON.stringify(runsFile(m.id, r.learner, learnerRuns()), null, 2), 'application/json');
-      msg.textContent = ok ? `저장했어요: ${name}` : '파일을 저장하지 못했어요. [기록 복사하기]를 눌러 주세요.';
+      msg.textContent = ok ? `저장했어요: ${name}` : `파일을 저장하지 못했어요. ${copy.hidden ? '선생님께 알려 주세요.' : '[기록 복사하기]를 눌러 주세요.'}`;
     });
     const copy = h('button', { type: 'button', class: 'wide' }, '기록 복사하기');
     copy.addEventListener('click', async () => {
@@ -637,7 +640,8 @@ export function setupMissionPanel(ctl: MissionController, skyView: SkyView, deps
       const sent = h('p', { class: 'm-sent', role: 'status' });
       actions.append(sent);
       save.classList.remove('primary');
-      save.textContent = '내 기록 파일로 저장 (.json)';
+      // 맨 위의 [내 기록 파일로 저장]은 모든 활동의 기록을 담는다. 이 단추는 이 미션만 담는다
+      save.textContent = '이 미션 기록만 저장 (.json)';
       copy.hidden = true;
       actions.append(save, msg, table, h('div', { class: 'm-row' }, again, leave));
       return () => {
@@ -689,7 +693,7 @@ export function setupMissionPanel(ctl: MissionController, skyView: SkyView, deps
       if (i === cur && it.ids.length > 1) label += ` ${it.ids.indexOf(st.id) + 1}/${it.ids.length}`;
       stepper.append(h('li', { class: i === cur ? 'now' : cur >= 0 && i < cur ? 'done' : '', 'aria-current': i === cur ? 'step' : undefined }, i < cur && cur >= 0 ? `✓ ${label}` : label));
     });
-    const reset = h('button', { type: 'button', class: 'plain', title: '천구 모형을 처음 방향으로' }, '처음 방향으로');
+    const reset = h('button', { type: 'button', class: 'plain', title: '천구 모형을 처음 방향과 크기로' }, '처음 방향으로');
     reset.addEventListener('click', () => ctl.resetView());
     head.append(stepper, reset);
     const nodes: Node[] = [head];
@@ -697,7 +701,7 @@ export function setupMissionPanel(ctl: MissionController, skyView: SkyView, deps
       const rd = meridianReading(r.prediction.m);
       nodes.push(h('p', { class: 'm-chip' }, `내 예측: ${SIDE_KO[rd.side]}쪽 하늘 · 고도 약 ${Math.round(rd.altDeg)}°`));
     }
-    if (!ctl.persistent) nodes.push(feedback('이 기기에는 기록을 저장할 수 없어요. 끝나면 꼭 파일로 저장하세요.', 'warn'));
+    if (!ctl.persistent) nodes.push(feedback('이 컴퓨터에는 기록을 저장할 수 없어요. 끝나면 꼭 파일로 저장하세요.', 'warn'));
     const body = h('div', { class: 'm-body' });
     const actions = h('div', { class: 'm-actions' });
     nodes.push(body, actions);
@@ -726,7 +730,9 @@ export function setupMissionPanel(ctl: MissionController, skyView: SkyView, deps
       panel.replaceChildren();
       return;
     }
-    $('mission-bar-title').textContent = ctl.mission!.title;
+    // 휴대폰에서는 질문이 한 줄에 다 들어가지 않는다. 활동 고르기에 적은 짧은 이름을 쓴다
+    $('mission-bar-title').replaceChildren(
+      h('span', { class: 'm-long' }, ctl.mission!.title), h('span', { class: 'm-short' }, activityLabel(`mission/${id}`).split(' · ').pop()!));
     const view = ctl.sphereView();
     skyView.setMission(view, onPoint);
     const key = structureKey();

@@ -481,6 +481,7 @@ export class SpaceView {
     div.className = 'space-label history';
     div.textContent = String(n);
     const label = new CSS2DObject(div);
+    label.center.set(0, 0); // arrangeLabels가 다른 이름표와 함께 빈자리에 놓는다
     holder.add(label);
     this.historyGroup.add(line, dots, holder);
     this.sightHistory.push({ line, dots, label });
@@ -504,7 +505,7 @@ export class SpaceView {
     const { width, height } = this.labelRenderer.getSize();
     const point = new THREE.Vector3();
     const occupied: { x: number; y: number; w: number }[] = [];
-    for (const label of this.labels) {
+    for (const label of [...this.labels, ...this.sightHistory.map((r) => r.label)]) {
       const el = label.element;
       if (el.style.display === 'none') continue;
       point.setFromMatrixPosition(label.matrixWorld).project(this.camera);
@@ -514,11 +515,14 @@ export class SpaceView {
       if (!this.widths.has(key)) this.widths.set(key, el.offsetWidth);
       const w = this.widths.get(key)!;
       const offsets = [[6, -22], [-w - 6, -22], [6, 3], [-w - 6, 3]];
+      // 시선 번호는 역행 설명과 탐구 질문에서 차례로 따라가므로 자리가 없어도 숨기지 않는다
+      const number = el.classList.contains('history');
+      if (number) offsets.push([6, -38], [-w - 6, -38], [6, 19], [-w - 6, 19]);
       const spot = offsets.find(([dx, dy]) => {
         const a = x + dx, b = y + dy;
         return a >= 3 && a + w <= width - 3 && b >= 1 && b + 20 <= height
           && occupied.every((q) => a + w + 4 < q.x || q.x + q.w + 4 < a || Math.abs(q.y - b) >= 18);
-      });
+      }) ?? (number ? offsets[0] : undefined);
       el.style.visibility = spot ? '' : 'hidden';
       if (spot) {
         const [dx, dy] = spot;
@@ -553,7 +557,7 @@ export class SpaceView {
     this.controls.update();
     this.renderer.render(this.scene, this.camera);
     this.labelRenderer.render(this.scene, this.camera);
-    if (st.space.labels) this.arrangeLabels();
+    this.arrangeLabels();
   }
 
   /** 카메라를 현재 모드의 기본 위치로 되돌림 */

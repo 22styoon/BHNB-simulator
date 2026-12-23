@@ -177,8 +177,8 @@ export function drawChart(scene: ChartScene, o: DrawOptions): Drawn {
     const edge = edgeRa === '0h' ? '0h=24h' : edgeRa;
     // 지도 폭에 들어가는 가장 긴 설명 (작은 그림에서는 줄여 쓴다)
     const notes = [
-      `적경 ← 동쪽으로 커짐 · 지도 양 끝(${edge})에서 잘랐어요 · 극에 가까울수록 동서로 늘어나 보여요`,
-      `적경 ← 동쪽으로 커짐 · 지도 양 끝(${edge})에서 잘랐어요`,
+      `적경 ← 동쪽으로 커짐 · 지도 양 끝(${edge})에서 자름 · 극에 가까울수록 동서로 늘어남`,
+      `적경 ← 동쪽으로 커짐 · 지도 양 끝(${edge})에서 자름`,
       `적경 ← 동쪽으로 커짐 · 양 끝 ${edge}`,
     ];
     const note = notes.find((n) => textWidth(n, f * 0.72) <= mapW) ?? notes[2];
@@ -425,8 +425,8 @@ function sheetHeader(o: SheetOptions, title: string, teacher: boolean): string[]
   return [
     text(A4.m, 150, title, { 'font-size': 56, 'font-weight': 700, fill: P.ink }),
     text(A4.w - A4.m, 150, teacher ? '교사용 · 학생에게 주지 마세요' : '이름 ______________', { 'text-anchor': 'end', 'font-size': 30, fill: teacher ? '#b00020' : P.ink, 'font-weight': teacher ? 700 : null }),
-    text(A4.m, 212, `네 성도는 같은 곳(${latText(o.latDeg)})에서 같은 시각, ${solarTimeText(o.hoursFromMidnight)}에 본 하늘이에요. 본 날만 달라요.`, { 'font-size': 30, fill: P.ink }),
-    text(A4.m, 256, `${map} · ${o.magLimit}등급까지의 별${teacher ? '' : ' · 별자리 이름은 지웠어요'}`, { 'font-size': 26, fill: P.muted }),
+    text(A4.m, 212, `네 성도는 같은 곳(${latText(o.latDeg)})에서 같은 시각, ${solarTimeText(o.hoursFromMidnight)}에 본 하늘${teacher ? '입니다. 본 날만 다릅니다.' : '이에요. 본 날만 달라요.'}`, { 'font-size': 30, fill: P.ink }),
+    text(A4.m, 256, `${map} · ${o.magLimit}등급까지의 별${teacher ? '' : ' · 별자리 이름 지움'}`, { 'font-size': 26, fill: P.muted }),
   ];
 }
 
@@ -500,7 +500,7 @@ export function answerKey(set: SeasonChart[]): AnswerKey[] {
     return {
       letter: c.letter, season: c.season.id, seasonKo: c.season.ko, sunLonDeg: c.season.sunLonDeg,
       sunRaHours: sunH, sunDecDeg: Number(c.sunDecDeg.toFixed(4)), meridianRaHours: hours(c.meridianRaDeg), midnightRaHours: mid,
-      why: `${c.season.ko} 무렵 태양은 적경 ${Math.round(sunH)}h 쪽에 있어요. 한밤중에는 태양 반대쪽인 적경 ${Math.round(mid)}h 부근이 ${equatorMeridianText(c.cond.latDeg)}에 와요.`,
+      why: `${c.season.ko} 무렵 태양은 적경 ${Math.round(sunH)}h 쪽에 있습니다. 한밤중에는 태양 반대쪽인 적경 ${Math.round(mid)}h 부근이 ${equatorMeridianText(c.cond.latDeg)}에 옵니다.`,
     };
   });
 }
@@ -525,7 +525,7 @@ export function teacherSheet(set: SeasonChart[], o: SheetOptions, seed: number, 
   ty += 44;
   right.push(text(rx, ty, `3번 까닭: ${CIRCLED[WHY_ANSWER]} ${WHY_CHOICES[WHY_ANSWER]}`, { 'font-size': 23, 'font-weight': 700, fill: P.meridian }));
   ty += 52;
-  for (const line of wrapLines(`순서 씨앗 ${seed} · 태양은 황도 위(이상화), 원 궤도, 지방 태양시 기준. 실제 날짜의 자정(KST)과 다를 수 있어요.`, rw, 21)) {
+  for (const line of wrapLines(`순서 씨앗 ${seed} · 태양은 황도 위(이상화), 원 궤도, 지방 태양시 기준. 실제 날짜의 자정(KST)과 다를 수 있습니다.`, rw, 21)) {
     right.push(text(rx, ty, line, { 'font-size': 21, fill: P.muted }));
     ty += 30;
   }

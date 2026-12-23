@@ -74,7 +74,7 @@
             <option value="sphere">천구 모형</option>
             <option value="ecliptic">별 배경 고정</option>
           </select>
-          <button id="to-telescope" class="plain handoff" hidden>망원경으로 보기 →</button>
+          <button id="to-telescope" class="plain handoff" hidden>망원경으로 보기</button>
           <button class="plain enlarge" data-enlarge="sky" aria-label="지상 시점 크게" title="지상 시점 크게"></button>
         </div>
         <div class="pane-body" id="sky-body"></div>
@@ -102,8 +102,8 @@
         </div>
         <div class="pane-body" id="space-body"></div>
         <div class="pane-foot">
-          <span>크기와 거리는 실제와 다릅니다</span>
-          <button id="reset-camera" class="plain">시점 복원</button>
+          <span>크기와 거리는 실제와 달라요</span>
+          <button id="reset-camera" class="plain" title="우주 시점을 처음 방향과 거리로">처음 방향으로</button>
         </div>
       </section>
 
@@ -248,7 +248,7 @@
         </button>
         <select id="rate" title="시간 속도" aria-label="시간 속도"></select>
       </div>
-      <div class="day-scale" title="현지 시각에 따른 태양 고도 · 금색은 지평선 위, 파란색은 지평선 아래">
+      <div class="day-scale" title="현지 시각에 따른 태양 고도. 금색은 지평선 위, 파란색은 지평선 아래예요.">
         <span class="sun-caption">태양 고도</span>
         <svg id="sun-path" viewBox="0 0 720 48" preserveAspectRatio="none" role="img" aria-label="현지 시각에 따른 태양 고도와 지평선"></svg>
         <div class="ticks" aria-hidden="true"></div>
@@ -262,7 +262,7 @@
         </button>
       </div>
       <div class="lockbar" id="lockbar" hidden>
-        <span>관측 시각이 고정되어 있습니다</span>
+        <span>관측 시각이 고정돼 있어요</span>
         <button id="unlock">고정 풀기</button>
       </div>
     </footer>
@@ -273,7 +273,7 @@
       <label class="row col">위도 <b id="lat-label"></b>
         <input type="range" id="lat" min="-90" max="90" step="0.5" />
       </label>
-      <p class="hint">위도를 직접 조절하면 선택한 장소의 경도와 시간대를 유지합니다.</p>
+      <p class="hint">위도만 바꾸면 고른 장소의 경도와 시간대는 그대로예요.</p>
       <form method="dialog"><button>닫기</button></form>
     </dialog>
     <dialog id="time-dialog" aria-labelledby="time-title">
@@ -295,8 +295,8 @@
         <tr><th>고르기</th><td>하늘에서 별이나 행성을 눌러요. 고른 천체는 망원경과 천체 사진에서도 그대로 써요.</td></tr>
         <tr><th>시간 움직이기</th><td>아래 재생 단추를 누르거나 스페이스 바를 눌러요. 시계를 누르면 날짜와 시각을 바꿀 수 있어요.</td></tr>
         <tr><th>장소 바꾸기</th><td>위쪽의 장소 이름을 눌러요.</td></tr>
-        <tr><th>값 바꾸기</th><td>오른쪽 종이색 칸에서 막대를 움직여요. 좁은 화면에서는 아래에 있어요.</td></tr>
-        <tr><th>키보드</th><td>하늘을 누른 뒤 방향키로 움직이고 +, −로 확대해요. Enter로 고르고 Esc로 풀어요.</td></tr>
+        <tr><th>값 바꾸기</th><td><b>조작 패널</b>에서 막대와 단추로 바꿔요. 패널이 보이지 않으면 위쪽의 <b>조작 패널</b>이나 <b>조작 보기</b>를 눌러요. 천문 현상에서는 <b>화면 설정</b>을 열어요.</td></tr>
+        <tr><th>키보드</th><td>하늘을 누른 뒤 방향키로 움직여요. +로 확대하고 −로 축소해요. Enter로 가운데 천체를 고르고 Esc로 풀어요.</td></tr>
       </table>
       <h3>기록 내기</h3>
       <p><b>활동 고르기</b>에서 조와 이름을 쓰면 한 일이 이 컴퓨터에 모여요. 끝날 때 맨 위의 <b>내 기록 파일로 저장</b>을 눌러 선생님께 내세요. 수업 서버로 들어왔으면 저절로 가요.</p>
@@ -305,7 +305,7 @@
         <ol>
           <li data-online hidden><b>수업 열기.</b> <a id="admin-link" href="./admin/" target="_blank" rel="noopener">관리자 페이지</a>에서 새 수업을 열면 수업 코드 여덟 자리가 나옵니다. 학생은 인터넷이 되는 곳이면 어디서나 이 앱의 첫 화면에 코드와 이름을 쓰고 들어옵니다.</li>
           <li data-online hidden><b>조교와 함께.</b> 관리자 페이지의 <b>기록과 설정 → 조교용 링크 복사</b>로 링크를 보내면, 조교도 자기 노트북이나 휴대폰에서 학생을 실시간으로 보고 도울 수 있습니다.</li>
-          <li><b>학생 주소.</b> 이 주소 끝에 <code>?student</code>를 붙여 나눠 주면 조와 이름부터 쓰게 됩니다. 그 뒤에 <code>#B/build</code>처럼 활동 주소를 이어 붙이면 그 활동이 바로 열립니다.</li>
+          <li><b>학생 주소.</b> 이 주소 끝에 <code>?student</code>를 붙여 나눠 주면 조와 이름부터 쓰게 됩니다. 그 뒤에 <code>#B/build</code>처럼 활동 주소를 이어 붙이면 그 활동부터 열립니다.</li>
           <li><b>기록 걷기.</b> 학생이 저장한 파일을 모아 관리자 페이지의 <b>기록과 설정 → 학생 파일 불러오기</b>에서 엽니다.</li>
           <li data-offline><b>실시간으로 보기.</b> 교실에서 교사용 꾸러미의 <b>수업 시작</b>을 켜면 학생마다 지금 하는 일을 보고, 활동을 함께 열 수 있습니다. 웹 주소로 들어온 학생은 실시간으로 보이지 않습니다.</li>
         </ol>

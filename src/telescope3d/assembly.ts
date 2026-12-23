@@ -24,58 +24,58 @@ interface Rule {
   tight?: Need[];
 }
 
-const fixed: Need = { id: 'p_center_shaft', kind: 'unsafe', why: '가대가 삼각대에 얹혀만 있습니다. 중심축으로 삼각판과 함께 고정하기 전에 무게를 더하면 통째로 넘어질 수 있습니다.' };
-const tubeTight: Need = { id: 'p_tube', kind: 'loose', why: '경통 고정나사를 조이지 않았습니다. 여기에 무언가를 달면 경통이 안장에서 미끄러질 수 있습니다.' };
+const fixed: Need = { id: 'p_center_shaft', kind: 'unsafe', why: '가대가 삼각대에 얹혀만 있어요. 중심축으로 삼각판과 함께 고정하기 전에 무게를 더하면 통째로 넘어질 수 있어요.' };
+const tubeTight: Need = { id: 'p_tube', kind: 'loose', why: '경통 고정나사를 조이지 않았어요. 여기에 무언가를 달면 경통이 안장에서 미끄러질 수 있어요.' };
 
 /** 안내 조립의 순서이기도 하다 */
 export const RULES: Record<PartId, Rule> = {
   p_tripod: { needs: [], screws: ['k_leg_1', 'k_leg_2', 'k_leg_3'] },
   p_mount: {
-    needs: [{ id: 'p_tripod', kind: 'socket', why: '가대를 올릴 삼각대가 아직 없습니다.' }],
-    tight: [{ id: 'p_tripod', kind: 'loose', why: '연장나사를 잠그지 않았습니다. 무거운 가대를 올리면 다리가 미끄러져 짧아집니다.' }],
+    needs: [{ id: 'p_tripod', kind: 'socket', why: '가대를 올릴 삼각대가 아직 없어요.' }],
+    tight: [{ id: 'p_tripod', kind: 'loose', why: '연장나사를 잠그지 않았어요. 무거운 가대를 올리면 다리가 미끄러져 짧아져요.' }],
   },
   p_tray: {
     needs: [
-      { id: 'p_tripod', kind: 'socket', why: '삼각판은 삼각대의 세 다리 사이에 댑니다.' },
-      { id: 'p_mount', kind: 'order', why: '삼각판은 중심축으로 가대와 함께 고정합니다. 중심축이 박힐 가대를 먼저 올리세요.' },
+      { id: 'p_tripod', kind: 'socket', why: '삼각판은 삼각대의 세 다리 사이에 대요.' },
+      { id: 'p_mount', kind: 'order', why: '삼각판은 중심축으로 가대와 함께 고정해요. 중심축이 박힐 가대를 먼저 올리세요.' },
     ],
   },
   p_center_shaft: {
     needs: [
-      { id: 'p_mount', kind: 'socket', why: '중심축은 가대 바닥에 박힙니다. 가대를 먼저 올리세요.' },
-      { id: 'p_tray', kind: 'order', why: '중심축은 삼각판과 가대를 한꺼번에 꿰어야 합니다. 삼각판을 먼저 대지 않으면 나중에 끼울 수 없습니다.' },
+      { id: 'p_mount', kind: 'socket', why: '중심축은 가대 바닥에 박혀요. 가대를 먼저 올리세요.' },
+      { id: 'p_tray', kind: 'order', why: '중심축은 삼각판과 가대를 한꺼번에 꿰어야 해요. 삼각판을 먼저 대지 않으면 나중에 끼울 수 없어요.' },
     ],
     screws: ['k_center_nut'],
   },
   p_cw_shaft: {
-    needs: [{ id: 'p_mount', kind: 'socket', why: '추봉은 가대의 적위축 몸통 아래 끝에 돌려 넣습니다.' }, fixed],
-    tight: [{ id: 'p_center_shaft', kind: 'loose', why: '은색 너트를 조이지 않았습니다. 삼각판이 헐거우면 다리가 끝까지 벌어지지 않아, 무게를 더할 때 흔들리거나 넘어질 수 있습니다.' }],
+    needs: [{ id: 'p_mount', kind: 'socket', why: '추봉은 가대의 적위축 몸통 아래 끝에 돌려 넣어요.' }, fixed],
+    tight: [{ id: 'p_center_shaft', kind: 'loose', why: '은색 너트를 조이지 않았어요. 삼각판이 헐거우면 다리가 끝까지 벌어지지 않아, 무게를 더할 때 흔들리거나 넘어질 수 있어요.' }],
   },
   p_counterweight: {
-    needs: [{ id: 'p_cw_shaft', kind: 'socket', why: '추는 추봉에 꿰어 올립니다. 추봉을 먼저 끼우세요.' }],
+    needs: [{ id: 'p_cw_shaft', kind: 'socket', why: '추는 추봉에 꿰어 올려요. 추봉을 먼저 끼우세요.' }],
     screws: ['k_cw'],
   },
   p_cw_cap: {
     needs: [
-      { id: 'p_cw_shaft', kind: 'socket', why: '추봉나사는 추봉의 끝에 끼웁니다.' },
-      { id: 'p_counterweight', kind: 'order', why: '추봉나사를 먼저 잠그면 추가 추봉에 들어가지 못합니다.' },
+      { id: 'p_cw_shaft', kind: 'socket', why: '추봉나사는 추봉의 끝에 끼워요.' },
+      { id: 'p_counterweight', kind: 'order', why: '추봉나사를 먼저 잠그면 추가 추봉에 들어가지 못해요.' },
     ],
   },
   p_tube: {
     needs: [
-      { id: 'p_mount', kind: 'socket', why: '경통을 올릴 가대가 아직 없습니다.' },
+      { id: 'p_mount', kind: 'socket', why: '경통을 올릴 가대가 아직 없어요.' },
       fixed,
-      { id: 'p_counterweight', kind: 'unsafe', why: '추 없이 경통부터 올리면, 무거운 경통 쪽으로 가대가 갑자기 돌아 경통이 삼각대에 부딪힙니다. 추를 먼저 답니다.' },
-      { id: 'p_cw_cap', kind: 'unsafe', why: '추봉나사가 없으면 추의 고정 나사가 풀렸을 때 추가 떨어질 수 있습니다.' },
+      { id: 'p_counterweight', kind: 'unsafe', why: '추 없이 경통부터 올리면, 무거운 경통 쪽으로 가대가 갑자기 돌아 경통이 삼각대에 부딪혀요. 추를 먼저 달아요.' },
+      { id: 'p_cw_cap', kind: 'unsafe', why: '추봉나사가 없으면 추의 고정 나사가 풀렸을 때 추가 떨어질 수 있어요.' },
     ],
-    tight: [{ id: 'p_counterweight', kind: 'loose', why: '추의 고정 나사를 조이지 않았습니다. 가대가 기울면 추가 추봉을 따라 미끄러집니다.' }],
+    tight: [{ id: 'p_counterweight', kind: 'loose', why: '추의 고정 나사를 조이지 않았어요. 가대가 기울면 추가 추봉을 따라 미끄러져요.' }],
     screws: ['k_saddle_1', 'k_saddle_2'],
   },
-  p_diagonal: { needs: [{ id: 'p_tube', kind: 'socket', why: '천정미러는 경통의 접안부에 끼웁니다.' }], tight: [tubeTight] },
-  p_eyepiece: { needs: [{ id: 'p_diagonal', kind: 'socket', why: '접안렌즈는 천정미러의 윗구멍에 끼웁니다.' }] },
-  p_finder: { needs: [{ id: 'p_tube', kind: 'socket', why: '파인더는 경통 뒤쪽의 자리에 답니다.' }], tight: [tubeTight] },
-  p_slow_ra: { needs: [{ id: 'p_mount', kind: 'socket', why: '미동 손잡이는 가대의 적경 쪽 노란 축에 끼웁니다.' }, fixed], screws: ['k_slow_ra'] },
-  p_slow_dec: { needs: [{ id: 'p_mount', kind: 'socket', why: '미동 손잡이는 가대의 적위 쪽 노란 축에 끼웁니다.' }, fixed], screws: ['k_slow_dec'] },
+  p_diagonal: { needs: [{ id: 'p_tube', kind: 'socket', why: '천정미러는 경통의 접안부에 끼워요.' }], tight: [tubeTight] },
+  p_eyepiece: { needs: [{ id: 'p_diagonal', kind: 'socket', why: '접안렌즈는 천정미러의 윗구멍에 끼워요.' }] },
+  p_finder: { needs: [{ id: 'p_tube', kind: 'socket', why: '파인더는 경통 뒤쪽의 자리에 달아요.' }], tight: [tubeTight] },
+  p_slow_ra: { needs: [{ id: 'p_mount', kind: 'socket', why: '미동 손잡이는 가대의 적경 쪽 노란 축에 끼워요.' }, fixed], screws: ['k_slow_ra'] },
+  p_slow_dec: { needs: [{ id: 'p_mount', kind: 'socket', why: '미동 손잡이는 가대의 적위 쪽 노란 축에 끼워요.' }, fixed], screws: ['k_slow_dec'] },
 };
 
 /** 모양이 똑같아 서로 바꿔 끼워도 되는 부품 */

@@ -57,15 +57,15 @@ export function createModuleC(state: AppState, root: HTMLElement, go: Navigate):
   }
 
   function mount() {
-    const next = (id: string, label: string) => button(id, label+' →', 'primary');
+    const next = (id: string, label: string) => button(id, label, 'primary');
     ui.stage.className = 'lab-stage photo ' + tab;
     if (tab === 'plan') {
-      ui.heading('관측 시간 고르기', '24시간 예상 고도 · 어두운 구간은 태양 고도가 −18°보다 낮은 시간입니다.', next('gear','장비 설정'));
+      ui.heading('관측 시간 고르기', '지금부터 24시간 동안의 예상 고도예요. 어두운 구간은 태양 고도가 −18°보다 낮은 시간이에요.', next('gear','장비 설정'));
       ui.stage.innerHTML = '<div class="altitude-chart"></div>';
       ui.panel.innerHTML = planControls(state, camera);
     } else if (tab === 'gear' || tab === 'expose') {
       const gear = tab === 'gear';
-      ui.heading(gear ? '초점면에 카메라 놓기' : '노출과 신호 대 잡음비', '단색 센서 192 × 144 px · 주황색은 포화된 화소입니다.',
+      ui.heading(gear ? '초점면에 카메라 놓기' : '노출과 신호 대 잡음비', '192 × 144 px 단색 센서로 찍어요. 주황색은 포화된 화소예요.',
         gear ? next('expose','노출 설정') : button('capture','촬영하기','primary'));
       ui.stage.innerHTML = `<div class="lab-notice"></div><div class="sensor-row">${sensorPanel('preview','예상 원본 · 1장')}</div>
         <div class="model-details"></div>`;
@@ -76,13 +76,13 @@ export function createModuleC(state: AppState, root: HTMLElement, go: Navigate):
       if (!shot || (example && changedSettings(shot.exposure, sampleSetup()).length)) shoot(true);
       const now = setup();
       const changed = example ? [] : changedSettings(shot!.exposure, now);
-      const stale = changed.length ? section('바뀐 설정', `<p class="lab-warn">촬영한 뒤에 바꾼 설정은 이 사진에 들어 있지 않습니다: ${changed.join(', ')}</p>`
+      const stale = changed.length ? section('바뀐 설정', `<p class="lab-warn">촬영한 뒤에 바꾼 설정은 이 사진에 들어 있지 않아요: ${changed.join(', ')}</p>`
         + (exposureModel(now).observable ? button('capture','지금 설정으로 다시 찍기','primary wide') : '')) : '';
       const { target, camera: c, scope, place, time } = shot!.exposure;
       const instant = new Date(time).toISOString().slice(0,16).replace('T',' ');
       const note = `${example ? '예시 촬영' : '촬영 기록'} · ${target.name} · ${c.seconds}초 × ${c.frames}장 · ${c.filter} · ${c.practiceSky ? '연습용 밤하늘' : place + ' ' + instant + ' UTC'}`;
       const shotInfo = section('촬영 당시 설정', rows([['광학계', DESIGNS[scope.design]], ['구경 / 초점거리', `${scope.aperture} / ${scope.focal} mm`],
-        ['화소 스케일', fmt(shot!.model.scale,2) + '″/px'], ['게인', c.gain + ' e⁻/ADU']]) + button('expose','다시 촬영하기','wide'));
+        ['화소 스케일', fmt(shot!.model.scale,2) + '″/px'], ['게인', c.gain + ' e⁻/ADU']]) + button('expose','노출 설정으로 돌아가기','wide'));
       if (tab === 'calibrate') {
         ui.heading('원본과 보정 결과', note, next('stack', '스태킹'));
         ui.stage.innerHTML = `<div class="sensor-row">${sensorPanel('single','첫 번째 원본')}${sensorPanel('result','보정 결과')}</div>`;
@@ -93,14 +93,14 @@ export function createModuleC(state: AppState, root: HTMLElement, go: Navigate):
           <div class="model-details"></div>`;
         ui.panel.innerHTML = stale + section('평균 스태킹', countInput()
           + (shot!.raw.length > 1 ? buttons(button('one','한 장'),button('all','전체 합성')) : '') + `<p>적용한 보정 · ${corrections()}</p>`)
-          + section('신호와 잡음', '<p>독립적인 잡음이 있는 같은 노출의 사진을 평균하면 신호는 유지되고 잡음은 √N으로 나눈 만큼 줄어듭니다.</p><p class="hint">고정된 얼룩과 포화는 평균을 내도 사라지지 않습니다.</p>') + shotInfo;
+          + section('신호와 잡음', '<p>잡음이 서로 독립인 같은 노출의 사진 N장을 평균하면 신호는 그대로이고 잡음은 √N으로 나눈 만큼 줄어요.</p><p class="hint">고정된 얼룩과 포화는 평균을 내도 사라지지 않아요.</p>') + shotInfo;
       } else {
         ui.heading('구경 측광', note, buttons(button('record','측정값 기록','primary'), button('csv','CSV 저장')));
-        ui.stage.innerHTML = `<div class="sensor-row">${sensorPanel('result','별을 눌러 측광 원 이동 · 방향키로 한 화소씩 이동', true)}</div>
+        ui.stage.innerHTML = `<div class="sensor-row">${sensorPanel('result','방향키로 측광 원을 한 화소씩 옮겨요', true)}</div>
           <div class="lab-notice"></div>`;
         ui.panel.innerHTML = stale + section('측광 영역', countInput() + range('radius','측광 반지름',ap.radius,1,18,1,' px')
           + buttons(button('center','대상 중심으로'),button('save','영상 PNG 저장'))
-          + '<p class="hint">노란 원은 별, 초록 고리는 배경입니다. 측광 위치를 바꿔도 촬영 원본은 유지됩니다.</p>')
+          + '<p class="hint">노란 원은 별, 초록 고리는 배경이에요. 측광 위치를 바꿔도 촬영 원본은 그대로예요.</p>')
           + section('측정 결과', '<div class="measurement"></div>')
           + section('비교 기록', '<div class="records" aria-live="polite"></div>') + shotInfo;
         const view = canvas('result');
@@ -125,7 +125,7 @@ export function createModuleC(state: AppState, root: HTMLElement, go: Navigate):
 
   function countInput() {
     const n = shot!.raw.length;
-    return n === 1 ? '<p>한 장만 촬영했습니다. 여러 장을 찍으면 평균을 비교할 수 있습니다.</p>'
+    return n === 1 ? '<p>한 장만 촬영했어요. 여러 장을 찍으면 평균을 비교할 수 있어요.</p>'
       : range('count','합성 장수',count,1,n,1,' 장');
   }
 
@@ -136,9 +136,9 @@ export function createModuleC(state: AppState, root: HTMLElement, go: Navigate):
     ui.find('.sky-report').innerHTML = rows([
       ['관측지', e.place], ['대기질량 근사', sky.targetAlt > 0 ? fmt(1 / Math.max(0.1, Math.sin(sky.targetAlt*Math.PI/180)),2) : '—'],
       ['달의 밝은 면', fmt(sky.moonLight*100,0) + '%'],
-    ]) + (camera.practiceSky ? '<p>촬영에는 고도 60°, 달과 박명이 없는 밤을 적용합니다. 그래프는 현재 하늘입니다.</p>'
-      : p.observable ? `<p>${sky.sunAlt > -18 ? '박명으로 하늘이 밝습니다.' : '지금 촬영할 수 있습니다.'}</p>`
-      : `<p class="lab-warn">${sky.targetAlt <= 0 ? '대상이 지평선 아래에 있습니다.' : '아직 낮입니다.'} 시간을 바꾸거나 연습용 밤하늘을 선택하세요.</p>` + button('practice','연습용 밤하늘로 전환','wide'));
+    ]) + (camera.practiceSky ? '<p>촬영에는 고도 60°, 달과 박명이 없는 밤을 적용해요. 그래프는 현재 하늘이에요.</p>'
+      : p.observable ? `<p>${sky.sunAlt > -18 ? '박명으로 하늘이 밝아요.' : '지금 촬영할 수 있어요.'}</p>`
+      : `<p class="lab-warn">${sky.targetAlt <= 0 ? '대상이 지평선 아래에 있어요.' : '아직 낮이에요.'} 시간을 바꾸거나 연습용 밤하늘을 선택하세요.</p>` + button('practice','연습용 밤하늘로 전환','wide'));
     ui.stats.innerHTML = metrics([[target.name,degree(sky.targetAlt)],['태양 고도',degree(sky.sunAlt)],['달 고도',degree(sky.moonAlt)],
       ['촬영 시 배경', p.observable ? fmt(p.skyRate) + ' e⁻/px/s' : '—']]);
   }
@@ -164,7 +164,7 @@ export function createModuleC(state: AppState, root: HTMLElement, go: Navigate):
     if (!gear) ui.find('.capture-feedback').replaceChildren();
     root.querySelectorAll<HTMLButtonElement>('[data-action="capture"]').forEach((el) => el.disabled = !p.observable);
     if (!p.observable) {
-      note.innerHTML = `<p>${e.sky.targetAlt <= 0 ? '대상이 지평선 아래에 있습니다.' : '태양이 지평선 위에 있습니다.'}</p>`
+      note.innerHTML = `<p>${e.sky.targetAlt <= 0 ? '대상이 지평선 아래에 있어요.' : '태양이 지평선 위에 있어요.'}</p>`
         + buttons(button('plan','관측 계획으로'),button('practice','연습용 밤하늘로 전환','primary'));
       details.innerHTML = '';
       ui.stats.innerHTML = metrics([['대상', e.target.name],['대상 고도',degree(e.sky.targetAlt)],['태양 고도',degree(e.sky.sunAlt)]]);
@@ -177,15 +177,15 @@ export function createModuleC(state: AppState, root: HTMLElement, go: Navigate):
     note.textContent = `${e.target.name} · ${c.practiceSky ? '연습용 밤하늘' : e.place + ' 고도 ' + degree(e.sky.targetAlt)} · ${c.seconds}초${sat ? ' · 포화 있음' : ''}`;
     if (gear) {
       const sampling = p.fwhm < 2 ? '과소 표본화' : p.fwhm > 4 ? '조밀한 표본화' : '적정 표본화';
-      details.innerHTML = `<div><strong>${sampling}</strong><p>초점이 맞은 별의 반치폭이 ${fmt(p.fwhm,2)}화소입니다. 화소 크기와 초점거리를 바꿔 비교하세요.</p></div>`;
+      details.innerHTML = `<div><strong>${sampling}</strong><p>초점이 맞은 별의 반치폭이 ${fmt(p.fwhm,2)}화소예요.</p></div>`;
       ui.stats.innerHTML = metrics([['화소 스케일', fmt(p.scale,2)+'″/px'], ['가로 시야',fmt(WIDTH*p.scale/60,2)+'′'],
         ['회절과 시상',fmt(p.fwhm,2)+' px'],['포화값',p.maxADU+' ADU']]);
     } else {
       const suggested = suggestedExposure(previewShot);
       if (sat && suggested !== null && suggested < c.seconds) {
-        ui.find('.capture-feedback').innerHTML = button('time'+suggested, '대상 포화 줄이기 · '+suggested+'초 적용', 'wide');
+        ui.find('.capture-feedback').innerHTML = button('time'+suggested, '노출을 '+suggested+'초로 줄이기', 'wide');
       } else if (sat) {
-        ui.find('.capture-feedback').innerHTML = '<p class="lab-warn">포화 위치를 확인하세요. 구경이나 노출 시간을 줄이면 포화를 줄일 수 있습니다.</p>';
+        ui.find('.capture-feedback').innerHTML = '<p class="lab-warn">포화 위치를 확인하세요. 구경이나 노출 시간을 줄이면 포화가 줄어요.</p>';
       }
       details.innerHTML = graph(previewShot, false);
       ui.stats.innerHTML = metrics([['총 노출',fmt(c.seconds*c.frames, c.seconds < 1 ? 5 : 0)+'초'], ['중심 대상 · 1초',fmt(p.targetRate*(e.target.separation ? 2 : 1),0)+' e⁻'],
@@ -203,9 +203,9 @@ export function createModuleC(state: AppState, root: HTMLElement, go: Navigate):
     if (tab === 'measure') {
       ui.find('.measurement').innerHTML = rows([
         ['화소 중심', `${ap.x}, ${ap.y}`], ['측광 원', m.pixels+' px'],['배경 평균',fmt(m.background,2)+' ADU'],
-        ['배경 표준편차',fmt(m.skyStd,2)+' ADU'],['기기등급',fmt(m.magnitude,3)],['등급 오차',fmt(m.error,3)],
-      ]) + `<p class="hint">${corrections()} · 기기등급은 측광 원에 담긴 초당 전자 수로 계산합니다. ${s.exposure.target.body ? '원반 일부의 값은 천체 전체의 등급과 다릅니다.' : '같은 장비와 조건에서 상대적인 밝기를 비교하세요.'}</p>`;
-      ui.find('.lab-notice').textContent = m.warning || (m.snr! < 5 ? '신호가 약해 등급 오차 추정이 부정확할 수 있습니다.' : '노란 원 안의 신호에서 배경을 뺀 결과입니다.');
+        ['배경 표준편차',fmt(m.skyStd,2)+' ADU'],['기기등급',fmt(m.magnitude,3)],['등급 오차',fmt(m.error,3)],['적용한 보정',corrections()],
+      ]) + `<p class="hint">기기등급은 측광 원에 담긴 초당 전자 수로 계산해요. ${s.exposure.target.body ? '원반 일부의 값은 천체 전체의 등급과 달라요.' : '같은 장비와 조건에서 상대적인 밝기를 비교하세요.'}</p>`;
+      ui.find('.lab-notice').textContent = m.warning || (m.snr! < 5 ? '신호가 약해서 등급 오차 추정이 부정확할 수 있어요.' : '노란 원 안의 신호에서 배경을 뺀 결과예요.');
       (ui.find('[data-action="record"]') as HTMLButtonElement).disabled = !!m.warning;
       ui.stats.innerHTML = metrics([['평균 신호',fmt(m.signal)+' e⁻'],['측정 SNR',fmt(m.snr,2)],['기기등급',fmt(m.magnitude,3)], ['등급 오차',fmt(m.error,3)]]);
       return;
@@ -247,7 +247,7 @@ export function createModuleC(state: AppState, root: HTMLElement, go: Navigate):
   function showRecords() {
     (ui.find('[data-action="csv"]') as HTMLButtonElement).disabled = !records.length;
     ui.find('[data-action="csv"]').textContent = records.length ? `CSV 저장 (${records.length})` : 'CSV 저장';
-    ui.find('.records').innerHTML = records.length === 0 ? '<p class="hint">측정값을 기록하면 노출별로 비교할 수 있습니다.</p>'
+    ui.find('.records').innerHTML = records.length === 0 ? '<p class="hint">측정값을 기록하면 노출별로 비교할 수 있어요.</p>'
       : `<p>기록 ${records.length}개 · 최근 5개 표시</p>${records.slice(-5).reverse().map((r) =>
         `<p>${r[0]} · ${r[1]}초 × ${r[2]}장 · SNR <b>${r[5]}</b></p>`).join('')}`;
   }
