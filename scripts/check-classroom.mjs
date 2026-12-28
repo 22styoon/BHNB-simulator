@@ -535,7 +535,7 @@ try {
   await go(web, 'B/build');
   await web.waitForFunction(() => document.querySelector('#b-build')?.t3d, { timeout: 20_000 });
   await web.waitForFunction(() => !document.querySelector('#b-build').t3d.stage.busy);
-  // 진짜 마우스로 카드를 끌어 빛나는 자리에 놓는다
+  // 진짜 마우스로 카드를 끌어 진분홍 자리에 놓는다
   const spot = await web.evaluate(() => {
     const { t3d } = document.querySelector('#b-build');
     const card = document.querySelector('#b-build [data-id=p_tripod]').getBoundingClientRect();

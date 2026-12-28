@@ -31,7 +31,7 @@ import { BODY_INFO, PLANETS, type BodyId } from '../engine/ephemeris';
 import { coordArcs, fmtAz, fmtRA, fmtSigned } from '../engine/coord-arcs';
 import { notify, selectionInfo, subscribe, type AppState, type Selection } from '../state';
 import { FrameScale } from './frame-scale';
-import { ACCENT, INK, MUTED, PAPER, PAPER_BG, haloText, mapFont } from './palette';
+import { INK, MUTED, PAPER, PAPER_BG, haloText, mapFont } from './palette';
 import { Projector } from './projector';
 import { BY_BRIGHTNESS, SphereRenderer, bodyDot, type ScreenPt } from './sphere-renderer';
 import { MARK_R, drawMark, drawMissionOver, markColor, nameMissionLines, type SphereMissionView } from './mission-overlay';
@@ -87,7 +87,7 @@ export class SkyView {
   /** 자리를 잡은 이름표. 선을 다 그린 뒤에 얹는다 */
   private tags: { pos: { x: number; y: number }; text: string; color: string; big: boolean }[] = [];
   private lastTrailTime = NaN;
-  /** 이번 프레임의 하늘색. 글자 둘레와 별 둘레에 쓴다 */
+  /** 이번 프레임의 하늘색. 별 둘레에 쓴다. 글자 둘레는 낮에도 또렷하게 종이색으로 한다 */
   private sky: string = PAPER.bg;
   private dpr = 1;
   private w = 0;
@@ -416,7 +416,7 @@ export class SkyView {
       ctx.font = mapFont(12);
       for (const n of this.lineNames) {
         ctx.fillStyle = n.color;
-        haloText(ctx, n.text, n.x, n.y, this.sky);
+        haloText(ctx, n.text, n.x, n.y, PAPER_BG);
       }
       this.lineNames = [];
     }
@@ -425,7 +425,7 @@ export class SkyView {
       if (sky.ground) this.hoverTargets = this.hoverTargets.filter(target => target.v[2] >= 0);
     }
     drawChosen();
-    this.frameScale.draw(ctx, this.sky);
+    this.frameScale.draw(ctx, PAPER_BG);
     this.drawMeasure();
     this.drawHover();
   }
@@ -528,7 +528,7 @@ export class SkyView {
       const width = ctx.measureText(n.ko).width;
       const x = p.x - width / 2;
       const y = [0, -17, 17].map((dy) => p.y + dy).find((yy) => !this.buried(x, yy, width) && this.reserveLabel(x, yy, width));
-      if (y !== undefined) haloText(ctx, n.ko, x, y, this.sky);
+      if (y !== undefined) haloText(ctx, n.ko, x, y, PAPER_BG);
     }
   }
 
@@ -760,7 +760,7 @@ export class SkyView {
       ctx.stroke();
       ctx.fillStyle = PAPER.parallax;
       const pos = this.placeTag(p.x + 11, p.y - 12, par.def.name);
-      haloText(ctx, par.def.name, pos.x, pos.y, this.sky);
+      haloText(ctx, par.def.name, pos.x, pos.y, PAPER_BG);
     }
     this.hoverTargets.push({ x: p.x, y: p.y, label: par.def.name, v });
   }
@@ -835,7 +835,7 @@ export class SkyView {
       for (let az = 0; az < 360; az += 15) {
         if (az % 45 === 0) continue;
         const p = this.proj.project(altAzToHorVec(az, 0));
-        if (p && p.x > 18 && p.x < this.w - 18 && p.y > 0 && p.y < this.h - 25 && !taken(p.x, p.y + 21, 26)) ctx.fillText(az + '°', p.x, p.y + 21);
+        if (p && p.x > 18 && p.x < this.w - 18 && p.y > 0 && p.y < this.h - 25 && !taken(p.x, p.y + 21, 26)) haloText(ctx, az + '°', p.x, p.y + 21, PAPER_BG);
       }
     }
     for (const [az, name] of CARDINALS) {
@@ -1096,7 +1096,7 @@ export class SkyView {
     ctx.font = this.tagFont(big);
     ctx.fillStyle = color;
     const middle = pos.x + ctx.measureText(text).width / 2;
-    haloText(ctx, text, pos.x, pos.y, this.isSphere ? this.sphere.paperAt(middle, pos.y - 5) : this.sky, 5);
+    haloText(ctx, text, pos.x, pos.y, this.isSphere ? this.sphere.paperAt(middle, pos.y - 5) : PAPER_BG, 5);
   }
 
   /** 선이 지나가는 자리를 잡아 둔다. 글자가 좌표 호를 덮지 않게 */
@@ -1203,7 +1203,7 @@ export class SkyView {
     if (!mid) return;
     ctx.font = mapFont(15, true);
     const text = `${fmtSmallAngle(ang)} (${fmtAngle(ang, ang < 1)})`;
-    haloText(ctx, text, mid.x - ctx.measureText(text).width / 2, mid.y - 9, this.sky);
+    haloText(ctx, text, mid.x - ctx.measureText(text).width / 2, mid.y - 9, PAPER_BG);
   }
 
   /** 마우스 위치 정보 (천구 모형에서는 천체 위에서만) */

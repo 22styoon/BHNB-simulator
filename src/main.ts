@@ -564,6 +564,7 @@ document.querySelectorAll<HTMLInputElement>('[data-sky]').forEach((c) =>
     (state.sky as unknown as Record<string, boolean>)[key] = c.checked;
     if (key === 'trails' && !c.checked) skyView.clearTrails();
     if (key === 'measure') notify('measure');
+    $('legend').innerHTML = legendFor(state.phenomenon);
   }),
 );
 document.querySelectorAll<HTMLButtonElement>('[data-arcs]').forEach((b) =>
@@ -692,34 +693,38 @@ const key = (color: string, shape: KeyShape = '') => `<i class="key ${shape}" st
 const magnitudes = (dot = state.sky.frame === 'sphere' ? sphereDot : (mag: number) => mapDot(mag)) =>
   `<span><b>별의 밝기</b><span class="mags"><svg viewBox="0 0 86 20" role="img" aria-label="점이 클수록 밝은 별. 왼쪽부터 0등급, 1등급, 2등급, 3등급, 4등급">${
     [0, 1, 2, 3, 4].map((m) => `<circle cx="${7 + m * 18}" cy="5" r="${dot(m)}"/><text x="${7 + m * 18}" y="19">${m}</text>`).join('')}</svg>등급</span></span>`;
-/** 지도의 범례. 좌표 무리(주황·파랑)마다 기준선, 기준선을 따라 잰 각, 위아래로 잰 각을 차례로 적는다 */
+/** 지도의 범례. 좌표 무리(주황·파랑)마다 기준선, 기준선을 따라 잰 각, 위아래로 잰 각을 차례로 적는다. 켜고 끄는 선은 그렸을 때만 적는다 */
 function legendFor(ph: PhenomenonId): string {
+  const { sky } = state;
+  const sphere = sky.frame === 'sphere';
+  const radec = sky.coordArcs === 'radec' || sky.coordArcs === 'both';
   const item = (color: string, shape: KeyShape, text: string) => `<span>${key(color, shape)}${text}</span>`;
   const group = (name: string, ...items: string[]) => `<span>${name ? `<b>${name}</b>` : ''}${items.join('')}</span>`;
   const horizon = item(PAPER.horizon, '', '지평선');
-  const meridian = item(PAPER.meridian, '', '자오선');
-  const equator = item(PAPER.equator, '', '천구 적도');
+  const meridian = sky.meridian ? item(PAPER.meridian, '', '자오선') : '';
+  const equator = sky.equator || (sphere && radec) ? item(PAPER.equator, '', '천구 적도') : '';
+  const ecliptic = sky.eclipticLine ? item(PAPER.ecliptic, '', '황도') : '';
   const coords = ph === 'celestial' || ph === 'equatorial';
   // 천구 모형에는 지나간 길과 황도를 그리지 않는다
-  if (state.sky.frame === 'sphere' && !coords) return group('', horizon, meridian, equator) + magnitudes();
+  if (sphere && !coords) return group('', horizon, meridian, equator) + magnitudes();
   switch (ph) {
     case 'retro':
-      return group('', item(PAPER.prograde!, 'thick', '순행 (서→동)'), item(PAPER.retro, 'thick', '역행 (동→서)'), item(PAPER.ecliptic, '', '황도'));
+      return group('', item(PAPER.prograde, 'thick', '순행 (서→동)'), item(PAPER.retro, 'thick', '역행 (동→서)'), ecliptic);
     case 'parallax':
       return group('', item(PAPER.parallax, 'thick', '가까운 별이 1년 동안 그린 길'), '<span>× 태양에서 본 위치</span>');
     case 'sun':
-      return group('', item(PAPER.ecliptic, 'thick', '태양이 지나간 길'), item(PAPER.ecliptic, '', '황도'));
+      return group('', item(PAPER.ecliptic, 'thick', '태양이 지나간 길'), ecliptic);
     case 'celestial':
     case 'equatorial':
       return group('지평좌표', horizon, meridian, item(ARC_COLORS.az, 'thick', '방위각'), item(ARC_COLORS.alt, 'double', '고도'))
         // 지평좌표계 활동에서는 적도좌표를 골라 그렸을 때만 적는다
-        + (ph === 'equatorial' || ['radec', 'both'].includes(state.sky.coordArcs)
+        + (ph === 'equatorial' || radec
           ? group('적도좌표', equator, item(ARC_COLORS.ra, 'thick', '적경'), item(ARC_COLORS.dec, 'double', '적위')) : '')
         + magnitudes();
     case 'diurnal':
       return group('', item(PAPER.starTrail, '', '밝은 별의 궤적'), item(PAPER.ecliptic, 'thick', '태양의 궤적'), equator, horizon);
     default:
-      return (state.sky.frame === 'horizon' ? group('', horizon, item(PAPER.arcs.sel, 'thick', '우주 시점의 화살표: 바라보는 방향')) : '') + magnitudes();
+      return (sky.frame === 'horizon' ? group('', horizon, item(PAPER.arcs.sel, 'thick', '우주 시점의 화살표: 바라보는 방향')) : '') + magnitudes();
   }
 }
 

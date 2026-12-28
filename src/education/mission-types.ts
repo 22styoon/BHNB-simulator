@@ -17,7 +17,7 @@ export interface StageView {
   stars: 'none' | 'all';
   /** 보이는 미션 별 */
   targets: TargetKey[];
-  /** 고를(노란 고리·좌표 호) 미션 별 */
+  /** 고를(고리·좌표 호) 미션 별 */
   select: TargetKey | null;
   arcs: 'none' | 'altaz' | 'radec' | 'both';
   /** 지평면 반쪽 칠하기: 내 예측 쪽, 실제 쪽(select 별), 없음 */
@@ -38,7 +38,7 @@ export interface StageView {
   look?: [number, number];
   /** 눈금: 지평 좌표(고도 원·방위각 선) 또는 적도 좌표(적위 원·적경 선). 없으면 그리지 않는다 */
   grid?: 'altaz' | 'radec';
-  /** 미션 별의 자리를 노란 별 표시로 보인다 (가상 별은 이것으로만 보인다) */
+  /** 미션 별의 자리를 별 표시로 보인다 (가상 별은 이것으로만 보인다) */
   marks?: TargetKey[];
   /** 미션 별이 하루 동안 그리는 길(일주권). 지평선 아래는 흐리게 */
   paths?: TargetKey[];

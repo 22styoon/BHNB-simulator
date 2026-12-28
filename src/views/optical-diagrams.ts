@@ -182,7 +182,7 @@ export function benchDiagram(type: ElementType, distance: number, focal: number,
   /** 물체와 상: [x, 끝의 y] */
   const arrows: Pt[] = [[object, Y(h)], ...(shown ? [[X(x!), Y(magnification! * h)] as Pt] : [])];
   const foci = (result.mirror ? [1] : [1, -1]).map((sign): Pt => [X(sign * direction * f), y0]);
-  hits.forEach((hit, i) => {
+  hits.forEach((hit) => {
     const slope = result.slope(h, hit);
     fig.ray(object, Y(h), cx, Y(hit));
     const end = Math.min(REACH_X, slope ? (REACH_Y - Math.sign(slope) * hit) / Math.abs(slope) : REACH_X);
