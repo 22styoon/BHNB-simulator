@@ -1,9 +1,12 @@
-// 활동 고르기: 처음 열면 나오는 화면. 학생 등록(조와 이름)과 모든 활동이 한곳에 있다.
+// 활동 고르기: 처음 열면 나오는 화면. 오늘의 질문 하나를 크게 걸고, 그 아래에 학생 등록(조와 이름)과 모든 활동의 차례를 둔다.
 import { ACTIVITY_GROUPS } from '../classroom/activities';
 import { ONLINE, privacyNote } from '../classroom/class-ui';
 import { GROUP_MAX, NAME_MAX, showCode } from '../classroom/protocol';
 import { h } from './dom';
 import { GUIDES } from './guide';
+import { askLines, dayNumber, questionOfDay } from './today';
+import { dotKey, tonightSky } from './tonight';
+import './home-screen.css';
 
 export interface HomeStudent {
   label: string;
@@ -50,6 +53,8 @@ const SECTIONS: Record<string, string> = {
   'C 천체 사진': '천체 사진',
   'D 모형 실험': '모형 실험',
 };
+/** 앞 활동의 결과를 이어서 쓰는 묶음 */
+const IN_ORDER = 'C 천체 사진';
 const MISSION_ASK: Record<string, string> = {
   'mission/coord-01': '적위가 양수인 별은 반드시 북쪽 하늘에 있을까?',
   'mission/coord-02': '좌표만 보고 별을 찾을 수 있을까?',
@@ -60,10 +65,36 @@ const MISSION_ASK: Record<string, string> = {
 export function setupHome(dialog: HTMLDialogElement, host: HomeHost): Home {
   let first = false;
 
-  // ---------- 왼쪽: 무엇을 하는 곳인지, 학생 등록 ----------
+  // ---------- 맨 윗줄 ----------
   const close = h('button', { type: 'button', class: 'home-close' });
   close.addEventListener('click', () => dialog.close());
 
+  // 글로 읽는 사용 안내는 위쪽 막대에 늘 있다. 여기서는 화면을 직접 짚어 준다
+  const tourBtn = h('button', { type: 'button', title: '화면의 각 부분을 차례로 짚어 줘요' }, '화면 안내');
+  const teacherBtn = h('button', { type: 'button' }, '선생님 안내');
+  tourBtn.addEventListener('click', () => {
+    dialog.close();
+    host.tour();
+  });
+  teacherBtn.addEventListener('click', () => host.help(true));
+  const top = h('header', { class: 'home-top' },
+    h('p', { class: 'home-brand' }, h('b', {}, '별 헤는 밤'), ' ', h('span', {}, '가상 천문대')),
+    h('div', { class: 'home-links' }, close, tourBtn, teacherBtn));
+
+  // ---------- 오늘의 질문과 오늘 밤하늘 ----------
+  const date = h('p', { class: 'home-date' });
+  const title = h('h2', { id: 'home-title' });
+  /** 그 질문을 다루는 단원과 활동의 이름 */
+  const unitName = h('span', {});
+  const activityName = h('b', {});
+  const openToday = h('button', { type: 'button', class: 'home-today' }, '이 활동 열기');
+  const sky = h('div', { class: 'home-sky-map', role: 'img' });
+  const question = h('section', { class: 'home-question' }, date, title, openToday, h('p', { class: 'home-first' }, unitName, ' ', activityName));
+  const key = h('span', { class: 'home-sky-key' });
+  const figure = h('figure', { class: 'home-sky' }, sky,
+    h('figcaption', {}, key, h('span', {}, '오늘 밤 9시 서울 하늘.'), ' ', h('span', {}, '점이 클수록 밝은 별이에요.')));
+
+  // ---------- 수업 참여 ----------
   const group = h('select', { id: 'home-group' }) as HTMLSelectElement;
   group.add(new Option('조 없음', ''));
   for (let g = 1; g <= GROUP_MAX; g++) group.add(new Option(`${g}조`, String(g)));
@@ -73,13 +104,16 @@ export function setupHome(dialog: HTMLDialogElement, host: HomeHost): Home {
   const where = h('p', { class: 'home-small' });
   const problem = h('p', { class: 'home-problem', role: 'alert' });
   const form = h('form', { class: 'home-form' },
-    h('h3', {}, '수업에 참여하나요?'),
-    h('p', {}, ONLINE ? '선생님이 알려 준 수업 코드와 조, 이름을 써요. 코드가 없으면 비워 두세요.' : '조와 이름을 쓰면 한 일이 모이고, 끝날 때 선생님께 낼 수 있어요.'),
-    ONLINE && h('div', { class: 'home-fields' }, h('label', { class: 'grow home-code' }, '수업 코드', code)),
-    h('div', { class: 'home-fields' }, h('label', {}, '조', group), h('label', { class: 'grow' }, '이름 또는 별명', name)),
-    problem,
-    enter,
-    where);
+    h('div', { class: 'home-join' },
+      h('h3', {}, '수업에 참여하나요?'),
+      ONLINE ? h('p', {}, h('span', {}, '선생님이 알려 준 수업 코드와 조, 이름을 써요.'), ' ', h('span', {}, '코드가 없으면 비워 두세요.'))
+        : h('p', {}, '조와 이름을 쓰면 한 일이 모이고, 끝날 때 선생님께 낼 수 있어요.')),
+    h('div', { class: 'home-fields' },
+      ONLINE && h('label', { class: 'home-code' }, '수업 코드', code),
+      h('label', { class: 'home-group' }, '조', group),
+      h('label', { class: 'home-nick' }, '이름 또는 별명', name),
+      enter),
+    h('div', { class: 'home-notes' }, problem, where));
   const ready = () => {
     enter.disabled = !name.value.trim();
     enter.textContent = code.value.trim() ? '수업에 들어가기' : '학생으로 시작하기';
@@ -114,47 +148,89 @@ export function setupHome(dialog: HTMLDialogElement, host: HomeHost): Home {
   leave.addEventListener('click', () => host.leave());
   const badge = h('div', { class: 'home-student', hidden: true }, who, note, h('div', { class: 'home-acts' }, save, leave));
 
-  // 글로 읽는 사용 안내는 위쪽 막대에 늘 있다. 여기서는 화면을 직접 짚어 준다
-  const tourBtn = h('button', { type: 'button', title: '화면의 각 부분을 차례로 짚어 줘요' }, '화면 안내');
-  const teacherBtn = h('button', { type: 'button' }, '선생님 안내');
-  tourBtn.addEventListener('click', () => {
-    dialog.close();
-    host.tour();
-  });
-  teacherBtn.addEventListener('click', () => host.help(true));
-
   const staffTitle = h('b', {});
   const staffNote = h('span', {});
   const staff = host.staffUrl === null ? null : h('a', { class: 'home-staff', href: host.staffUrl }, staffTitle, staffNote);
 
-  const left = h('div', { class: 'home-side' },
-    h('p', { class: 'home-brand' }, '별 헤는 밤 · 가상 천문대'),
-    h('h2', { id: 'home-title' }, '무엇이 궁금한가요?'),
-    h('p', { class: 'home-lead' }, '질문을 누르면 그 활동이 열려요.'),
-    form, badge, staff,
-    h('div', { class: 'home-links' }, close, tourBtn, teacherBtn));
+  const strip = h('div', { class: 'home-class' }, form, badge, staff);
 
-  // ---------- 오른쪽: 질문으로 고르는 활동 ----------
+  // ---------- 차례: 질문으로 고르는 활동 ----------
   const marks = new Map<string, HTMLElement>();
+  const items = new Map<string, HTMLElement>();
+  const labels = new Map<string, [unit: string, activity: string]>();
+  const todayNote = h('span', { class: 'home-now' }, '오늘의 질문');
   const list = h('div', { class: 'home-list' }, ...ACTIVITY_GROUPS.map((g) => {
+    const missions = g.label === '미션';
     // 'B'처럼 모듈 전체를 가리키는 것은 수업 잠금에만 쓴다
-    const items = g.items.filter((a) => GUIDES[a.id] || MISSION_ASK[a.id]);
-    return h('section', {}, h('h3', {}, SECTIONS[g.label]), ...items.map((a) => {
+    const entries = g.items.filter((a) => GUIDES[a.id] || MISSION_ASK[a.id]).map((a) => {
       const mark = h('span', { class: 'home-mark' });
       marks.set(a.id, mark);
       const b = h('button', { type: 'button', class: 'home-item', 'data-go': a.id },
-        h('span', { class: 'home-ask' }, MISSION_ASK[a.id] ?? GUIDES[a.id].ask), h('span', { class: 'home-name' }, a.label), mark);
+        h('span', { class: 'home-ask' }, MISSION_ASK[a.id] ?? GUIDES[a.id].ask), ' ',
+        h('span', { class: 'home-line' }, h('span', { class: 'home-name' }, a.label), ' ', mark));
+      items.set(a.id, b);
+      labels.set(a.id, [SECTIONS[g.label], a.label]);
       b.addEventListener('click', () => {
         dialog.close();
         host.go(a.id);
       });
       return b;
-    }));
-  }), h('p', { class: 'home-small' }, h('span', { class: 'home-mark on' }, '기록'), ' 표시가 있는 활동은 한 일이 저장돼요.'));
+    });
+    return h('section', { class: missions ? 'home-missions' : undefined },
+      h('h3', {}, SECTIONS[g.label], g.label === IN_ORDER && ' ', g.label === IN_ORDER && h('span', {}, '차례로 이어져요')), ...entries);
+  }), h('p', { class: 'home-small home-end' }, h('span', { class: 'home-mark on' }, '기록'), ' 표시가 있는 활동은 한 일이 저장돼요.'));
 
-  dialog.append(left, list);
-  dialog.setAttribute('aria-labelledby', 'home-title');
+  dialog.append(top, question, figure, strip, list);
+  dialog.setAttribute('aria-label', '활동 고르기');
+  dialog.tabIndex = -1;
   dialog.addEventListener('close', () => host.toggled());
+
+  /** 지금 걸려 있는 질문의 날짜와 활동 */
+  let day = NaN;
+  let today = '';
+  openToday.addEventListener('click', () => {
+    dialog.close();
+    host.go(today);
+  });
+
+  /** 밤하늘을 놓인 크기 그대로 그린다. 크기가 바뀌면 이름의 자리도 다시 골라야 한다 */
+  let skySize = 0;
+  let skyTimer = 0;
+  function drawSky(): void {
+    const size = Math.floor(sky.clientWidth);
+    if (!size || size === skySize) return;
+    skySize = size;
+    const { svg, names, planets } = tonightSky(new Date(), size);
+    sky.innerHTML = svg;
+    key.innerHTML = dotKey(size, planets);
+    sky.setAttribute('aria-label', `오늘 밤 9시 서울 하늘 그림. 이름을 적은 천체: ${names.join(', ')}`);
+  }
+  // 창을 끌어 늘이는 동안에는 있던 그림을 늘여 두고, 멈추면 다시 그린다
+  new ResizeObserver(() => {
+    clearTimeout(skyTimer);
+    if (skySize) skyTimer = window.setTimeout(drawSky, 150);
+    else drawSky();
+  }).observe(sky);
+
+  /** 날짜가 바뀌었을 때만 질문과 밤하늘을 다시 만든다 */
+  function turnDay(): void {
+    const now = new Date();
+    if (dayNumber(now) === day) return;
+    day = dayNumber(now);
+    items.get(today)?.classList.remove('today');
+    today = questionOfDay(now);
+    items.get(today)!.classList.add('today');
+    items.get(today)!.querySelector('.home-line')!.append(' ', todayNote);
+    date.textContent = `${now.getMonth() + 1}월 ${now.getDate()}일의 질문`;
+    const [one, two] = askLines(today);
+    title.replaceChildren(h('span', {}, one), ' ', h('span', {}, two));
+    [unitName.textContent, activityName.textContent] = labels.get(today)!;
+    skySize = 0;
+    drawSky();
+  }
+  // 켜 둔 채 하룻밤을 넘긴 화면이 어제 날짜로 남지 않게
+  document.addEventListener('visibilitychange', () => dialog.open && turnDay());
+  setInterval(() => dialog.open && turnDay(), 60_000);
 
   function sync(): void {
     const s = host.student();
@@ -164,6 +240,7 @@ export function setupHome(dialog: HTMLDialogElement, host: HomeHost): Home {
       ready();
     }
     if (!dialog.open) return;
+    turnDay();
     form.hidden = !!s;
     const managing = host.staffCode();
     // 수업에 들어온 학생에게는 필요 없다. 학생 화면을 시험해 보는 강사에게는 돌아갈 길로 남긴다
@@ -190,6 +267,7 @@ export function setupHome(dialog: HTMLDialogElement, host: HomeHost): Home {
       el.textContent = state || (GUIDES[id]?.records || id.startsWith('mission/') ? '기록' : '');
       el.classList.toggle('on', !!el.textContent);
       el.classList.toggle('done', !!state);
+      el.classList.toggle('doing', state === '하던 중');
     }
   }
 
@@ -201,6 +279,8 @@ export function setupHome(dialog: HTMLDialogElement, host: HomeHost): Home {
       if (dialog.open) return;
       first = atStart;
       dialog.showModal();
+      // 첫 단추로 초점이 가면 [그냥 둘러보기]에 테두리가 생겨 질문보다 먼저 보인다
+      dialog.focus({ preventScroll: true });
       dialog.scrollTop = 0;
       sync();
       host.toggled();

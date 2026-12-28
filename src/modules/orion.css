@@ -1,0 +1,70 @@
+/* 모형 실험 · 오리온자리의 깊이 (DEPTH-01) */
+#d-orion .lab-main { grid-template-rows: auto minmax(320px, 1fr) auto; overflow-y: auto; scrollbar-width: thin; }
+#d-orion .lab-stage { display: grid; grid-template-rows: minmax(0, 1fr) auto auto; align-items: stretch; justify-content: stretch; gap: 6px; }
+.orion-views { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) clamp(200px, 25%, 320px); column-gap: 22px; min-height: 0; }
+/* 두 그림의 제목, 테두리, 아래 글을 같은 줄에 맞춘다 */
+.orion-views figure { grid-row: 1 / 4; margin: 0; display: grid; grid-template-rows: subgrid; min-height: 0; min-width: 0; }
+.orion-views figcaption { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; padding-bottom: 5px; font-size: var(--t5); }
+.orion-views figcaption small { font-size: inherit; color: var(--muted); }
+.orion-views .sheet { min-height: 0; }
+.orion-views canvas { display: block; width: 100%; height: 100%; }
+.orion-space canvas { cursor: grab; touch-action: none; }
+.orion-space canvas:active { cursor: grabbing; }
+.orion-sky canvas { cursor: pointer; }
+.orion-views .legend > span { column-gap: 18px; }
+#d-orion .lab-stage .sky-note { padding-top: 8px; line-height: 1.55; }
+#d-orion .lab-stage .day-event { font-size: var(--t4); color: var(--text); text-wrap: pretty; }
+#d-orion .lab-metrics strong { white-space: nowrap; }
+/* 차례가 있는 단계이므로 번호를 붙인 목록으로 */
+.orion-steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 18px; margin-bottom: 8px; }
+.orion-steps button, .orion-list button { justify-content: flex-start; padding: 5px 0; border: 0; border-bottom: 1px solid var(--line); }
+.orion-steps button span { min-width: 12px; text-align: left; font-weight: 700; }
+.panel :is(.orion-steps, .orion-list) button.on { color: var(--accent); background: none; border-color: var(--accent); font-weight: 700; }
+.panel :is(.orion-steps, .orion-list) button.on:enabled:hover { color: var(--accent); background: var(--surface); }
+.panel :is(.orion-steps, .orion-list) button.on:focus-visible { outline-color: var(--accent); outline-offset: -2px; }
+.orion-list { display: grid; margin-bottom: 14px; }
+.orion-list button { display: grid; grid-template-columns: 7em minmax(0, 1fr) 5em; gap: 8px; min-height: 32px; padding-block: 3px; text-align: left; }
+.orion-list button.compare .name { font-weight: 700; }
+.orion-list small { font-size: inherit; font-weight: 400; color: var(--muted); }
+.orion-list .bar { height: 3px; }
+.orion-list .bar i { display: block; height: 100%; background: currentColor; transition: width .25s; }
+.orion-list .ly { text-align: right; }
+.orion-detail { margin-top: 14px; }
+.orion-detail .readouts dd { overflow-wrap: anywhere; }
+#d-orion .guess-result { color: var(--text); }
+#d-orion .orion-move input[type=range] { display: block; width: 100%; }
+#d-orion .teacher-notes ul { margin: 6px 0 0; padding-left: 18px; font-size: var(--t5); line-height: 1.6; color: var(--muted); }
+/* 막대의 바늘(폭 8px) 가운데에 맞춘 눈금 */
+#orion-timeline input[type=range] { position: relative; z-index: 1; }
+.orion-marks { margin-inline: 4px; }
+.orion-marks span { top: 2px; font-size: var(--t5); }
+.orion-marks small { font-size: inherit; }
+.orion-marks span::before { content: ''; position: absolute; top: -17px; left: 50%; width: 1px; height: 8px; background: var(--text); }
+.orion-marks span:first-child { transform: none; }
+.orion-marks span:first-child::before { left: 0; }
+.orion-marks span:last-child { transform: translateX(-100%); }
+.orion-marks span:last-child::before { left: auto; right: 0; }
+@media (prefers-reduced-motion: reduce) { .orion-list .bar i { transition: none; } }
+/* 설명이 두 줄이 되어도 그림 크기가 흔들리지 않게 자리를 미리 잡는다 */
+@media (max-width: 1240px) { #d-orion .lab-stage .day-event { min-height: 3.2em; } }
+@media (max-width: 1019px) {
+  #d-orion .lab-main { overflow: visible; }
+  #d-orion .lab-stage { height: auto; }
+  .orion-views canvas { height: clamp(300px, 50vw, 460px); }
+  .orion-space canvas { touch-action: pan-y; }
+  /* 단계 이름은 막대 왼쪽과 '단계로 가기'에 있다 */
+  .orion-marks small { display: none; }
+}
+@media (max-width: 679px) {
+  /* 설명 줄을 3차원 그림 바로 아래로 */
+  #d-orion .lab-stage { display: flex; align-items: stretch; }
+  .orion-views { display: contents; }
+  .orion-views figure { grid-template-rows: auto auto auto; }
+  .orion-views canvas { height: min(80vw, 340px); }
+  .orion-space { order: 1; }
+  #d-orion .lab-stage .day-event { order: 2; min-height: 4.8em; }
+  .orion-sky { order: 3; }
+  #d-orion .model-badges { order: 4; }
+  .orion-views figcaption small { display: none; }
+  .orion-marks { height: 22px; }
+}

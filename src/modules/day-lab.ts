@@ -3,31 +3,30 @@
 import { DAY_MODEL_VERSION, EARTH_MODEL, VIRTUAL_MODEL, dayEvents, dayPeriods, dayState, fmtDuration, type DayPeriods } from '../engine/day-periods';
 import { copyText, downloadFile } from '../education/record';
 import { defaultDayLab, type AppState } from '../state';
-import { canvasPng, downloadBlob, pageBase, sceneUrl, stamp, type ExportMeta } from '../ui/export';
-import { DAY_COLORS, drawEarthView, drawOrbitView } from '../views/day-views';
+import { canvasPng, downloadBlob, neatline, pageBase, paperSheet, sceneUrl, sheetFont, stamp, type ExportMeta } from '../ui/export';
+import { drawEarthView, drawOrbitView } from '../views/day-views';
+import { INK, MUTED } from '../views/palette';
 import { button, labLayout, metrics, section, select } from './lab-ui';
 import type { LabPage } from './types';
 
+const VIEW_TITLES = { orbit: '태양계 바깥 북쪽에서 내려다봄', earth: '지구 중심 확대' };
 const SPEEDS: Record<string, string> = { 60: '1초에 1분', 600: '1초에 10분', 3600: '1초에 1시간', 10800: '1초에 3시간', 43200: '1초에 12시간' };
 
 export function createDayLab(state: AppState, root: HTMLElement): LabPage {
   const s = state.dayLab;
   applyQuery(s);
   const ui = labLayout(root, change, click);
-  ui.heading(
-    '항성일과 태양일',
-    '지구는 자전하면서 같은 방향으로 공전도 해요.',
-    `<ul class="model-badges" aria-label="모형의 가정">
-      <li class="virtual-badge" hidden>가상 행성, 실제 지구 아님</li><li>평균 운동 모형</li><li>원궤도</li><li>자전축 기울기·균시차·세차 생략</li><li>크기·거리 축척은 실제가 아님</li>
-    </ul>`,
-  );
+  ui.heading('항성일과 태양일', '지구는 자전하면서 같은 방향으로 공전도 해요.', '');
   ui.stage.classList.add('day-stage');
+  const view = (cls: string, title: string, note: string, aria: string) => `<figure><figcaption><b>${title}</b><span>${note}</span></figcaption>
+        <div class="sheet"><canvas class="${cls}" role="img" aria-label="${aria}"></canvas></div></figure>`;
   ui.stage.innerHTML = `<div class="day-views">
-      <figure><figcaption>태양계 바깥 북쪽에서 내려다봄</figcaption>
-        <canvas class="orbit-view" role="img" aria-label="태양 둘레를 도는 지구와 관찰자 자오선, 먼 별 방향"></canvas></figure>
-      <figure><figcaption>지구 중심 확대 · <b class="c-star">먼 별</b> · <b class="c-sun">태양</b> · <b class="c-meridian">관찰자 자오선</b></figcaption>
-        <canvas class="earth-view" role="img" aria-label="지구 중심에서 본 먼 별, 태양, 관찰자 자오선 방향"></canvas></figure>
+      ${view('orbit-view', VIEW_TITLES.orbit, '먼 별은 아주 멀어서 늘 같은 쪽에 있어요', '태양 둘레를 도는 지구와 관찰자 자오선, 먼 별 방향')}
+      ${view('earth-view', VIEW_TITLES.earth, '북극 위에서 본 모습', '지구 중심에서 본 먼 별, 태양, 관찰자 자오선 방향')}
     </div>
+    <ul class="model-badges" aria-label="모형의 가정">
+      <li class="virtual-badge" hidden>가상 행성, 실제 지구 아님</li><li>평균 운동 모형</li><li>원궤도</li><li>자전축 기울기·균시차·세차 생략</li><li>크기·거리 축척은 실제가 아님</li>
+    </ul>
     <p class="day-event" aria-live="polite"></p>`;
   ui.panel.innerHTML = section('먼저 예측해 보세요',
     `<ol class="day-predict">
@@ -177,7 +176,7 @@ export function createDayLab(state: AppState, root: HTMLElement): LabPage {
       ? '태양일은 24시간 그대로 두고 공전 주기만 30일로 줄였어요. 한 태양일에 12° 공전해요.'
       : '하루에 약 1° 공전해요.';
     ui.find('.span-note').textContent = s.span === 'week'
-      ? '노란 눈금(매일 정오)마다 먼 별은 어제보다 조금 더 서쪽에 있어요. 별은 날마다 일찍 남중해요.'
+      ? '황토색 눈금(매일 정오)마다 먼 별은 어제보다 조금 더 서쪽에 있어요. 별은 날마다 일찍 남중해요.'
       : '';
     seek(s.t);
   }
@@ -189,7 +188,7 @@ export function createDayLab(state: AppState, root: HTMLElement): LabPage {
     const diff = hide ? '조금 더' : `${fmtDuration(p.differenceSeconds)} 더`;
     const near = (t: number) => Math.abs(s.t - t) < 0.5;
     if (s.span === 'day' && near(p.siderealDaySeconds)) {
-      return `한 항성일: 관찰자 자오선(파랑)이 먼 별(흰색)을 다시 향해요. 하지만 그동안 공전해서 태양(노랑)까지는 아직 ${gap} 남았어요. 정오가 되려면 ${diff} 돌아야 해요.`;
+      return `한 항성일: 관찰자 자오선(진분홍)이 먼 별(검은 선)을 다시 향해요. 하지만 그동안 공전해서 태양(황토색)까지는 아직 ${gap} 남았어요. 정오가 되려면 ${diff} 돌아야 해요.`;
     }
     if (s.span === 'day' && near(p.solarDaySeconds)) {
       return `한 태양일: 자오선이 태양을 다시 향해 정오가 되었어요. 먼 별은 이미 ${hide ? '조금' : `${(st.spinDeg - 360).toFixed(2)}°`} 지나갔어요.`;
@@ -205,6 +204,8 @@ export function createDayLab(state: AppState, root: HTMLElement): LabPage {
     return '';
   }
 
+  const drawOptions = () => ({ hideNumbers: s.hideNumbers, inset: s.span === 'day', reachDeg: (360 * end()) / p.orbitPeriodSeconds });
+
   function draw() {
     const st = dayState(s.t, p);
     clock.textContent = fmtDuration(s.t);
@@ -213,8 +214,8 @@ export function createDayLab(state: AppState, root: HTMLElement): LabPage {
     (root.querySelector('[data-key="autoPause"]') as HTMLInputElement).checked = s.autoPause;
     (root.querySelector('[data-key="hideNumbers"]') as HTMLInputElement).checked = s.hideNumbers;
     speed.value = String(s.speed);
-    const o = { hideNumbers: s.hideNumbers, inset: s.span === 'day' };
-    drawOrbitView(orbitCanvas, st, p, o);
+    const o = drawOptions();
+    drawOrbitView(orbitCanvas, st, o);
     drawEarthView(earthCanvas, st, p, o);
     eventLine.textContent = eventText();
     const hidden = '숨김';
@@ -266,48 +267,35 @@ export function createDayLab(state: AppState, root: HTMLElement): LabPage {
   }
 
   function exportCanvas(): HTMLCanvasElement {
-    const S = 2, M = 24, HEAD = 56, CAP = 24, FOOT = 30, GAP = 20, VW = 640, VH = 460;
-    const LW = M * 2 + VW * 2 + GAP, LH = M + HEAD + CAP + VH + FOOT;
-    const c = document.createElement('canvas');
-    c.width = LW * S;
-    c.height = LH * S;
-    const ctx = c.getContext('2d')!;
-    ctx.setTransform(S, 0, 0, S, 0, 0);
-    ctx.fillStyle = DAY_COLORS.chart;
-    ctx.fillRect(0, 0, LW, LH);
-    const font = (px: number, bold = false) => `${bold ? '600 ' : ''}${px}px 'Segoe UI', Pretendard, 'Noto Sans KR', 'Malgun Gothic', sans-serif`;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    ctx.font = font(19, true);
-    ctx.fillStyle = '#eef3fc';
-    ctx.fillText('항성일과 태양일' + (s.model === 'virtual' ? ' (가상 행성, 실제 지구 아님)' : ''), M, M);
-    ctx.font = font(13);
-    ctx.fillStyle = DAY_COLORS.muted;
-    ctx.fillText(`경과 ${fmtDuration(s.t)} · ${s.span === 'week' ? '일주일 보기' : '하루 보기'} · 평균 운동 모형, 원궤도 · 크기와 거리는 실제 비율이 아님`, M, M + 30);
+    const S = 2, M = 24, HEAD = 56, CAP = 28, FOOT = 34, GAP = 20, VW = 640, VH = 460;
+    const { canvas, ctx } = paperSheet({
+      width: M * 2 + VW * 2 + GAP, height: M + HEAD + CAP + VH + FOOT, scale: S, margin: M,
+      title: '항성일과 태양일' + (s.model === 'virtual' ? ' (가상 행성, 실제 지구 아님)' : ''),
+      note: `경과 ${fmtDuration(s.t)} · ${s.span === 'week' ? '일주일 보기' : '하루 보기'} · 평균 운동 모형, 원궤도 · 크기와 거리는 실제 비율이 아님`,
+      source: `${DAY_MODEL_VERSION} · BHNB-simulator · ${new Date().toLocaleDateString('ko-KR')}`,
+    });
     const st = dayState(s.t, p);
-    const o = { hideNumbers: s.hideNumbers, inset: s.span === 'day', size: { w: VW, h: VH, scale: S } };
-    const views: [string, (cv: HTMLCanvasElement) => void][] = [
-      ['태양계 바깥 북쪽에서 내려다봄', (cv) => drawOrbitView(cv, st, p, o)],
-      ['지구 중심 확대 · 먼 별(흰색) · 태양(노랑) · 관찰자 자오선(파랑)', (cv) => drawEarthView(cv, st, p, o)],
+    const o = { ...drawOptions(), size: { w: VW, h: VH, scale: S } };
+    const views: [string, string, (cv: HTMLCanvasElement) => void][] = [
+      [VIEW_TITLES.orbit, '', (cv) => drawOrbitView(cv, st, o)],
+      [VIEW_TITLES.earth, '먼 별(검은 선) · 태양(황토색) · 관찰자 자오선(진분홍)', (cv) => drawEarthView(cv, st, p, o)],
     ];
-    views.forEach(([caption, paint], i) => {
+    ctx.textBaseline = 'top';
+    views.forEach(([title, key, paint], i) => {
       const x = M + i * (VW + GAP), y = M + HEAD;
-      ctx.font = font(13);
-      ctx.fillStyle = DAY_COLORS.muted;
-      ctx.textBaseline = 'top';
-      ctx.fillText(caption, x, y + 2);
+      ctx.font = sheetFont(13, true);
+      ctx.fillStyle = INK;
+      ctx.fillText(title, x, y + 3);
+      const w = ctx.measureText(title).width;
+      ctx.font = sheetFont(13);
+      ctx.fillStyle = MUTED;
+      ctx.fillText(key, x + w + 12, y + 3);
       const cv = document.createElement('canvas');
       paint(cv);
       ctx.drawImage(cv, x, y + CAP, VW, VH);
-      ctx.strokeStyle = '#293849';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(x + 0.5, y + CAP + 0.5, VW - 1, VH - 1);
+      neatline(ctx, x, y + CAP, VW, VH);
     });
-    ctx.textBaseline = 'bottom';
-    ctx.font = font(11);
-    ctx.fillStyle = DAY_COLORS.muted;
-    ctx.fillText(`${DAY_MODEL_VERSION} · BHNB-simulator · ${new Date().toLocaleDateString('ko-KR')}`, M, LH - 9);
-    return c;
+    return canvas;
   }
 
   async function save(action: string) {

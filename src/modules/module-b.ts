@@ -6,8 +6,8 @@ import { BODIES } from '../engine/ephemeris';
 import { DESIGNS, ELEMENTS, OBJECTIVES, defaultTelescope, optics, type ElementType, type Objective, type Telescope } from '../engine/optics';
 import { PLEIADES_HIP, observingTarget, skyConditions, type Target } from '../engine/observation';
 import { seeingMotion } from '../engine/psf';
-import { drawEyepiece, drawProfile, type EyepieceReport } from '../views/eyepiece';
-import { assemblyDiagram, benchDiagram, BENCH_SCALE, OBJECT_HEIGHT } from '../views/optical-diagrams';
+import { drawEyepiece, drawProfile, profileHeight, type EyepieceReport } from '../views/eyepiece';
+import { assemblyDiagram, benchDiagram, OBJECT_HEIGHT, type FigureSize } from '../views/optical-diagrams';
 import { newLabId, reportLab } from '../education/lab-report';
 import { createLogEntry, escapeHtml, logCsv, logTable, missionLogEntry, splitState, type LogEntry } from './b-log';
 import {
@@ -58,6 +58,7 @@ const describeScope = (s: Telescope, item: CompareItem) =>
   item === 'aperture' ? `구경 ${s.aperture} mm` : item === 'seeing' ? `시상 ${s.seeing}″`
   : item === 'objective' ? OBJECTIVES[s.objective ?? 'achromat'] : DESIGNS[s.design];
 
+const minus = (s: string) => s.replace('-', '−');
 const reducedMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 interface SavedSetup { scope: Telescope; practice: AppState['instrument']['practice']; selection: AppState['selection']; separation: number; focusOffset: number }
@@ -90,18 +91,16 @@ export function createModuleB(state: AppState, root: HTMLElement, go: Navigate):
 
   const i = state.instrument;
   const ui = labLayout(root, change, click);
-  let drag: { pointer: number; startX: number; startCm: number; pxPerCm: number } | null = null;
+  let pxPerCm = 1; // 광학대 그림에서 1 cm의 화면 폭
+  let drag: { pointer: number; startX: number; startCm: number } | null = null;
   ui.stage.onpointerdown = (event) => {
     if (tab !== 'bench' || !(event.target as Element).closest('.object-handle')) return;
-    const screen = ui.stage.querySelector('svg')!.getScreenCTM();
-    if (!screen) return;
     ui.stage.setPointerCapture(event.pointerId);
-    const pxPerCm = screen.a * BENCH_SCALE;
-    drag = { pointer: event.pointerId, startX: event.clientX, startCm: distance, pxPerCm };
+    drag = { pointer: event.pointerId, startX: event.clientX, startCm: distance };
   };
   ui.stage.onpointermove = (event) => {
     if (!drag || drag.pointer !== event.pointerId) return;
-    const next = Math.round(drag.startCm - (event.clientX-drag.startX)/drag.pxPerCm);
+    const next = Math.round(drag.startCm - (event.clientX - drag.startX) / pxPerCm);
     distance = Math.max(3, Math.min(50, next));
     const slider = ui.find('[data-key="distance"]') as HTMLInputElement;
     slider.value = String(distance);
@@ -160,15 +159,15 @@ export function createModuleB(state: AppState, root: HTMLElement, go: Navigate):
     const eye = tab === EYEPIECE_TAB;
     const s = i.scope;
     if (compare.item === 'objective' && !isRefractor(s)) compare = { item: 'none', value: '' };
-    ui.stage.className = 'lab-stage ' + (eye ? 'ocular' + (compareOn() ? ' compare' : '') : 'optical');
-    ui.stage.innerHTML = !eye ? '' : compareOn()
+    ui.stage.className = 'lab-stage ' + (eye ? 'ocular' + (compareOn() ? ' compare' : '') : 'optical ' + tab);
+    ui.stage.innerHTML = !eye ? '<div class="sheet"></div><div class="optic-notes"></div>' : compareOn()
       ? `<figure><div class="ocular-field"><canvas data-view="main" width="640" height="640" aria-label="지금 장비의 접안 시야"></canvas></div><figcaption data-caption="main"></figcaption></figure>
         <figure><div class="ocular-field"><canvas data-view="alt" width="640" height="640" aria-label="비교할 장비의 접안 시야"></canvas></div><figcaption data-caption="alt"></figcaption></figure>`
       : `<div class="ocular-field"><canvas data-view="main" width="900" height="900" aria-label="원형 접안 시야"></canvas></div>
-        <div class="ocular-detail"><strong></strong><p class="hint synthetic-note" hidden></p><canvas width="460" height="360" aria-label="중심부 확대와 밝기 분포"></canvas>
-        <p class="profile-scale"></p><p class="ocular-info"></p><dl class="readouts ocular-facts"></dl></div>`;
+        <div class="ocular-detail"><strong></strong><p class="ocular-info"></p><canvas width="460" height="360" aria-label="중심부 확대와 밝기 분포"></canvas>
+        <p class="profile-scale"></p><div class="ocular-read"><dl class="readouts ocular-facts"></dl><p class="synthetic-note" hidden></p></div></div>`;
     if (bench) {
-      ui.heading('물체와 상의 위치', `물체 높이는 ${OBJECT_HEIGHT} cm예요. 점선은 광선의 연장선이에요.`, button('assembly', '빛의 경로', 'primary'));
+      ui.heading('물체와 상의 위치', `물체 높이는 ${OBJECT_HEIGHT} cm예요. 가로와 세로는 서로 다른 축척으로 그렸어요.`, button('assembly', '빛의 경로', 'next'));
       ui.panel.innerHTML = section('렌즈와 거울', select('element', '광학 소자', element, ELEMENTS)
         + range('distance', '물체 거리', distance, 3, 50, 1, ' cm')
         + range('benchFocal', '초점거리의 크기', focal, 5, 25, 1, ' cm')
@@ -179,7 +178,7 @@ export function createModuleB(state: AppState, root: HTMLElement, go: Navigate):
       const gear = section('망원경', `<div class="equipment">${equipmentControls(s, manualOpen, quickButtons())}</div>`);
       if (eye) {
         ui.heading('접안 시야', '실제 각도에 맞춘 시야예요. 별은 알아보기 쉽게 키웠어요.',
-          buttons(button('record', '관측 기록'), button('camera', '촬영 계획', 'primary')));
+          buttons(button('record', '관측 기록'), button('camera', '촬영 계획', 'next')));
         const compareControls = select('compareItem', '비교 보기', compare.item,
           Object.fromEntries(Object.entries(COMPARE_ITEMS).filter(([id]) => id !== 'objective' || isRefractor(s))))
           + (compareOn() ? select('compareValue', '비교할 값', compare.value, compareOptions(compare.item)) : '');
@@ -195,7 +194,7 @@ export function createModuleB(state: AppState, root: HTMLElement, go: Navigate):
         renderMission();
         renderLog();
       } else {
-        ui.heading('빛의 경로', '점선 원은 지름 7 mm인 눈동자예요.', button('build', '망원경 조립', 'primary'));
+        ui.heading('빛의 경로', '길이와 지름은 서로 다른 축척으로 그렸어요.', button('build', '망원경 조립', 'next'));
         ui.panel.innerHTML = section('초점 조절', focusControl('접안렌즈 위치')
             + `<label class="lab-check"><input type="checkbox" data-key="chromatic"${showChromatic ? ' checked' : ''}>색수차 확대 보기</label>`
             + '<p class="hint focus-note"></p>')
@@ -219,17 +218,29 @@ export function createModuleB(state: AppState, root: HTMLElement, go: Navigate):
     ui.find('.kit-note').textContent = eyepieceNote(s);
   }
 
+  /** 그림을 놓일 자리의 크기에 맞춰 그린다. 아래 글(notes)이 늘거나 줄어 자리가 바뀌면 한 번 더 그린다 */
+  function drawFigure<T extends { svg: string; notes: string }>(draw: (size: FigureSize) => T): T {
+    const sheet = ui.find('.lab-stage > .sheet'), notes = ui.find('.optic-notes');
+    for (let again = false; ; again = true) {
+      const width = sheet.clientWidth || 920, height = sheet.clientHeight || 520;
+      const figure = draw({ width, height });
+      sheet.innerHTML = figure.svg;
+      notes.innerHTML = figure.notes;
+      if (again || (sheet.clientWidth || 920) === width && (sheet.clientHeight || 520) === height) return figure;
+    }
+  }
+
   function paint() {
     lastTime = state.snapshot.time;
     lastPaint = performance.now();
     const results = ui.find('.lab-results');
     if (tab === 'bench') {
-      const { svg, result: b } = benchDiagram(element, distance, focal);
+      const { result: b, pxPerCm: scale } = drawFigure((size) => benchDiagram(element, distance, focal, size));
       const m = b.magnification;
-      ui.stage.innerHTML = svg;
+      pxPerCm = scale;
       ui.stats.innerHTML = metrics([
-        ['초점거리', b.f + ' cm'], ['상 거리', b.distance === null ? '∞' : b.distance.toFixed(1) + ' cm'],
-        ['가로 배율', m === null ? '—' : m.toFixed(2) + '×'], ['상의 종류', m === null ? '평행광' : m > 0 ? '정립 허상' : '도립 실상'],
+        ['초점거리', minus(b.f + ' cm')], ['상 거리', b.distance === null ? '∞' : minus(b.distance.toFixed(1) + ' cm')],
+        ['가로 배율', m === null ? '—' : minus(m.toFixed(2) + '×')], ['상의 종류', m === null ? '평행광' : m > 0 ? '정립 허상' : '도립 실상'],
       ]);
       results.innerHTML = rows([['상 높이', m === null ? '—' : (OBJECT_HEIGHT*Math.abs(m)).toFixed(1) + ' cm'],
         ['스크린에 맺힘', m !== null && m < 0 ? '가능' : '불가능']])
@@ -258,7 +269,7 @@ export function createModuleB(state: AppState, root: HTMLElement, go: Navigate):
     ui.stats.innerHTML = metrics([['배율', o.magnification.toFixed(1)+'×'], ['실시야', o.field.toFixed(2)+'°'],
       ['사출동공', o.pupil.toFixed(2)+' mm'], ['별의 폭 · FWHM', o.blur.toFixed(2)+'″']]);
     if (tab === 'assembly') {
-      ui.stage.innerHTML = assemblyDiagram(s, { focusOffsetMm: focusOffset, showChromatic });
+      drawFigure((size) => assemblyDiagram(s, { focusOffsetMm: focusOffset, showChromatic, size }));
       ui.find('.principle').textContent = principles[s.design];
       ui.find('.focus-note').textContent = focusOffset === 0 ? '초점이 어긋나면 접안 시야의 별도 흐려져요.'
         : `접안렌즈를 ${focusOffset > 0 ? '바깥으로' : '안으로'} ${Math.abs(focusOffset).toFixed(1)} mm 옮겼어요. 접안 시야에서도 별이 흐려져요.`;
@@ -266,7 +277,7 @@ export function createModuleB(state: AppState, root: HTMLElement, go: Navigate):
     }
     target = observingTarget(state);
     const { targetAlt, sunAlt } = skyConditions(state, target);
-    ui.find('.target-info').textContent = `${state.location.name} · 고도 ${targetAlt.toFixed(1)}° · ${targetAlt < 0 ? '지평선 아래' : sunAlt > 0 ? '낮 하늘' : '지평선 위'} · 대기 밝기 제외`;
+    ui.find('.target-info').textContent = `${state.location.name} · 고도 ${minus(targetAlt.toFixed(1))}° · ${targetAlt < 0 ? '지평선 아래' : sunAlt > 0 ? '낮 하늘' : '지평선 위'} · 대기 밝기 제외`;
     drawFields();
     if (compareOn()) paintCompare(s, target);
     else paintDetail(s, o, target);
@@ -314,6 +325,11 @@ export function createModuleB(state: AppState, root: HTMLElement, go: Navigate):
   function paintDetail(s: Telescope, o: ReturnType<typeof optics>, t: Target) {
     const profile = ui.find('.ocular-detail canvas') as HTMLCanvasElement;
     profile.hidden = !!t.body;
+    if (!t.body && profile.clientWidth) {
+      const width = profile.clientWidth, dpr = Math.min(2, devicePixelRatio || 1);
+      profile.width = Math.round(width * dpr);
+      profile.height = Math.round(profileHeight(width) * dpr);
+    }
     const pair = splitState(t, o);
     const summary = t.body ? `시지름 ${t.diameter.toFixed(1)}″ · 밝은 면 ${(t.illuminated * 100).toFixed(0)}%`
       : t.mag > o.limit ? '예상 한계등급보다 희미함'
@@ -321,7 +337,7 @@ export function createModuleB(state: AppState, root: HTMLElement, go: Navigate):
       : `밝기 ${t.mag.toFixed(2)} 등급`;
     ui.find('.ocular-detail strong').textContent = t.name;
     ui.find('.profile-scale').textContent = t.body ? '실제 시지름·방향, 표면 무늬는 단순화한 모형'
-      : `중심부 ${drawProfile(profile, s, t, { timeMs: state.snapshot.time, focusOffsetMm: focusOffset, motion: null }).toFixed(1)}″ 폭 · 이론적 상대 밝기`;
+      : `가운데 ${+drawProfile(profile, s, t, { timeMs: state.snapshot.time, focusOffsetMm: focusOffset, motion: null }).toFixed(1)}″ 폭을 확대했어요. 그래프는 사진 속 가는 선을 따라 잰 밝기예요(이론값).`;
     ui.find('.ocular-info').textContent = summary;
     const facts: [string, string][] = [['상의 방향', o.galileo ? '정립' : '도립']];
     if (pair && !t.body && t.mag <= o.limit) facts.unshift(['가장 가까운 두 별', `${pair.sep.toFixed(1)}″`]);
@@ -369,7 +385,7 @@ export function createModuleB(state: AppState, root: HTMLElement, go: Navigate):
     if (!progress) {
       const def = MISSION_BY_ID.get(missionPick)!;
       return select('mission', '과제', missionPick, Object.fromEntries(MISSIONS.map((m) =>
-        [m.id, `${m.id.toUpperCase()} ${m.title}${finished.has(m.id) ? ' ✓' : ''}`])))
+        [m.id, `${m.id.toUpperCase()} ${m.title}${finished.has(m.id) ? ' (완료)' : ''}`])))
         + `<p class="mission-goal">${def.goal}</p><p class="hint">쓸 조작: ${def.allowed.join(' · ')}</p>`
         + buttons(button('mission-start', '과제 시작', 'primary'));
     }
@@ -386,9 +402,9 @@ export function createModuleB(state: AppState, root: HTMLElement, go: Navigate):
     }
     const step = currentStep(def, progress);
     html += `<p class="mission-mine">내 예측: <b>${choiceLabel(def, progress.prediction.choice)}</b><br>근거: ${reasonLabel(def, progress.prediction.reason)}</p>
-      <ol class="mission-steps">${def.steps.map((st) => {
+      <ol class="mission-steps">${def.steps.map((st, k) => {
         const ok = !!progress!.done[st.id], now = st === step;
-        return `<li class="${ok ? 'ok' : now ? 'now' : ''}"><span aria-hidden="true">${ok ? '✓' : now ? '▶' : '·'}</span>
+        return `<li class="${ok ? 'ok' : now ? 'now' : ''}"><span aria-hidden="true">${ok ? '' : k + 1}</span>
           <div>${st.instruction}${ok ? '<em class="sr-only"> 완료</em>' : ''}${now ? `<small>${st.hint}</small>` : ''}</div></li>`;
       }).join('')}</ol>`;
     const r = progress.result;
@@ -406,11 +422,12 @@ export function createModuleB(state: AppState, root: HTMLElement, go: Navigate):
           : `<p class="mission-q"><b>생각 고치기</b> ${rv.question}</p>
             <div class="choices" role="radiogroup" aria-label="무엇이 달랐나 고르기">${rv.choices.map((c) =>
           `<label class="lab-check"><input type="radio" name="b-revise" data-key="revision" value="${c.id}"${draftRevision === c.id ? ' checked' : ''}>${c.label}</label>`).join('')}</div>`
-            + buttons(button('revise', '고르기'));
+            + buttons(button('revise', '고르기', 'primary'));
       }
       html += '<p class="hint">예측·근거·결과는 관측 기록 CSV에 들어가요.</p>';
     }
-    return html + buttons(button('mission-end', r ? '과제 끝내기 · 장비 되돌리기' : '그만두기'));
+    const over = !!r && (r.matchesPrediction || !!progress.revision);
+    return html + buttons(button('mission-end', r ? '과제 끝내기 · 장비 되돌리기' : '그만두기', over ? 'primary' : ''));
   }
 
   /** [수업 모드] 과제의 진행을 알린다. 수업 모드가 아니면 아무 일도 하지 않는다 */
@@ -439,6 +456,8 @@ export function createModuleB(state: AppState, root: HTMLElement, go: Navigate):
       : progress!.result ? `${def.id.toUpperCase()} · 결과 확인`
       : `${def.id.toUpperCase()} · ${Object.keys(progress!.done).length} / ${def.steps.length} 단계`;
     ui.find('.mission-status').textContent = status;
+    // 지금 단계가 기록을 남기는 일이면 '관측 기록'이 이 화면에서 할 일이다
+    ui.find('[data-action="record"]').classList.toggle('primary', !!def && !!progress!.prediction && !!currentStep(def, progress!)?.records);
     updatePredictButton();
   }
 
@@ -626,7 +645,9 @@ export function createModuleB(state: AppState, root: HTMLElement, go: Navigate):
       visible = false;
       build?.hide();
     },
-    resize() {},
+    resize() {
+      if (visible && tab !== BUILD_TAB) paint();
+    },
     // 광학대, 빛의 경로, 조립은 관측 시각과 관계가 없다
     usesClock: () => tab === EYEPIECE_TAB,
     fitsScreen: () => tab === BUILD_TAB,

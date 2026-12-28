@@ -1,5 +1,6 @@
 // 교재용 내보내기: 고해상도 PNG(메타데이터 포함), SVG, 설정 JSON, 장면 주소.
 // 앞부분은 순수 함수라 테스트에서 부를 수 있다. 내려받기는 브라우저 전용.
+import { INK, MAP_FONT, MUTED, PAPER_BG } from '../views/palette';
 
 /** 내보낸 파일에 함께 적는 설명 (모드, 입력값, 계산 판, 가정, 씨앗) */
 export interface ExportMeta {
@@ -100,6 +101,40 @@ export function downloadBlob(name: string, blob: Blob): boolean {
   } catch {
     return false;
   }
+}
+
+/** 캔버스에 지도 테두리(겹선)를 두른다. 화면의 .sheet처럼 그림 바깥으로 4px 나간다 */
+export function neatline(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number): void {
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x - 0.5, y - 0.5, w + 1, h + 1);
+  ctx.strokeRect(x - 3.5, y - 3.5, w + 7, h + 7);
+}
+
+/** 교재용 그림의 글꼴 */
+export const sheetFont = (px: number, bold = false) => `${bold ? 700 : 400} ${px}px ${MAP_FONT}`;
+
+/** 교재용 그림 한 장의 바탕: 종이 위에 제목, 조건 한 줄, 맨 아래 출처. 그림은 부른 쪽이 그린다 */
+export function paperSheet(o: { width: number; height: number; scale: number; margin: number; title: string; note: string; source: string }): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D } {
+  const canvas = document.createElement('canvas');
+  canvas.width = o.width * o.scale;
+  canvas.height = o.height * o.scale;
+  const ctx = canvas.getContext('2d')!;
+  ctx.setTransform(o.scale, 0, 0, o.scale, 0, 0);
+  ctx.fillStyle = PAPER_BG;
+  ctx.fillRect(0, 0, o.width, o.height);
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.font = sheetFont(18, true);
+  ctx.fillStyle = INK;
+  ctx.fillText(o.title, o.margin, o.margin - 2);
+  ctx.font = sheetFont(13);
+  ctx.fillStyle = MUTED;
+  ctx.fillText(o.note, o.margin, o.margin + 25);
+  ctx.textBaseline = 'bottom';
+  ctx.font = sheetFont(12);
+  ctx.fillText(o.source, o.margin, o.height - 6);
+  return { canvas, ctx };
 }
 
 /** 캔버스를 PNG로 만들고 설명(JSON)을 iTXt로 넣는다 */

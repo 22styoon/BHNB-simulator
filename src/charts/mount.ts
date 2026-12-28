@@ -2,12 +2,14 @@
 // 결과는 순수 문자열이라 테스트에서도 만들 수 있다. 지금 시각·노출 구간은 mountCursorSvg로 따로 그린다.
 import { SIDEREAL_DAY_S } from '../engine/constants';
 import { mountState, type MountParams } from '../engine/mount';
+import { ACCENT, BORDER, HORIZONTAL, INK, LINE, MUTED, PAPER_BG, SURFACE } from '../views/palette';
 import { el, pathD, svgDoc, text } from './svg';
 
-// 가로 폭은 화면에 맞춰 바꾸고(글자 크기 유지), 높이는 고정한다.
 // 화면에 1:1로 그리도록 폭과 높이를 받아 칸을 나눈다(글자 크기 유지).
-export const MOUNT_CHART = { left: 48, rightPad: 18 };
-const COLORS = { alt: '#99d7dd', q: '#d4acff', grid: '#293849', axis: '#66778b', horizon: '#8bddab', transit: '#eef3fc', text: '#abc0cd' };
+// 색의 뜻: 주황 = 고도(지평좌표), 먹 = 시차각, 진분홍 = 지금 시각과 노출 구간.
+const LEFT = 44, RIGHT_PAD = 18;
+/** 고도 칸 위(남중), 두 칸 사이(기준), 시차각 칸 아래(시간 축)의 글자 자리 */
+const HEAD = 20, MID = 20, FOOT = 22;
 
 export interface MountChartScale {
   hours: number;
@@ -15,25 +17,47 @@ export interface MountChartScale {
   /** 화면 x → 경과 시간 [s] */
   tAt(px: number): number;
   top: number;
+  /** 두 칸 사이 글자의 밑줄 */
+  mid: number;
   bottom: number;
 }
 
 /** 선 위에 글자가 놓여도 읽히게 배경색 테두리를 두른다 */
-const HALO = { 'paint-order': 'stroke', stroke: '#06121f', 'stroke-width': 3, 'stroke-linejoin': 'round' };
+const HALO = { 'paint-order': 'stroke', stroke: PAPER_BG, 'stroke-width': 4, 'stroke-linejoin': 'round' };
+
+/** 글자가 차지하는 자리: 가운데와 폭·높이의 절반 */
+interface Box { x: number; y: number; hw: number; hh: number }
+const HH = 8;
+
+/** 곡선의 이름을 놓을 가운데 자리: 칸 안에서 곡선 바로 위나 아래, 곡선이 평평하고 다른 글자나 선과 겹치지 않는 곳 */
+function besideCurve(points: [number, number][], hw: number, top: number, bottom: number, right: number, avoid: Box[]): Box {
+  let best: Box = { x: LEFT + 6 + hw, y: top + HH, hw, hh: HH }, score = Infinity;
+  for (let x = LEFT + 26 + hw; x <= right - hw - 4; x += 10) {
+    const near = points.filter(([px]) => Math.abs(px - x) <= hw + 4).map(([, y]) => y);
+    if (!near.length) continue;
+    const hi = Math.min(...near), lo = Math.max(...near);
+    for (const y of [hi - HH - 4, lo + HH + 4]) {
+      if (y - HH < top - 2 || y + HH > bottom + 2) continue;
+      const hits = avoid.filter((b) => Math.abs(b.x - x) < b.hw + hw + 4 && Math.abs(b.y - y) < b.hh + HH).length;
+      const s = lo - hi + 40 * hits + (y > lo ? 3 : 0);
+      if (s < score - 0.5) [best, score] = [{ x, y, hw, hh: HH }, s];
+    }
+  }
+  return best;
+}
 
 const wrap180 = (d: number) => ((((d + 180) % 360) + 360) % 360) - 180;
 
 /** 고도·시차각 그래프 (배경과 곡선). 반환한 scale로 지금 시각 표시를 맞춘다 */
 export function mountChartSvg(p: MountParams, o: { hours?: number; width?: number; height?: number; title?: string } = {}): { svg: string; scale: MountChartScale } {
   const hours = o.hours ?? 12, width = Math.round(o.width ?? 900), height = Math.round(o.height ?? 200), title = o.title ?? '고도와 시차각';
-  const { left } = MOUNT_CHART;
-  const ALT = { top: 22, bottom: Math.round(22 + (height - 58) * 0.54) };
-  const Q = { top: ALT.bottom + 26, bottom: height - 34 };
-  const right = width - MOUNT_CHART.rightPad;
+  const left = LEFT, right = width - RIGHT_PAD;
+  const ALT = { top: HEAD, bottom: Math.round(HEAD + (height - HEAD - MID - FOOT) * 0.52) };
+  const Q = { top: ALT.bottom + MID, bottom: height - FOOT };
   const span = hours * 3600;
   const x = (t: number) => left + (t / span) * (right - left);
   const scale: MountChartScale = {
-    hours, x, top: ALT.top, bottom: Q.bottom,
+    hours, x, top: ALT.top, mid: Q.top - 6, bottom: Q.bottom,
     tAt: (px) => Math.max(0, Math.min(span, ((px - left) / (right - left)) * span)),
   };
   const n = hours * 30; // 2분 간격
@@ -82,60 +106,79 @@ export function mountChartSvg(p: MountParams, o: { hours?: number; width?: numbe
   if (seg.length > 1) qSegs.push(seg);
 
   const body: string[] = [];
-  const hline = (y: number, stroke: string, dash?: string) => el('line', { x1: left, y1: y, x2: right, y2: y, stroke, 'stroke-dasharray': dash });
-  // 고도 칸
-  for (const v of [a0, 0, 30, 60, 90].filter((v, i, a) => v >= a0 && a.indexOf(v) === i)) {
-    body.push(hline(ay(v), v === 0 ? COLORS.horizon : COLORS.grid, v === 0 ? '4 3' : undefined));
-    // 바닥 눈금(−10° 등)이 0°에 너무 붙으면 글자를 빼서 겹치지 않게 한다
-    if (v < 0 && ay(v) - ay(0) < 14) continue;
-    body.push(text(left - 7, ay(v) + 4, (v < 0 ? '−' : '') + Math.abs(v) + '°', { 'text-anchor': 'end', fill: COLORS.text, 'font-size': 12 }));
-  }
-  body.push(el('rect', { x: left, y: ay(0), width: right - left, height: Math.max(0, ALT.bottom - ay(0)), fill: 'rgba(139,221,171,.07)' }));
-  body.push(text(left + 4, ALT.top - 8, '고도', { fill: COLORS.alt, 'font-size': 13, 'font-weight': 700 }));
-  body.push(el('path', { d: pathD(alt.map(([t, a]) => [x(t), ay(a)])), fill: 'none', stroke: COLORS.alt, 'stroke-width': 2 }));
-  if (a0 < 0) {
-    // 고도 곡선과 가장 덜 겹치는 자리. 같으면 오른쪽을 고른다 (왼쪽 끝에는 시차각 이름이 있다)
-    const half = 36, y = ay(0) + 13;
-    let at = right - 4 - half, room = -1;
-    for (let cx = at; cx >= left + 150 + half && room < 14; cx -= 12) {
-      const near = Math.min(...alt.filter(([t]) => Math.abs(x(t) - cx) <= half + 4).map(([, a]) => Math.abs(ay(a) - (y - 4))));
-      if (near > room) [at, room] = [cx, near];
-    }
-    body.push(text(at, y, '지평선 아래', { 'text-anchor': 'middle', fill: COLORS.horizon, 'font-size': 12, ...HALO }));
-  }
+  const hline = (y: number, stroke: string, w = 1) => el('line', { x1: left, y1: y, x2: right, y2: y, stroke, 'stroke-width': w });
+  const tick = (y: number, v: number, plus = '') => text(left - 7, y + 4, (v < 0 ? '−' : v > 0 ? plus : '') + Math.abs(v) + '°', { 'text-anchor': 'end', fill: MUTED, 'font-size': 12 });
+  /** 눈금 글자가 서로 붙지 않는 가장 촘촘한 간격 */
+  const spacing = (pxPerDeg: number, steps: number[]) => steps.find((v) => v * pxPerDeg >= 17) ?? steps[steps.length - 1];
+  const name = (b: Box, s: string, fill: string) => text(b.x, b.y + 4.5, s, { 'text-anchor': 'middle', fill, 'font-size': 13, 'font-weight': 700, ...HALO });
+
+  // 고도 칸. 지평선 아래는 회색
+  body.push(el('rect', { x: left, y: ay(0), width: right - left, height: Math.max(0, ALT.bottom - ay(0)), fill: SURFACE }));
+  const altStep = spacing((ALT.bottom - ALT.top) / (90 - a0), [30, 45, 90]);
+  for (let v = altStep; v <= 90; v += altStep) body.push(hline(ay(v), LINE), tick(ay(v), v));
+  body.push(hline(ay(0), HORIZONTAL), tick(ay(0), 0));
+  if (a0 <= -30 && ay(a0) - ay(0) >= 17) body.push(tick(ay(a0), a0));
   // 시차각 칸
-  for (let v = q0; v <= q1; v += (q1 - q0) / 2) {
-    body.push(hline(qy(v), COLORS.grid), text(left - 7, qy(v) + 4, (v < 0 ? '−' : v > 0 ? '+' : '') + Math.abs(Math.round(v)) + '°', { 'text-anchor': 'end', fill: COLORS.text, 'font-size': 12 }));
-  }
-  body.push(text(left + 4, Q.top - 8, '시차각 q (풀어서 이음)', { fill: COLORS.q, 'font-size': 13, 'font-weight': 700 }));
-  for (const s of qSegs) body.push(el('path', { d: pathD(s), fill: 'none', stroke: COLORS.q, 'stroke-width': 2 }));
-  // 남중 (H = 0, 360°, …)
+  const qStep = spacing((Q.bottom - Q.top) / (q1 - q0), [45, 90, 180, 360]);
+  for (let v = Math.ceil(q0 / qStep) * qStep; v <= q1; v += qStep) body.push(hline(qy(v), v === 0 ? BORDER : LINE), tick(qy(v), v, '+'));
+
+  // 남중 (H = 0, 360°, …). 곡선이 가장 높은 때라 이름은 칸 위에, 지금 시각 표시와 겹치지 않게 선 옆에 쓴다
+  const lines: Box[] = [];
   for (let k = Math.ceil(p.h0Deg / 360); ; k++) {
     const t = ((360 * k - p.h0Deg) / 360) * SIDEREAL_DAY_S;
     if (t > span) break;
-    body.push(el('line', { x1: x(t), y1: ALT.top, x2: x(t), y2: Q.bottom, stroke: COLORS.transit, 'stroke-dasharray': '1 4', opacity: 0.7 }),
-      // 곡선이 가장 높은 때라 그림 안에 쓰면 곡선과 겹친다. 위쪽 바깥, '고도'의 오른쪽에 쓴다
-      text(Math.max(left + 48, Math.min(right - 12, x(t))), ALT.top - 8, '남중', { 'text-anchor': 'middle', fill: COLORS.transit, 'font-size': 12 }));
+    const end = x(t) > right - 40;
+    lines.push({ x: x(t), y: 0, hw: 0, hh: height });
+    body.push(el('line', { x1: x(t), y1: 5, x2: x(t), y2: Q.bottom, stroke: BORDER }),
+      text(x(t) + (end ? -8 : 8), ALT.top - 7, '남중', { 'text-anchor': end ? 'end' : 'start', fill: INK, 'font-size': 12 }));
   }
+  const altPts = alt.map(([t, a]): [number, number] => [x(t), ay(a)]);
+  body.push(el('path', { d: pathD(altPts), fill: 'none', stroke: HORIZONTAL, 'stroke-width': 2.5 }));
+  for (const s of qSegs) body.push(el('path', { d: pathD(s), fill: 'none', stroke: INK, 'stroke-width': 2.5 }));
+
+  // 이름은 곡선 옆에 바로 쓴다
+  const taken: Box[] = [...lines, { x: 0, y: ay(0), hw: width, hh: 0 }];
+  const band = ALT.bottom - ay(0);
+  if (altMin < 0 && band >= 12) {
+    // 고도 곡선과 가장 덜 겹치는 자리. 같으면 오른쪽을 고른다
+    const hw = 34, y = ay(0) + Math.min(band / 2, 12);
+    let at = right - 6 - hw, room = -1;
+    for (let cx = at; cx >= left + 6 + hw && room < 14; cx -= 12) {
+      const near = Math.min(...altPts.filter(([px]) => Math.abs(px - cx) <= hw + 4).map(([, py]) => Math.abs(py - y)));
+      if (near > room) [at, room] = [cx, near];
+    }
+    taken.push({ x: at, y, hw, hh: HH });
+    body.push(text(at, y + 4, '지평선 아래', { 'text-anchor': 'middle', fill: MUTED, 'font-size': 12, ...HALO, stroke: SURFACE }));
+  }
+  body.push(name(besideCurve(altPts, 14, ALT.top, ALT.bottom, right, taken), '고도', HORIZONTAL));
+  const wide = q0 < -180 || q1 > 180;
+  const qName = !qSegs.length ? '시차각 q (정할 수 없음)' : wide ? '시차각 q (풀어서 이음)' : '시차각 q';
+  body.push(name(besideCurve(qSegs.flat(), qName.length > 5 ? 70 : 28, Q.top, Q.bottom, right, lines), qName, INK));
+
   // 시간 축
-  const every = width < 600 ? 4 : 2;
+  const every = width < 400 ? 6 : width < 600 ? 4 : 2;
+  body.push(hline(Q.bottom, INK));
   for (let h = 0; h <= hours; h += every) {
-    body.push(el('line', { x1: x(h * 3600), y1: Q.bottom, x2: x(h * 3600), y2: Q.bottom + 4, stroke: COLORS.axis }),
-      text(x(h * 3600), Q.bottom + 17, h + ' h', { 'text-anchor': 'middle', fill: COLORS.text, 'font-size': 12 }));
+    body.push(el('line', { x1: x(h * 3600), y1: Q.bottom, x2: x(h * 3600), y2: Q.bottom + 5, stroke: INK }),
+      text(x(h * 3600), Q.bottom + 18, h + ' h', { 'text-anchor': 'middle', fill: MUTED, 'font-size': 12 }));
   }
-  body.push(text(right, height - 4, '경과 시간 →', { 'text-anchor': 'end', fill: COLORS.text, 'font-size': 12 }));
+  body.push(text(left + 16, Q.bottom + 18, '경과 시간', { fill: MUTED, 'font-size': 12 }));
   body.push(el('g', { class: 'mount-cursor' }));
   return { svg: svgDoc({ width, height, title, body }), scale };
 }
 
 /** 지금 시각, 노출 구간, 기준 시각 표시 */
 export function mountCursorSvg(sc: MountChartScale, t: number, exposureSec: number, refT: number): string {
-  const end = Math.min(sc.hours * 3600, t + exposureSec);
   const out: string[] = [];
-  if (exposureSec > 0) out.push(el('rect', { x: sc.x(t), y: sc.top, width: Math.max(1.5, sc.x(end) - sc.x(t)), height: sc.bottom - sc.top, fill: 'rgba(239,194,127,.22)' }));
-  out.push(el('line', { x1: sc.x(refT), y1: sc.top, x2: sc.x(refT), y2: sc.bottom, stroke: '#90d4cb', 'stroke-dasharray': '5 3' }),
-    text(sc.x(refT) + 4, sc.bottom - 5, '기준', { fill: '#90d4cb', 'font-size': 12, ...HALO }));
-  out.push(el('line', { x1: sc.x(t), y1: sc.top - 4, x2: sc.x(t), y2: sc.bottom, stroke: '#efc27f', 'stroke-width': 2 }));
+  const now = sc.x(t), ref = sc.x(refT);
+  if (exposureSec > 0) {
+    const end = sc.x(Math.min(sc.hours * 3600, t + exposureSec));
+    out.push(el('rect', { x: now, y: sc.top, width: Math.max(1.5, end - now), height: sc.bottom - sc.top, fill: ACCENT, 'fill-opacity': 0.16 }));
+  }
+  const flip = ref > sc.x(sc.hours * 3600) - 36;
+  out.push(el('line', { x1: ref, y1: sc.top, x2: ref, y2: sc.bottom, stroke: INK }),
+    el('line', { x1: now, y1: sc.top - 6, x2: now, y2: sc.bottom, stroke: ACCENT, 'stroke-width': 2 }),
+    el('path', { d: pathD([[now - 5.5, sc.top - 15], [now + 5.5, sc.top - 15], [now, sc.top - 4]], true), fill: ACCENT }),
+    text(ref + (flip ? -6 : 6), sc.mid, '기준', { 'text-anchor': flip ? 'end' : 'start', fill: INK, 'font-size': 12, ...HALO }));
   return out.join('');
 }
-

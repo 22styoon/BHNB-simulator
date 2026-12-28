@@ -110,7 +110,7 @@
             const nav = get('.modules').getBoundingClientRect();
             const mark = get('.brand').getBoundingClientRect();
             const mission = get('#home-button').getBoundingClientRect();
-            if (mission.left < nav.right - 1) errors.push(label+' 활동 고르기 단추 겹침');
+            if (mission.left < nav.right - 1 && mission.right > nav.left + 1) errors.push(label+' 활동 고르기 단추 겹침');
             if (d.documentElement.scrollWidth > width + 1 || mark.right > nav.left + 1) errors.push(label+' 메뉴 너비');
             for (const el of [main, ...main.querySelectorAll('.panel,.lab-stage,.lab-metrics,.pane-head,.pane-foot'), get('.guide-bar'), get('footer:not([hidden])')]) {
               if (!el) continue; // 관측 시각을 쓰지 않는 화면에는 시간 막대가 없다

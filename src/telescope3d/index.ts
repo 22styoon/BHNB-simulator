@@ -29,7 +29,7 @@ export function createTelescopeLab(host: HTMLElement, onProgress: (p: Progress) 
   const pins = h('div', { class: 't3d-pins' });
   const notice = h('div', { class: 't3d-notice', role: 'status', 'aria-live': 'polite' });
   const views = h('div', { class: 't3d-views', role: 'group', 'aria-label': '보는 자리' });
-  const stageHost = h('div', { class: 'lab-stage t3d-stage' }, loading, pins, notice, views);
+  const stageHost = h('div', { class: 'lab-stage t3d-stage sheet' }, loading, pins, notice, views);
   const lead = h('p', {}, MODES[0][2]);
   const tabs = new Map(MODES.map(([id, label]) => [id, h('button', { type: 'button', 'data-mode': id, 'aria-pressed': 'false', onclick: () => go(id) }, label)] as const));
   const panel = h('aside', { class: 'panel lab-controls t3d-panel', id: 'b-build-controls', 'aria-label': '조립 안내와 조작' });
@@ -37,7 +37,7 @@ export function createTelescopeLab(host: HTMLElement, onProgress: (p: Progress) 
     h('div', { class: 'lab-main t3d-main' },
       h('div', { class: 'lab-head' }, h('div', {}, h('h2', {}, '망원경 조립'), lead),
         h('div', { class: 'lab-actions' }, h('div', { class: 'seg t3d-modes', role: 'group', 'aria-label': '할 일' }, ...tabs.values()),
-          h('button', { type: 'button', class: 'primary', 'data-action': 'eye' }, '접안 시야'))),
+          h('button', { type: 'button', class: 'next', 'data-action': 'eye' }, '접안 시야'))),
       stageHost),
     panel);
   // 이 탭의 입력은 망원경 장비 설정(모듈 B의 data-key)과 상관이 없다
@@ -70,7 +70,7 @@ export function createTelescopeLab(host: HTMLElement, onProgress: (p: Progress) 
       const thumbs = thumbnails(rig);
       const stage = new Stage(stageHost);
       stage.renderer.domElement.setAttribute('aria-label', '적도의 망원경 3D 모형. 끌면 돌아가고, 휠이나 두 손가락으로 확대해요.');
-      stage.scene.add(ground(), rig.root);
+      stage.scene.add(ground(stage), rig.root);
       const app = new App(stage, rig, thumbs, { panel, pins, notice }, go);
       const build = new BuildMode(app);
       build.onProgress = onProgress;

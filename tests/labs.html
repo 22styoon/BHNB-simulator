@@ -70,7 +70,7 @@
       build.querySelector('[data-mode="motion"]').click();
       build.querySelector('#peek').click();
       // 시야에서 가장 밝은 별이 북극성이다
-      const polaris = () => [...build.querySelectorAll('.t3d-scope g circle:not([class])')].map((c) => ['cx', 'cy', 'r'].map((k) => Number(c.getAttribute(k)))).sort((a, b) => b[2] - a[2])[0];
+      const polaris = () => [...build.querySelectorAll('.t3d-scope g circle[fill]')].map((c) => ['cx', 'cy', 'r'].map((k) => Number(c.getAttribute(k)))).sort((a, b) => b[2] - a[2])[0];
       const press = (label) => { const a = polaris(); for (let i = 0; i < 20; i++) build.querySelector(`.t3d-scope [aria-label="${label}"]`).click(); const b = polaris(); return [b[0] - a[0], b[1] - a[1]]; };
       check(press('극축을 위로')[1] < -5 && press('극축을 동쪽으로')[0] > 5, '극축 망원경: 극축을 올리면 북극성이 위로, 동쪽으로 돌리면 오른쪽으로');
       check(build.querySelector('#s-polar .say').innerText.includes('벗어났어요'), '극축이 벗어난 각을 알려 줌');
@@ -141,7 +141,7 @@
       check(lab().querySelectorAll('.b-log tbody tr').length === 4, '과제 결과도 관측 기록에 남김');
       click('mission-end');
       check(bValue('aperture') === '100' && bOn('obj-singlet')
-        && get('#workspace-b [data-key="mission"] option[value="b1"]').textContent.includes('✓'), '과제 끝내기로 장비 복원');
+        && get('#workspace-b [data-key="mission"] option[value="b1"]').textContent.includes('(완료)'), '과제 끝내기로 장비 복원');
       tab('assembly');
       input('focusOffset', 2);
       check(lab().innerText.includes('바깥으로 2.0 mm') && !hasNaN(), '초점 조절 슬라이더');
@@ -259,7 +259,7 @@
       check(values()[0] === '16.70시간' && values()[2] === '10.16시간' && values()[3] === '42.3%', '지평선과 기준 고도 구분');
       click('compare-0');
       click('compare-60');
-      check(lab().querySelectorAll('.duration-curve path[stroke-dasharray="6 4"]').length === 2, '두 위도 곡선 중첩');
+      check(lab().querySelectorAll('.duration-curve .compare-curve').length === 2, '두 위도 곡선 중첩');
       const cursor = get('.duration-altitude .plot-current');
       const startX = +cursor.getAttribute('cx');
       changeValue(timeBar('input[type=range]'), 180);

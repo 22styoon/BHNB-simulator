@@ -88,10 +88,6 @@ export interface Readout {
   azDeg: number;
 }
 
-const GRID_COLOR = 'rgba(200,215,255,0.55)';
-const PATH_COLOR = '#ffd166';
-const CIRCLE_COLOR = '#ff8c42';
-
 export class MissionController {
   private active: Active | null = null;
   private listeners = new Set<() => void>();
@@ -470,7 +466,7 @@ export class MissionController {
     if (!r || st?.kind !== 'predict') return [];
     const out: string[] = [];
     const m = r.prediction.m;
-    if (m === null) out.push(this.t(`분홍 선 위에 {${st.target}.alias}를 표시해 주세요.`));
+    if (m === null) out.push(this.t(`눈금이 있는 검은 선(자오선) 위에 {${st.target}.alias}를 표시해 주세요.`));
     else if (Math.abs(m - 90) < st.input.zenithGapDeg) out.push('천정에서 조금 더 떨어진 곳에 표시해 주세요.');
     if (!r.prediction.basis) out.push('무엇을 보고 정했는지 골라 주세요.');
     return out;
@@ -852,22 +848,22 @@ export class MissionController {
 
     // 눈금·원·일주권 (별 아래에 깔린다)
     if (view.grid === 'altaz') {
-      for (const alt of [30, 60]) curves.push({ pts: altCircle(alt), color: GRID_COLOR, width: 1, label: `고도 ${alt}°`, labelAt: 60 });
-      for (let az = 0; az < 360; az += 45) curves.push({ pts: azLine(az).slice(0, 31), color: GRID_COLOR, width: 1, label: `${az}°`, labelAt: 27 });
+      for (const alt of [30, 60]) curves.push({ pts: altCircle(alt), kind: 'grid', frame: 'altaz', label: `고도 ${alt}°`, labelAt: 60 });
+      for (let az = 0; az < 360; az += 45) curves.push({ pts: azLine(az).slice(0, 31), kind: 'grid', frame: 'altaz', label: `${az}°`, labelAt: 27 });
     } else if (view.grid === 'radec') {
-      for (const dec of [-30, 30, 60]) curves.push({ pts: decCircle(dec, cond), color: GRID_COLOR, width: 1, label: `적위 ${fmtSigned(dec, 0)}`, labelAt: bestLabelIndex(decCircle(dec, cond)) });
-      for (let h = 0; h < 24; h += 3) curves.push({ pts: raLine(h * 15, cond), color: GRID_COLOR, width: 1, label: `적경 ${h}h`, labelAt: 30 });
+      for (const dec of [-30, 30, 60]) curves.push({ pts: decCircle(dec, cond), kind: 'grid', frame: 'radec', label: `적위 ${fmtSigned(dec, 0)}`, labelAt: bestLabelIndex(decCircle(dec, cond)) });
+      for (let h = 0; h < 24; h += 3) curves.push({ pts: raLine(h * 15, cond), kind: 'grid', frame: 'radec', label: `적경 ${h}h`, labelAt: 30 });
     }
     for (const c of view.circles ?? []) {
       const pts = c.kind === 'dec' ? decCircle(c.deg, cond) : c.kind === 'ra' ? raLine(c.deg, cond) : altCircle(c.deg);
-      curves.push({ pts, color: CIRCLE_COLOR, width: 2.6, label: this.t(c.label), labelAt: bestLabelIndex(pts), labelMoves: true });
+      curves.push({ pts, kind: 'circle', frame: c.kind === 'alt' ? 'altaz' : 'radec', label: this.t(c.label), labelAt: bestLabelIndex(pts), labelMoves: true });
     }
     for (const k of view.paths ?? []) {
       const pts = dailyPath(info(k).v, cond);
-      // 지평선 위는 굵게, 아래는 흐리게: 끊어지는 곳마다 나눈다
+      // 지평선 위와 아래는 굵기가 다르다: 끊어지는 곳마다 나눈다
       let run: Vec3[] = [];
       const flush = (above: boolean) => {
-        if (run.length > 1) curves.push({ pts: run, color: PATH_COLOR, width: above ? 2.4 : 1.6, faint: !above });
+        if (run.length > 1) curves.push({ pts: run, kind: above ? 'path' : 'path-below' });
         run = [];
       };
       pts.forEach((p, i) => {
@@ -902,14 +898,10 @@ export class MissionController {
         markers.push({ hor: meridianStarHor(a.cond, dec), kind: 'probe', label: `시험 별 · 적위 ${fmtSigned(dec, 0)}` });
       }
     }
-    // 노란 별 표시: 단계가 정한 별, 도전 답을 낸 뒤와 결론에서는 고르지 않은 미션 별
-    const namedByMarker: number[] = [];
-    const marked = new Set(view.marks ?? []);
-    if ((st.kind === 'transfer' && r?.transfer.submitted) || st.kind === 'conclude') for (const k of view.targets) if (k !== view.select) marked.add(k);
-    for (const k of marked) {
+    // 보이는 미션 별마다 표시와 이름: 하늘에 있는 별(targets)과 표시로만 보이는 가상 별(marks)
+    for (const k of new Set([...view.targets, ...(view.marks ?? [])])) {
       const t = info(k);
-      markers.push({ hor: t.hor, kind: 'actual', label: this.nameOf(k, view, t) });
-      if (catalogHip(k)) namedByMarker.push(catalogHip(k));
+      markers.push({ hor: t.hor, kind: 'star', label: this.nameOf(k, view, t) });
     }
     if (st.kind === 'verify' && submitted) connector = [meridianPoint(m), info(st.target).hor];
     let task: TaskRecord | null = null;
@@ -933,7 +925,6 @@ export class MissionController {
       hideHips: keys.filter((k) => !view.targets.includes(k)).map(catalogHip).filter(Boolean),
       names,
       starNames: view.starNames,
-      namedByMarker,
       bodies: view.bodies,
       hover: view.hover,
       pointer,

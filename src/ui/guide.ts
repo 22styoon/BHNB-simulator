@@ -33,17 +33,17 @@ export const GUIDES: Record<string, Guide> = {
   },
   celestial: {
     ask: '별이 어디 있는지 어떻게 말할까?',
-    steps: ['천구를 끌어 돌리세요', '별을 눌러 주황 호(방위각)와 빨간 호(고도)를 읽으세요', '[관찰자 하늘]로 바꿔 같은 별을 찾으세요'],
+    steps: ['천구를 끌어 돌리세요', '별을 눌러 주황 한 줄(방위각)과 주황 겹줄(고도)을 읽으세요', '[관찰자 하늘]로 바꿔 같은 별을 찾으세요'],
     at: ['stage', 'stage', null],
   },
   equatorial: {
     ask: '시간이 지나도 바뀌지 않는 별의 주소가 있을까?',
-    steps: ['별을 눌러 하늘색 호(적경)와 연두색 호(적위)를 읽으세요', '[둘 다]를 눌러 방위각·고도와 비교하세요', '아래 탐구 질문에 답하세요'],
+    steps: ['별을 눌러 파란 한 줄(적경)과 파란 겹줄(적위)을 읽으세요', '[둘 다]를 눌러 방위각·고도와 비교하세요', '아래 탐구 질문에 답하세요'],
     at: ['stage', null, 'questions'],
   },
   diurnal: {
     ask: '별은 밤새 어디로 움직일까?',
-    steps: ['별이 어느 쪽으로 도는지 보세요', '[동], [남], [서]를 눌러 다른 하늘과 비교하세요', '위쪽 장소를 눌러 북극점이나 적도로 가세요'],
+    steps: ['별이 어느 쪽으로 도는지 보세요', '[동], [남], [서]를 눌러 다른 하늘과 비교하세요', '시계 옆 장소를 눌러 북극점이나 적도로 가세요'],
     at: ['stage', null, 'site'],
   },
   sun: {
@@ -63,7 +63,7 @@ export const GUIDES: Record<string, Guide> = {
   },
   'B/bench': {
     ask: '렌즈는 어디에 상을 만들까?',
-    steps: ['초록색 물체를 끌어 좌우로 옮기세요', '상이 커지거나 뒤집히는 곳을 찾으세요', '[광학 소자]를 거울이나 오목 렌즈로 바꾸세요'],
+    steps: ['진분홍 물체를 끌어 좌우로 옮기세요', '상이 커지거나 뒤집히는 곳을 찾으세요', '[광학 소자]를 거울이나 오목 렌즈로 바꾸세요'],
     at: ['stage', 'stage', null],
   },
   'B/assembly': {
@@ -73,7 +73,7 @@ export const GUIDES: Record<string, Guide> = {
   },
   'B/build': {
     ask: '망원경은 어떤 순서로 조립할까?',
-    steps: ['부품을 끌어 빛나는 자리에 놓으세요', '빛나는 나사를 눌러 조이세요', '다 되면 [움직이기]에서 균형을 맞추세요'],
+    steps: ['부품을 끌어 진분홍 자리에 놓으세요', '진분홍 나사를 눌러 조이세요', '다 되면 [움직이기]에서 균형을 맞추세요'],
     at: ['stage', 'stage', null],
     records: true,
   },
@@ -97,7 +97,7 @@ export const GUIDES: Record<string, Guide> = {
   },
   'C/expose': {
     ask: '몇 초씩, 몇 장을 찍을까?',
-    steps: ['[한 장의 노출]과 [촬영 장수]를 정하세요', '주황색(포화)이 보이면 노출을 줄이세요', '[촬영하기]를 누르세요'],
+    steps: ['[한 장의 노출]과 [촬영 장수]를 정하세요', '분홍색(포화)이 보이면 노출을 줄이세요', '[촬영하기]를 누르세요'],
     at: [null, 'stage', null],
     // [촬영하기]를 누르면 저절로 보정으로 간다. 줄 끝의 단추는 찍지 않고 넘어간다
     next: '촬영하지 않고 보정으로',
@@ -116,7 +116,7 @@ export const GUIDES: Record<string, Guide> = {
   },
   'C/measure': {
     ask: '사진에서 별의 밝기를 어떻게 잴까?',
-    steps: ['사진 속 별을 눌러 노란 원을 맞추세요', '[측정값 기록]을 누르세요', '노출을 바꿔 다시 찍고 비교하세요'],
+    steps: ['사진 속 별을 눌러 흰 원을 맞추세요', '[측정값 기록]을 누르세요', '노출을 바꿔 다시 찍고 비교하세요'],
     at: ['stage', null, 'panel'],
     records: true,
   },
@@ -253,7 +253,7 @@ const missing = (names: string[]) =>
 
 /** 화면 위의 할 일 줄. 질문은 늘 보이고, 세 단계는 접을 수 있다. 단계를 누르면 그곳을 짚는다 */
 export function setupGuide(bar: HTMLElement, host: GuideHost): { show(screen: string): void; point(i: number): void } {
-  const ask = h('strong', { class: 'guide-ask' });
+  const ask = h('h2', { class: 'guide-ask' });
   const steps = h('ol', { class: 'guide-steps', id: 'guide-steps' });
   const nextButton = h('button', { type: 'button', class: 'plain guide-next-button' }) as HTMLButtonElement;
   const next = h('li', { class: 'guide-next' }, nextButton);
@@ -334,7 +334,10 @@ export function setupGuide(bar: HTMLElement, host: GuideHost): { show(screen: st
         nextButton.textContent = g.next ?? `다음: ${following.label}`;
         nextButton.title = GUIDES[following.id].ask;
       }
-      steps.replaceChildren(...items, next);
+      // '다음'을 키보드로 눌렀으면 초점이 그 자리에 남게, 다음 단추는 그대로 두고 앞의 할 일만 바꾼다
+      for (const li of [...steps.children]) if (li !== next) li.remove();
+      if (!next.parentElement) steps.append(next);
+      next.before(...items);
     },
   };
 }

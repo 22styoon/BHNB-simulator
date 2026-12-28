@@ -1,5 +1,6 @@
 // 움직이기: 극축 맞추기, 두 축으로 겨누기, 균형 맞추기, 초점 맞추기
 import * as THREE from 'three';
+import { EQUATORIAL, INK } from '../views/palette';
 import type { App, Mode, Pin } from './app';
 import { h } from './dom';
 import { altAz, axesToSky, haText, polarError, polarToHorizon, signed, skyToAxes, tubeDirection, type Axes, type Sky } from './kinematics';
@@ -15,15 +16,16 @@ const SITES: Site[] = [
   { name: '부산', lat: 35.2, lon: 129.1 },
   { name: '제주', lat: 33.5, lon: 126.5 },
 ];
+/** 균형 바늘이 끝까지 가는 치우침 (kg·cm) */
+const GAUGE = 40;
 /** 이 안에 들면 균형이 맞은 것으로 본다 (kg·cm). 축의 마찰이 버티는 정도 */
 export const BALANCED = 2;
 /** 초점이 맞는 접안부 위치 (mm): 빛길 = 초점거리 */
 const IN_FOCUS = C.FOCAL - 796;
 /** 이 화면에 들어올 때의 카메라 */
 const LOOK: View = { at: [0.08, 0.89, -0.06], dist: 4.2, yaw: 34, pitch: 12 };
-const POLAR = '#efc27f';
-const DEC = '#90d4cb';
-const OPTIC = '#7fc4ff';
+/** 초점이 맞았을 때 접안 시야에 보이는 별: 자리(%)와 지름(px) */
+const FIELD_STARS = [[50, 48, 7], [30, 66, 3], [70, 30, 4], [62, 72, 2], [36, 30, 2]];
 
 type Free = { axis: 'ra' | 'dec'; speed: number; still: number; moved: boolean };
 
@@ -35,6 +37,8 @@ export class MotionMode implements Mode {
   private slew = 0;
   private readonly rods: { o: THREE.Object3D; name: string; color: string; tip: THREE.Vector3 }[] = [];
   private readonly pole = new THREE.Group();
+  private readonly poleName = h('span', { class: 'axis', style: `--c:${EQUATORIAL}` }, '하늘의 북극');
+  private readonly stars = FIELD_STARS.map(([x, y]) => h('b', { style: `left:${x}%;top:${y}%` }));
   private axes = true;
   private readonly scope: PolarScope;
   /** 극축 망원경으로 보는 날짜(한국 표준시)와 그날 0시부터 센 분 */
@@ -46,18 +50,21 @@ export class MotionMode implements Mode {
 
   constructor(private readonly app: App) {
     const { rig, stage } = app;
-    const rod = (node: string, dir: 'x' | 'z', from: number, to: number, color: string, name: string) => {
-      const o = line(from, to, color, 0.0022);
+    /** name은 to 쪽 끝에 쓴다 */
+    const rod = (node: string, dir: 'x' | 'z', from: number, to: number, color: string, name: string, double = false) => {
+      const o = new THREE.Group();
+      for (const x of double ? [-0.006, 0.006] : [0]) o.add(line(from, to, color, 0.0022).translateX(x));
       if (dir === 'x') o.rotation.y = Math.PI / 2;
       o.visible = false;
       rig.node(node).add(o);
       this.rods.push({ o, name, color, tip: dir === 'x' ? new THREE.Vector3(to, 0, 0) : new THREE.Vector3(0, 0, to) });
     };
-    rod('j_alt', 'z', -0.42, 1.0, POLAR, '극축(적경축)');
-    rod('j_dec', 'z', -0.5, 0.42, DEC, '적위축');
-    rod('p_tube', 'x', 0.42, 0.78, OPTIC, '보는 방향');
-    // 진짜 하늘의 북극 방향 (점선)
-    for (let s = 0.1; s < 1.05; s += 0.05) this.pole.add(line(s, s + 0.024, '#f1f3ed', 0.0016));
+    // 성도와 같은 약속: 파랑은 적도좌표, 한 줄은 적경, 겹줄은 적위
+    rod('j_alt', 'z', 1.0, -0.46, EQUATORIAL, '극축(적경축)');
+    rod('j_dec', 'z', -0.5, 0.42, EQUATORIAL, '적위축', true);
+    rod('p_tube', 'x', 0.42, 0.78, INK, '보는 방향');
+    // 하늘의 북극이 있는 쪽. 극축이 어긋났을 때만 가는 줄로 보인다
+    this.pole.add(line(0.1, 1.2, EQUATORIAL, 0.0011));
     this.pole.visible = false;
     this.pole.position.set(0, (C.HUB_Z + C.PIVOT_H) / 1000, 0);
     stage.scene.add(this.pole);
@@ -93,9 +100,11 @@ export class MotionMode implements Mode {
     const pins: Pin[] = shown ? this.rods.map((r) => ({
       el: h('span', { class: 'axis', style: `--c:${r.color}` }, r.name),
       at: () => r.o.parent!.localToWorld(r.tip.clone()),
+      shift: r.name.startsWith('극축') ? -0.5 : 0, // 줄의 아래 끝이라 삼각대 다리를 가리지 않게 왼쪽에 쓴다
     })) : [];
+    if (shown) pins.push({ el: this.poleName, at: () => this.pole.localToWorld(new THREE.Vector3(0, 0, 1.24)) });
     // 극축 망원경을 보는 동안에는 축 대신 들여다보는 곳을 가리킨다
-    if (peeking && !this.app.narrow) pins.push({ el: h('span', { class: 'axis', style: `--c:${POLAR}` }, '극축 망원경'), at: () => this.eyeEnd().add(new THREE.Vector3(0, -0.05, 0)) });
+    if (peeking && !this.app.narrow) pins.push({ el: h('span', { class: 'axis', style: `--c:${INK}` }, '극축 망원경'), at: () => this.eyeEnd().add(new THREE.Vector3(0, -0.05, 0)) });
     this.app.pins.set(pins);
   }
 
@@ -256,25 +265,23 @@ export class MotionMode implements Mode {
     });
     this.inputs[key] = input;
     this.out[key] = out;
-    return h('div', { class: 'field' }, h('label', { for: `i-${key}` }, label), out, input);
+    return h('div', { class: 'row col' }, h('label', { for: `i-${key}` }, label), out, input);
   }
   private build(): void {
     const { panel } = this.app;
     const say = (id: string, cls = 'say') => (this.out[id] = h('p', { class: cls, 'aria-live': 'polite' }));
     const gauge = (id: string, left: string, right: string) => {
-      this.out[id] = h('i');
-      return h('div', { class: 'gauge', 'aria-hidden': 'true' }, h('span', {}, left), h('div', {}, this.out[id]), h('span', {}, right));
+      this.out[id] = h('i', { class: 'needle' });
+      return h('div', { class: 'gauge', 'aria-hidden': 'true' }, h('span', {}, left),
+        h('div', {}, h('i', { class: 'zone', style: `width:${(100 * BALANCED) / GAUGE}%` }), h('i', { class: 'bar' }), this.out[id]), h('span', {}, right));
     };
     const row = (id: string, name: string) => [h('dt', {}, name), (this.out[id] = h('dd'))];
     const go = (name: string, sky: () => Sky) => h('button', { onclick: () => this.point(sky()) }, name);
     const lat = () => this.app.rig.pose.lat;
     this.out.track = h('button', { id: 'track', 'aria-pressed': 'false', onclick: () => this.track(!this.tracking) }, '별 따라가기');
-    this.out.stars = h('div', { class: 'eye' }, ...[[50, 48, 7], [30, 66, 3], [70, 30, 4], [62, 72, 2], [36, 30, 2]].map(([x, y, s]) =>
-      h('b', { style: `left:${x}%;top:${y}%;width:${s}px;height:${s}px` })));
 
     panel.replaceChildren(
-      h('h2', {}, '움직이기'),
-      h('label', { class: 'check' }, h('input', {
+      h('label', { class: 'lab-check' }, h('input', {
         type: 'checkbox', checked: this.axes,
         onchange: (e: Event) => {
           this.axes = (e.target as HTMLInputElement).checked;
@@ -297,7 +304,7 @@ export class MotionMode implements Mode {
 
       h('section', { id: 's-polar' },
         h('h3', {}, '2. 극축 맞추기'),
-        h('div', { class: 'field' }, h('label', { for: 'site' }, '관측지'), h('select', {
+        h('div', { class: 'row' }, h('label', { for: 'site' }, '관측지'), h('select', {
           id: 'site',
           onchange: (e: Event) => {
             this.site = SITES[(e.target as HTMLSelectElement).selectedIndex];
@@ -308,12 +315,12 @@ export class MotionMode implements Mode {
         this.slider('lat', '극축 고도', C.LAT_MIN, C.LAT_MAX, 0.1),
         this.slider('az', '극축 방위', -C.AZ_MAX, C.AZ_MAX, 0.1),
         say('polar'),
-        h('div', { class: 'actions' }, (this.out.peek = h('button', { id: 'peek', class: 'main', 'aria-pressed': 'false', onclick: () => this.peek(!this.scope.open) }, '극축 망원경 들여다보기'))),
+        h('div', { class: 'actions' }, (this.out.peek = h('button', { id: 'peek', 'aria-pressed': 'false', onclick: () => this.peek(!this.scope.open) }, '극축 망원경 들여다보기'))),
         (this.out.night = h('div', { class: 'night', hidden: true },
-          h('p', { class: 'hint' }, '북극성은 하늘의 북극에서 조금 떨어져 하루에 한 바퀴 돌아요. 눈금이 있는 붉은 원이 그 길이고, 원 위의 작은 노란 동그라미가 이 시각에 북극성이 와야 할 자리예요. 나사를 돌려 북극성을 그 안에 넣으세요.'),
+          h('p', { class: 'hint' }, '북극성은 하늘의 북극에서 조금 떨어져 하루에 한 바퀴 돌아요. 눈금이 있는 흰 원이 그 길이고, 원 위의 작은 분홍 동그라미가 이 시각에 북극성이 와야 할 자리예요. 나사를 돌려 북극성을 그 안에 넣으세요.'),
           h('p', { class: 'hint' }, '극축 망원경의 상은 위아래와 좌우가 뒤집혀 있어요. 그래서 극축을 동쪽으로 돌리면 별은 시야의 서쪽, 곧 오른쪽으로 가요. 단추의 화살표가 별이 움직이는 쪽이에요.'),
           (this.out.bright = h('p', { class: 'hint', hidden: true }, '이 시각에는 하늘이 밝아 실제로는 북극성을 보기 어려워요.')),
-          h('div', { class: 'field' }, h('label', { for: 'day' }, '날짜'), h('input', {
+          h('div', { class: 'row' }, h('label', { for: 'day' }, '날짜'), h('input', {
             id: 'day', type: 'date', value: this.day, min: '2000-01-01', max: '2099-12-31',
             // 연도를 치는 동안에는 '0002년'처럼 범위를 벗어난 값이 잠깐씩 들어온다. 다 칠 때까지 건드리지 않는다
             onchange: (e: Event) => {
@@ -324,14 +331,14 @@ export class MotionMode implements Mode {
             },
             onblur: (e: Event) => ((e.target as HTMLInputElement).value = this.day),
           })),
-          h('div', { class: 'field' }, h('label', { for: 'clock' }, '시각'), (this.out.clock = h('output', { for: 'clock' })), (this.out.clockBar = h('input', {
+          h('div', { class: 'row col' }, h('label', { for: 'clock' }, '시각'), (this.out.clock = h('output', { for: 'clock' })), (this.out.clockBar = h('input', {
             id: 'clock', type: 'range', min: String(18 * 60), max: String(30 * 60), step: '10', value: String(this.minutes),
             oninput: (e: Event) => {
               this.minutes = Number((e.target as HTMLInputElement).value);
               this.update();
             },
           }))),
-          h('label', { class: 'check' }, h('input', {
+          h('label', { class: 'lab-check' }, h('input', {
             type: 'checkbox', checked: this.scope.names,
             onchange: (e: Event) => {
               this.scope.names = (e.target as HTMLInputElement).checked;
@@ -344,20 +351,20 @@ export class MotionMode implements Mode {
         h('h3', {}, '3. 천체 겨누기'),
         this.slider('ra', '적경축', -C.RA_MAX, C.RA_MAX, 0.5),
         this.slider('dec', '적위축', -C.DEC_MAX, C.DEC_MAX, 0.5),
-        h('div', { class: 'chips' },
+        h('div', { class: 'lab-buttons' },
           go('북극', () => ({ ha: 90, decl: 90 })),
           go('천정', () => ({ ha: 0, decl: lat() })),
           go('남쪽 하늘', () => ({ ha: 0, decl: 0 })),
           go('뜨는 별', () => ({ ha: -70, decl: 10 })),
           go('지는 별', () => ({ ha: 70, decl: 10 }))),
-        h('dl', { class: 'read' }, ...row('ha', '시간각'), ...row('decl', '적위'), ...row('alt', '고도'), ...row('dir', '방위')),
+        h('dl', { class: 'readouts read' }, ...row('ha', '시간각'), ...row('decl', '적위'), ...row('alt', '고도'), ...row('dir', '방위')),
         h('div', { class: 'actions' }, this.out.track),
         h('p', { class: 'hint' }, '적경축 하나만 돌려요. 1초에 10분씩 하늘이 흘러요.'),
         say('hit')),
 
       h('section', { id: 's-focus' },
         h('h3', {}, '4. 초점 맞추기'),
-        h('div', { class: 'focus' }, this.out.stars, h('div', {}, this.slider('focus', '접안부가 나온 길이', 0, C.FOCUS_MAX, 0.5), say('sharp')))),
+        h('div', { class: 'focus' }, h('div', { class: 'eye' }, ...this.stars), h('div', {}, this.slider('focus', '접안부가 나온 길이', 0, C.FOCUS_MAX, 0.5), say('sharp')))),
     );
     panel.scrollTop = 0;
   }
@@ -380,8 +387,7 @@ export class MotionMode implements Mode {
 
     const b = rig.balance();
     const needle = (el: HTMLElement, v: number) => {
-      el.style.left = `${50 + 50 * Math.max(-1, Math.min(1, v / 40))}%`;
-      el.classList.toggle('ok', Math.abs(v) < BALANCED);
+      el.style.left = `${50 + 50 * Math.max(-1, Math.min(1, v / GAUGE))}%`;
     };
     needle(out['g-ra'], b.ra);
     needle(out['g-dec'], b.dec);
@@ -409,7 +415,8 @@ export class MotionMode implements Mode {
       else if (err >= ALIGNED && this.aligned) this.app.hush(); // 다시 어긋났으면 맞았다는 알림을 거둔다
       this.aligned = err < ALIGNED;
     }
-    this.pole.visible = this.axes && err >= ALIGNED;
+    this.pole.visible = this.axes && !peeking && err >= ALIGNED;
+    this.poleName.hidden = !this.pole.visible;
     this.pole.rotation.x = Math.PI + (this.site.lat * Math.PI) / 180; // 로컬 z를 북쪽 하늘로
 
     const sky = axesToSky(p);
@@ -426,20 +433,23 @@ export class MotionMode implements Mode {
     out.hit.textContent = Math.min(near.tube, near.cw) < 0
       ? `${near.tube < near.cw ? '경통이' : '추가'} 삼각대나 가대에 닿는 자세예요. 실제라면 여기서 멈춰야 해요.`
       : real.alt < 0 ? '경통이 지평선 아래를 향하고 있어요.' : '';
-    out.hit.classList.toggle('warn', !!out.hit.textContent);
 
     const off = Math.abs(p.focus - IN_FOCUS);
-    out.stars.style.setProperty('--blur', `${Math.min(9, off * 0.45).toFixed(2)}px`);
+    // 초점이 어긋난 별은 고르게 밝은 원판으로 퍼지고, 퍼진 만큼 어두워진다
+    const spread = Math.min(18, off * 0.9);
+    this.stars.forEach((el, i) => {
+      const size = FIELD_STARS[i][2];
+      el.style.width = `${(size + spread).toFixed(2)}px`;
+      el.style.opacity = Math.max(0.12, size / (size + spread)).toFixed(2);
+    });
     out.sharp.textContent = off < 0.6 ? '별이 점으로 또렷해요.' : '별이 퍼져 보여요.';
   }
 }
 
 /** 로컬 z를 따라 뻗은 가는 막대 */
 function line(from: number, to: number, color: string, r: number): THREE.Object3D {
-  const g = new THREE.CylinderGeometry(r, r, to - from, 8).rotateX(Math.PI / 2).translate(0, 0, (from + to) / 2);
-  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9 }));
-  const o = new THREE.Group();
-  o.add(m);
+  const g = new THREE.CylinderGeometry(r, r, Math.abs(to - from), 8).rotateX(Math.PI / 2).translate(0, 0, (from + to) / 2);
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, toneMapped: false }));
   m.raycast = () => {};
-  return o;
+  return m;
 }

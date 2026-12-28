@@ -3,7 +3,7 @@
 // 성도 한 장: 이상화한 계절(태양 황경과 지방 태양시), 실제 날짜·시각과 장소, 위도와 지방항성시 가운데 하나로 조건을 정한다.
 // 네 계절 비교: 같은 위도·같은 지방 태양시에서 태양 황경만 0·90·180·270°로 바꾼 성도 넷을 섞어 A~D로 보인다.
 import {
-  PALETTES, answerKey, chartDocument, drawChart, studentLayers, studentSheet, teacherSheet, type ChartStyle, type SheetOptions,
+  answerKey, chartDocument, drawChart, fitWidth, magScale, studentLayers, studentSheet, teacherSheet, type ChartStyle, type Drawn, type SheetOptions,
 } from '../charts/star-chart';
 import { svgDoc } from '../charts/svg';
 import { BODY_INFO, PARALLAX_STARS, PLANETS, computeSky, type SkySnapshot } from '../engine/ephemeris';
@@ -79,13 +79,17 @@ export function createChartLab(state: AppState, root: HTMLElement): LabPage {
   const ui = labLayout(root, change, click);
   ui.heading('성도 만들기', '같은 별 목록으로 지평 성도와 적도 지도를 그려요.',
     '<ul class="model-badges" aria-label="모형의 가정"><li>별 위치 J2000, 세차 무시</li><li>대기 굴절 무시</li></ul>');
-  ui.stage.innerHTML = `<figure class="chart-one"><figcaption class="chart-cap"><b></b><small></small></figcaption><div class="sc-box" role="img"></div></figure>
-    <div class="chart-four" hidden>${LETTERS.map((l) => `<figure data-letter="${l}"><figcaption><b>${l}</b><span></span></figcaption><div class="sc-box" role="img"></div></figure>`).join('')}</div>
-    <p class="chart-note" aria-live="polite"></p>`;
+  ui.stage.innerHTML = `<div class="chart-plate sheet">
+      <figure class="chart-one"><figcaption class="chart-cap"><b></b><small></small></figcaption><div class="sc-box" role="img"></div></figure>
+      <div class="chart-four" hidden>${LETTERS.map((l) => `<figure data-letter="${l}"><figcaption><b>${l}</b><span></span></figcaption><div class="sc-box" role="img"></div></figure>`).join('')}</div>
+      <div class="chart-foot"><div class="chart-mags" role="img"></div><p class="chart-note" aria-live="polite"></p></div>
+    </div>`;
+  const plate = ui.find('.chart-plate');
   const one = ui.find('.chart-one');
   const oneBox = one.querySelector<HTMLElement>('.sc-box')!;
   const oneCap = one.querySelector<HTMLElement>('.chart-cap')!;
   const four = ui.find('.chart-four');
+  const mags = ui.find('.chart-mags');
   const note = ui.find('.chart-note');
 
   const seg = (name: string, items: [string, string][]) =>
@@ -93,7 +97,7 @@ export function createChartLab(state: AppState, root: HTMLElement): LabPage {
   ui.panel.innerHTML = section('무엇을 만들까',
     seg('보기', [['view-one', '성도 한 장'], ['view-four', '네 계절 비교']])
     + seg('지도', [['kind-horizon', '지평 성도'], ['kind-equatorial', '적도 지도']])
-    + `<div data-show="equatorial">${select('center', '지도 가운데', s.center, { fixed: '적경 12h (0h에서 자름)', meridian: '자오선 (지방항성시)' })}</div>
+    + `<div data-show="center">${select('center', '지도 가운데', s.center, { fixed: '적경 12h (0h에서 자름)', meridian: '자오선 (지방항성시)' })}</div>
       <p class="hint kind-note"></p>`)
     + `<section data-show="one"><h3>관측 조건</h3>`
     + seg('조건', (Object.keys(MODE_LABEL) as ChartLabState['mode'][]).map((m) => ['mode-' + m, MODE_LABEL[m]]))
@@ -188,7 +192,7 @@ export function createChartLab(state: AppState, root: HTMLElement): LabPage {
     }
     const p = place(), d = localDate(s.time, p.tz), alt = sunAlt(c)!;
     return {
-      title: `${p.name} · ${d.y}년 ${d.mo}월 ${d.d}일 ${pad(d.h)}:${pad(d.mi)} (UTC${p.tz >= 0 ? '+' : '−'}${Math.abs(p.tz)})`,
+      title: `${p.name} · ${d.y}년 ${d.mo}월 ${d.d}일 · ${pad(d.h)}:${pad(d.mi)} (UTC${p.tz >= 0 ? '+' : '−'}${Math.abs(p.tz)})`,
       notes: [
         `지방항성시 ${fmtHours(c.lstDeg)} · 태양 고도 ${signed(alt)}° (${twilight(alt)})`,
         `${kind} · 실제 천문력(astronomy-engine), 별 J2000 · 세차·대기 굴절 무시`,
@@ -202,69 +206,51 @@ export function createChartLab(state: AppState, root: HTMLElement): LabPage {
 
   // ---------- 그리기 ----------
 
-  const narrow = matchMedia('(max-width: 1019px)');
-  /** 네 계절 그림 사이 간격과 글자 줄 높이 [px] (models.css와 같게) */
-  const GAP_X = 16, GAP_Y = 8, CAP = 30;
-  /** 그림의 가로 : 세로 (적도 지도는 글자 배율에 따라 조금 달라진다) */
-  const aspect = () => (s.kind === 'horizon' ? 1 : 1.65);
-  /** 화면에 그려지는 폭에 맞춘 글자 배율: 기본 글자가 화면에서 약 13 px이 되게 (저장하는 파일은 배율 1) */
-  const fontFor = (px: number) => (px > 0 ? Math.round(Math.min(2.6, Math.max(1, 13_000 / (25 * px))) * 10) / 10 : 1);
-  /** 네 계절: 2×2와 1×4 가운데 그림이 더 크게 들어가는 배치 */
-  function fourLayout(): { cols: number; px: number } {
-    const W = four.clientWidth, H = four.clientHeight, a = aspect();
-    if (narrow.matches || !H) return { cols: 2, px: Math.max(0, (W - GAP_X) / 2) };
-    const fit = (cols: number) => {
-      const rows = 4 / cols;
-      return Math.floor(Math.min((W - GAP_X * (cols - 1)) / cols, ((H - GAP_Y * (rows - 1)) / rows - CAP) * a));
-    };
-    return fit(4) > fit(2) ? { cols: 4, px: fit(4) } : { cols: 2, px: fit(2) };
-  }
+  /** 화면의 기본 글자 크기 [px] (style.css의 --t5) */
+  const FONT = 13;
+  /** 저장하는 파일과 달리 바탕을 칠하지 않아 화면의 종이가 그대로 비친다 */
+  const show = (box: HTMLElement, d: Drawn) => { box.innerHTML = svgDoc({ width: d.width, height: d.height, body: [d.body] }); };
 
   let drawnKey = '';
   let sinceDraw = 0;
   /** 그림이 바뀌었을 때만 다시 만든다 */
   function draw(force = false) {
     if (root.hidden) return;
-    let fontScale = 1, cols = 2, px = 0;
     const c = conditions();
     const cap = caption(c);
-    if (s.view === 'one') {
-      // 조건 글을 먼저 써서 그 높이를 뺀 자리에 그림을 맞춘다
+    const single = s.view === 'one';
+    plate.dataset.view = s.view;
+    plate.dataset.kind = s.kind;
+    plate.dataset.style = s.style;
+    if (single) {
       oneCap.hidden = !s.caption;
-      oneCap.querySelector('b')!.textContent = cap.title;
+      oneCap.querySelector('b')!.innerHTML = cap.title.split(' · ').map((t) => `<span>${t}</span>`).join(' <i>·</i> ');
       oneCap.querySelector('small')!.textContent = kindText();
-      if (narrow.matches) {
-        px = one.clientWidth;
-        oneBox.style.width = oneBox.style.height = '';
-      } else {
-        const H = one.clientHeight - (s.caption ? oneCap.offsetHeight + 6 : 0);
-        px = Math.max(0, Math.floor(Math.min(one.clientWidth, H * aspect())));
-        oneBox.style.width = `${px}px`;
-        oneBox.style.height = `${Math.floor(px / aspect())}px`;
-      }
-    } else ({ cols, px } = fourLayout());
-    fontScale = fontFor(px);
-    const key = JSON.stringify([s.view, s.kind, s.mode, s.latDeg, s.sunLonDeg, s.hoursFromMidnight, s.lstHours, s.place, s.time, s.magLimit, s.layers, s.center, s.style, s.caption, s.seed, s.answers, fontScale, cols, px]);
+    }
+    const boxes = single ? [oneBox] : LETTERS.map((l) => four.querySelector<HTMLElement>(`[data-letter="${l}"] .sc-box`)!);
+    const W = boxes[0].clientWidth, H = boxes[0].clientHeight;
+    const key = JSON.stringify([s.view, s.kind, s.mode, s.latDeg, s.sunLonDeg, s.hoursFromMidnight, s.lstHours, s.place, s.time, s.magLimit, s.layers, s.center, s.style, s.seed, s.answers, W, H]);
     if (!force && key === drawnKey) return;
     drawnKey = key;
     sinceDraw = 0;
-    if (s.view === 'one') {
-      oneBox.innerHTML = chartDocument(chartScene(c, options(c)), { style: s.style, size: 1000, fontScale });
+    // 칸에 꽉 차게. 작은 그림에서는 별도 작게, 온 하늘의 별을 담는 적도 지도에서는 더 작게 그린다
+    const size = Math.max(120, Math.floor(fitWidth(s.kind, W, H, FONT, single)));
+    const look = { style: s.style, size, font: FONT, dot: Math.min(1, 0.3 + size / (s.kind === 'horizon' ? 850 : 1400)), note: single };
+    show(mags, magScale(s.magLimit, look));
+    mags.setAttribute('aria-label', `별의 밝기: 점이 클수록 밝은 별. 0등급부터 ${Math.floor(s.magLimit)}등급까지`);
+    if (single) {
+      show(oneBox, drawChart(chartScene(c, options(c)), look));
       oneBox.setAttribute('aria-label', `${KIND_LABEL[s.kind]}: ${cap.title}`);
-    } else {
-      four.style.gridTemplateColumns = narrow.matches ? '' : `repeat(${cols}, ${px}px)`;
-      const set = seasonSet(s.latDeg, s.hoursFromMidnight, s.seed);
-      const P = PALETTES[s.style];
-      for (const ch of set) {
-        const fig = four.querySelector<HTMLElement>(`[data-letter="${ch.letter}"]`)!;
-        const box = fig.querySelector<HTMLElement>('.sc-box')!;
-        // 정답을 보이기 전에는 태양을 그리지 않는다 (태양의 자리가 곧 계절)
-        const drawn = drawChart(chartScene(ch.cond, { kind: s.kind, magLimit: s.magLimit, layers: { ...s.layers, sun: s.answers && s.layers.sun, bodies: false } }), { style: s.style, size: 1000, fontScale });
-        box.innerHTML = svgDoc({ width: drawn.width, height: drawn.height, background: P.bg, body: [drawn.body] });
-        box.setAttribute('aria-label', `성도 ${ch.letter}${s.answers ? `: ${ch.season.ko} 무렵` : ''}`);
-        fig.querySelector('figcaption span')!.textContent = s.answers ? `${ch.season.ko} 무렵 · 자오선 ${hh(ch.meridianRaDeg)}` : '';
-      }
+      return;
     }
+    seasonSet(s.latDeg, s.hoursFromMidnight, s.seed).forEach((ch, i) => {
+      const scene = chartScene(ch.cond, { kind: s.kind, magLimit: s.magLimit, layers: { ...s.layers, sun: s.answers && s.layers.sun, bodies: false } });
+      // 정답을 보이기 전에는 태양(그 자리가 곧 계절)도, 답처럼 읽힐 '춘분점'도 그리지 않는다
+      if (!s.answers) scene.equinox = null;
+      show(boxes[i], drawChart(scene, look));
+      boxes[i].setAttribute('aria-label', `성도 ${ch.letter}${s.answers ? `: ${ch.season.ko} 무렵` : ''}`);
+      boxes[i].parentElement!.querySelector('figcaption span')!.innerHTML = s.answers ? `${ch.season.ko} 무렵 <i>·</i> 자오선 ${hh(ch.meridianRaDeg)}` : '';
+    });
   }
   new ResizeObserver(() => draw()).observe(ui.stage);
 
@@ -424,6 +410,7 @@ export function createChartLab(state: AppState, root: HTMLElement): LabPage {
     on('style-dark', s.style === 'dark');
     // 보기·지도·조건에 따라 보이는 칸
     const tags = new Set<string>([s.view, s.kind, ...(s.view === 'one' ? [s.mode] : ['season'])]);
+    if (s.view === 'one' && s.kind === 'equatorial') tags.add('center'); // 네 계절 비교는 늘 적경 12h가 가운데
     for (const el of root.querySelectorAll<HTMLElement>('[data-show]')) el.hidden = !el.dataset.show!.split(' ').some((t) => tags.has(t));
     const value = (key: string, v: string) => {
       const el = root.querySelector<HTMLInputElement | HTMLSelectElement>(`[data-key="${key}"]`);
@@ -474,7 +461,7 @@ export function createChartLab(state: AppState, root: HTMLElement): LabPage {
       items.push(['태양 적경·적위', `${fmtHours(sun.raDeg)} · ${signed(sun.decDeg)}°`]);
     }
     if (alt !== null) items.push(['태양 고도', `${signed(alt)}° (${twilight(alt)})`]);
-    items.push([s.kind === 'horizon' ? '지평선 위의 별' : '그린 별', s.kind === 'horizon' ? `${n.up} / ${n.all}개` : `${n.all}개 (지평선 위 ${n.up})`]);
+    items.push([s.kind === 'horizon' ? '지평선 위의 별' : '그린 별', s.kind === 'horizon' ? `${n.up} / ${n.all}개` : `${n.all}개 (지평선&nbsp;위&nbsp;${n.up})`]);
     ui.stats.innerHTML = metrics(items);
     note.textContent = alt !== null && alt > -6 ? '태양이 지평선 가까이나 위에 있어 실제로는 하늘이 밝아 별이 잘 보이지 않아요.' : '';
   }
@@ -567,7 +554,8 @@ export function createChartLab(state: AppState, root: HTMLElement): LabPage {
     } else if (action === 'save-png') {
       const name = `chart01-${stamp()}`;
       const { svg, w, h } = chartSvg();
-      const canvas = await svgCanvas(svg, w, h, 2.4);
+      const css = await fontCss();
+      const canvas = await svgCanvas(svg.replace(/^<svg[^>]*>/, (tag) => `${tag}<style>${css}</style>`), w, h, 2.4);
       const blob = canvas && await canvasPng(canvas, exportMeta());
       ok = !!blob && downloadBlob(name + '.png', blob);
       out.textContent = ok ? `${name}.png를 저장했어요 (${canvas!.width}×${canvas!.height} 화소, 설정 정보 포함).` : 'PNG를 만들지 못했어요.';
@@ -653,6 +641,29 @@ export function createChartLab(state: AppState, root: HTMLElement): LabPage {
       if (sinceDraw >= FRAME) sync();
     },
   };
+}
+
+/**
+ * 앱의 글꼴을 담은 @font-face. SVG를 그림으로 불러와 PNG로 만들 때는 페이지의 글꼴을 쓰지 못하므로 함께 넣는다.
+ * 글꼴을 읽지 못하면 빈 글이고, 그때는 컴퓨터에 있는 글꼴로 그려진다.
+ */
+async function fontCss(): Promise<string> {
+  try {
+    const faces = [...document.styleSheets].flatMap((sheet) => [...sheet.cssRules].filter((r) => r instanceof CSSFontFaceRule)
+      .map((r) => ({ style: r.style, url: new URL(/url\("?([^")]+)/.exec(r.style.getPropertyValue('src'))![1], sheet.href ?? location.href).href })));
+    return (await Promise.all(faces.map(async ({ style, url }) => {
+      const blob = await (await fetch(url)).blob();
+      const data = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+      return `@font-face{font-family:"BHNB Sans";font-weight:${style.getPropertyValue('font-weight')};src:url(${data})}`;
+    }))).join('');
+  } catch {
+    return '';
+  }
 }
 
 function questions(): string {

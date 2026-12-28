@@ -12,9 +12,10 @@ import type { Vec3 } from '../engine/coords';
 import starfield from '../data/mount-starfield.json';
 import { copyText, downloadFile } from '../education/record';
 import { defaultMountLab, type AppState, type MountLabState } from '../state';
-import { canvasPng, downloadBlob, pageBase, sceneUrl, stamp, svgWithMeta, type ExportMeta } from '../ui/export';
+import { canvasPng, downloadBlob, neatline, pageBase, paperSheet, sceneUrl, sheetFont, stamp, svgWithMeta, type ExportMeta } from '../ui/export';
 import { fitCanvas } from '../views/day-views';
 import { drawMountDiagram } from '../views/mount-diagram';
+import { INK, MUTED, ON_PHOTO, PAPER_BG, haloText } from '../views/palette';
 import { button, labLayout, metrics, range, section, select } from './lab-ui';
 import type { LabPage } from './types';
 
@@ -49,27 +50,29 @@ export function createMountLab(state: AppState, root: HTMLElement): LabPage {
   ui.heading(
     '적도의·경위대식과 시야 회전',
     '같은 별을 같은 카메라로 따라가며 찍어요. 적도의식은 하늘과 함께 돌고, 경위대식은 위아래·좌우로만 움직여요.',
-    `<ul class="model-badges" aria-label="모형의 가정">
-      <li>모의 별밭, 실제 하늘 아님</li><li>대기 굴절·추적 오차 무시</li><li>센서 ${W}×${H} 화소</li>
-    </ul>`,
+    '',
   );
   ui.stage.classList.add('mount-stage');
   const cam = (kind: MountKind) => `<figure class="mount-cam" data-kind="${kind}">
       <figcaption><b>${KIND_LABEL[kind]}</b><span class="cam-badge"></span></figcaption>
-      <div class="cam-frame"><canvas role="img" aria-label="${KIND_LABEL[kind]} 카메라 영상 (모의 별밭)"></canvas>
+      <div class="cam-frame sheet"><canvas role="img" aria-label="${KIND_LABEL[kind]} 카메라 영상 (모의 별밭)"></canvas>
         <span class="cam-capped" hidden>표본 수 상한: 궤적이 조금 끊겨 보일 수 있어요</span>
         <div class="cam-msg" hidden><p></p><button data-action="ref-now" class="cam-fix" hidden>지금 다시 맞추기</button></div></div>
     </figure>`;
   const principle = (kind: MountKind) => `<figure class="mount-cam" data-diagram="${kind}">
       <figcaption><b>${KIND_LABEL[kind]} 원리</b><span>${kind === 'eq' ? '극축은 하늘의 회전축과 나란해요' : '수직축과 수평축으로 움직여요'}</span></figcaption>
-      <div class="cam-frame"><canvas role="img" aria-label="${KIND_LABEL[kind]}의 회전축, 광축, 센서 위쪽 방향 모식도"></canvas></div>
+      <div class="cam-frame sheet"><canvas role="img" aria-label="${KIND_LABEL[kind]}의 회전축, 광축, 센서 위쪽 방향 모식도"></canvas></div>
     </figure>`;
   ui.stage.innerHTML = `<div class="mount-cams">${cam('eq')}${cam('altaz')}</div>
-    <p class="mount-note" aria-live="polite"></p>
+    <div class="mount-margin">
+      <ul class="model-badges" aria-label="모형의 가정"><li>모의 별밭, 실제 하늘 아님</li><li>대기 굴절·추적 오차 무시</li><li>센서 ${W}×${H} 화소</li></ul>
+      <p class="mount-note" aria-live="polite"></p>
+    </div>
     <figure class="mount-chart"><div class="chart-box"></div></figure>`;
   // 원리 그림은 선택 사항이라 수치 줄 아래에 둔다 (켜도 카메라·그래프·수치 배치가 그대로)
   ui.stats.insertAdjacentHTML('afterend', `<section class="mount-principle" hidden aria-label="가대 원리 그림">
-      <div class="mount-cams">${principle('eq')}${principle('altaz')}</div></section>`);
+      <div class="mount-cams">${principle('eq')}${principle('altaz')}</div>
+      <p>모식도예요. 크기 비율은 없고, 동남동 위에서 본 방향만 맞아요.</p></section>`);
   ui.panel.innerHTML = section('먼저 예측해 보세요',
     `<ol class="day-predict">
       <li>두 가대 모두 가운데 별은 계속 가운데에 있어요. 둘레의 별은 어떻게 보일까요?</li>
@@ -331,7 +334,8 @@ export function createMountLab(state: AppState, root: HTMLElement): LabPage {
   }
 
   /** 점 퍼짐(가우스, σ ≈ 1.1화소)과 밝기 곡선 */
-  function develop(gain: number) {
+  function develop() {
+    const gain = 450 * Math.min(10, Math.max(1, s.exposureSec / 60)); // 노출이 길수록 밝게
     const k = [0.0108, 0.0817, 0.2405, 0.3340, 0.2405, 0.0817, 0.0108];
     for (let y = 0; y < H; y++) {
       const row = y * W;
@@ -354,47 +358,42 @@ export function createMountLab(state: AppState, root: HTMLElement): LabPage {
         }
         const b = 1 - Math.exp(-gain * v);
         const o = (y * W + x) * 4;
-        d[o] = 5 + 230 * b;
-        d[o + 1] = 11 + 231 * b;
-        d[o + 2] = 20 + 235 * b;
+        d[o] = d[o + 1] = d[o + 2] = 12 + 238 * b;
         d[o + 3] = 255;
       }
     }
     offCtx.putImageData(image, 0, 0);
   }
 
-  function overlay(ctx: CanvasRenderingContext2D, w: number, h: number, kind: MountKind, p: MountParams, ok: boolean) {
+  /** 사진 위의 표시: 센서 위쪽, 격자, 십자선, 기준 별, 하늘의 북·동 */
+  function overlay(ctx: CanvasRenderingContext2D, w: number, h: number, kind: MountKind, p: MountParams) {
     const k = w / W;
-    ctx.lineWidth = 1;
-    ctx.strokeStyle = 'rgba(171,192,205,.55)';
-    ctx.strokeRect(0.5, 0.5, w - 1, h - 1);
-    ctx.font = "11px 'Segoe UI', Pretendard, 'Noto Sans KR', 'Malgun Gothic', sans-serif";
-    ctx.fillStyle = 'rgba(171,192,205,.85)';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'top';
-    ctx.fillText('▲ 센서 위쪽', w / 2, 5);
-    if (s.showGrid) {
-      ctx.strokeStyle = 'rgba(144,212,203,.35)';
-      ctx.setLineDash([4, 4]);
+    const name = (text: string, x: number, y: number) => {
+      ctx.fillStyle = ON_PHOTO.ink;
+      haloText(ctx, text, x, y, ON_PHOTO.halo);
+    };
+    const segments = (color: string, width: number, ...list: [number, number, number, number][]) => {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
       ctx.beginPath();
-      for (let i = 1; i < 4; i++) {
-        ctx.moveTo((w * i) / 4, 0); ctx.lineTo((w * i) / 4, h);
-        ctx.moveTo(0, (h * i) / 4); ctx.lineTo(w, (h * i) / 4);
+      for (const [x0, y0, x1, y1] of list) {
+        ctx.moveTo(x0, y0);
+        ctx.lineTo(x1, y1);
       }
       ctx.stroke();
-      ctx.setLineDash([]);
+    };
+    if (s.showGrid) {
+      segments(ON_PHOTO.faint, 1, ...[1, 2, 3].flatMap((i): [number, number, number, number][] => [[(w * i) / 4, 0, (w * i) / 4, h], [0, (h * i) / 4, w, (h * i) / 4]]));
     }
     if (s.showCross) {
-      ctx.strokeStyle = 'rgba(239,194,127,.9)';
-      ctx.beginPath();
-      const c = [w / 2, h / 2], a = 6, b = 18;
-      ctx.moveTo(c[0] - b, c[1]); ctx.lineTo(c[0] - a, c[1]);
-      ctx.moveTo(c[0] + a, c[1]); ctx.lineTo(c[0] + b, c[1]);
-      ctx.moveTo(c[0], c[1] - b); ctx.lineTo(c[0], c[1] - a);
-      ctx.moveTo(c[0], c[1] + a); ctx.lineTo(c[0], c[1] + b);
-      ctx.stroke();
+      const x = w / 2, y = h / 2, a = 7, b = 19;
+      segments(ON_PHOTO.ink, 1, [x - b, y, x - a, y], [x + a, y, x + b, y], [x, y - b, x, y - a], [x, y + a, x, y + b]);
     }
-    if (!ok || !s.showAxes) return;
+    ctx.font = sheetFont(13);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    name('▲ 센서 위쪽', w / 2, 15);
+    if (!s.showAxes) return;
     const m0 = mountState(p, s.t);
     const refPsi = mountState(p, s.refT).psi ?? 0;
     const rotAt = (t: number) => {
@@ -408,66 +407,51 @@ export function createMountLab(state: AppState, root: HTMLElement): LabPage {
     // 기준 별 이름표 (노출 시작 위치)
     const pos = projectStars(eqVecs.slice(0, 3), p, m0.haDeg, f0, sensor());
     ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = 'rgba(144,212,203,.95)';
-    ['', '기준 1', '기준 2'].forEach((name, i) => {
+    for (const i of [1, 2]) {
       const q = pos[i];
-      if (name && q) ctx.fillText(name, q[0] * k + 9, q[1] * k - 9);
-    });
-    // 하늘의 북·동 (노출 시작은 실선, 끝은 점선)
-    const ox = 40, oy = h - 40, L = 26;
-    const compass = (n: [number, number], e: [number, number], alpha: number, dash: boolean) => {
-      ctx.setLineDash(dash ? [3, 3] : []);
-      ctx.lineWidth = dash ? 1.2 : 2;
-      for (const [v, name, color] of [[n, 'N', `rgba(144,212,203,${alpha})`], [e, 'E', `rgba(239,194,127,${alpha})`]] as const) {
-        ctx.strokeStyle = color;
-        ctx.beginPath();
-        ctx.moveTo(ox, oy);
-        ctx.lineTo(ox + v[0] * L, oy + v[1] * L);
-        ctx.stroke();
-        if (!dash) {
-          ctx.fillStyle = color;
-          ctx.textAlign = 'center';
-          ctx.fillText(name, ox + v[0] * (L + 9), oy + v[1] * (L + 9));
-        }
+      if (!q || q[0] < 0 || q[0] > W || q[1] < 0 || q[1] > H) continue;
+      // 별의 오른쪽 위부터 차례로, 테두리와 위쪽 가운데 글에 걸리지 않는 자리에 쓴다
+      const spots = [[9, -9], [9, 11], [-47, -9], [-47, 11]].map(([dx, dy]) => [q[0] * k + dx, q[1] * k + dy]);
+      const [x, y] = spots.find(([x, y]) => x > 4 && x + 38 < w && y > 10 && y < h - 10 && !(y < 30 && Math.abs(x + 19 - w / 2) < 66)) ?? spots[1];
+      name(`기준 ${i}`, x, y);
+    }
+    // 하늘의 북·동 (노출을 시작할 때는 굵은 선, 끝날 때는 가는 선)
+    const ox = 50, oy = h - 50, L = 27;
+    ctx.textAlign = 'center';
+    const compass = (axes: { north: [number, number]; east: [number, number] }, start: boolean) => {
+      for (const [v, letter] of [[axes.north, 'N'], [axes.east, 'E']] as const) {
+        segments(start ? ON_PHOTO.ink : ON_PHOTO.muted, start ? 2.2 : 1, [ox, oy, ox + v[0] * L, oy + v[1] * L]);
+        if (start) name(letter, ox + v[0] * (L + 10), oy + v[1] * (L + 10));
       }
-      ctx.setLineDash([]);
     };
-    const a0 = skyAxesOnSensor(f0, m0);
     if (s.exposureSec > 0 && kind === 'altaz' && !s.derotator) {
       const t1 = s.t + s.exposureSec, m1 = mountState(p, t1), r1 = rotAt(t1);
-      if (r1 !== null) {
-        const a1 = skyAxesOnSensor(cameraBasis(kind, m1, refPsi, r1, false), m1);
-        compass(a1.north, a1.east, 0.6, true);
-      }
+      if (r1 !== null) compass(skyAxesOnSensor(cameraBasis(kind, m1, refPsi, r1, false), m1), false);
     }
-    compass(a0.north, a0.east, 1, false);
+    compass(skyAxesOnSensor(f0, m0), true);
   }
 
   const badgeText = (kind: MountKind) => (kind === 'eq' ? '하늘과 함께 돌아요'
     : s.derotator ? '디로테이터가 회전을 상쇄해요' : '센서 위쪽이 천정을 향해요');
 
-  /** 한 카메라 영상을 ctx의 (0,0)–(w,h)에 그린다 (화면과 내보내기가 같이 씀) */
-  function paintCamera(ctx: CanvasRenderingContext2D, w: number, h: number, kind: MountKind, p: MountParams, gain: number, cap: number) {
+  /** 한 카메라 영상을 ctx의 (0,0)–(w,h)에 그린다 (화면과 내보내기가 같이 씀). 찍을 수 없으면 빈 종이로 둔다 */
+  function paintCamera(ctx: CanvasRenderingContext2D, w: number, h: number, kind: MountKind, p: MountParams, cap: number) {
     const r = expose(kind, p, cap);
     if (r.ok) {
-      develop(gain);
+      develop();
       ctx.imageSmoothingEnabled = true;
       ctx.drawImage(off, 0, 0, w, h);
-    } else {
-      ctx.fillStyle = '#050b14';
-      ctx.fillRect(0, 0, w, h);
+      overlay(ctx, w, h, kind, p);
     }
-    overlay(ctx, w, h, kind, p, r.ok);
     return r;
   }
 
-  function drawCamera(kind: MountKind, p: MountParams, gain: number, cap: number) {
+  function drawCamera(kind: MountKind, p: MountParams, cap: number) {
     const canvas = canvases[kind];
     const fig = canvas.closest('figure')!;
     const msg = fig.querySelector<HTMLElement>('.cam-msg')!;
     const { ctx, w, h } = fitCanvas(canvas);
-    const r = paintCamera(ctx, w, h, kind, p, gain, cap);
+    const r = paintCamera(ctx, w, h, kind, p, cap);
     msg.hidden = r.ok;
     if (!r.ok) {
       msg.querySelector('p')!.textContent = r.msg;
@@ -545,48 +529,32 @@ export function createMountLab(state: AppState, root: HTMLElement): LabPage {
 
   function exportCanvas(): HTMLCanvasElement {
     const S = 2, M = 24, HEAD = 58, CAP = 26, FOOT = 30, GAP = 24;
-    const LW = M * 2 + W * 2 + GAP, LH = M + HEAD + CAP + H + FOOT;
-    const c = document.createElement('canvas');
-    c.width = LW * S;
-    c.height = LH * S;
-    const ctx = c.getContext('2d')!;
-    ctx.setTransform(S, 0, 0, S, 0, 0);
-    ctx.fillStyle = '#06121f';
-    ctx.fillRect(0, 0, LW, LH);
-    const font = (px: number, bold = false) => `${bold ? '600 ' : ''}${px}px 'Segoe UI', Pretendard, 'Noto Sans KR', 'Malgun Gothic', sans-serif`;
-    ctx.textBaseline = 'top';
-    ctx.textAlign = 'left';
-    ctx.font = font(19, true);
-    ctx.fillStyle = '#eef3fc';
-    ctx.fillText('적도의식·경위대식 카메라와 시야 회전 (모의)', M, M);
-    ctx.font = font(13);
-    ctx.fillStyle = '#abc0cd';
-    ctx.fillText(`위도 ${s.latDeg}° · 적위 ${s.decDeg}° · 처음 시간각 ${s.h0Hours} h · 경과 ${fmtHM(s.t)} (기준 ${fmtHM(s.refT)}) · 노출 ${EXPOSURES[s.exposureSec] ?? s.exposureSec + '초'} · 가로 시야 ${s.fovDeg}° · 디로테이터 ${s.derotator ? '켬' : '끔'}`, M, M + 30);
+    const { canvas, ctx } = paperSheet({
+      width: M * 2 + W * 2 + GAP, height: M + HEAD + CAP + H + FOOT, scale: S, margin: M,
+      title: '적도의식·경위대식 카메라와 시야 회전 (모의)',
+      note: `위도 ${s.latDeg}° · 적위 ${s.decDeg}° · 처음 시간각 ${s.h0Hours} h · 경과 ${fmtHM(s.t)} (기준 ${fmtHM(s.refT)}) · 노출 ${EXPOSURES[s.exposureSec] ?? s.exposureSec + '초'} · 가로 시야 ${s.fovDeg}° · 디로테이터 ${s.derotator ? '켬' : '끔'}`,
+      source: `모의 별밭(씨앗 ${starfield.seed}) · 실제 하늘 아님 · 대기 굴절·추적 오차 무시 · ${MOUNT_MODEL_VERSION} · BHNB-simulator · ${new Date().toLocaleDateString('ko-KR')}`,
+    });
     const p = params();
-    const gain = 450 * Math.min(10, Math.max(1, s.exposureSec / 60));
     (['eq', 'altaz'] as const).forEach((kind, i) => {
       const x = M + i * (W + GAP), y = M + HEAD;
       ctx.textBaseline = 'top';
       ctx.textAlign = 'left';
-      ctx.font = font(14, true);
-      ctx.fillStyle = '#eef3fc';
+      ctx.font = sheetFont(13, true);
+      ctx.fillStyle = INK;
       ctx.fillText(KIND_LABEL[kind], x, y + 2);
-      ctx.textAlign = 'right';
-      ctx.font = font(13);
-      ctx.fillStyle = '#90d4cb';
-      ctx.fillText(badgeText(kind), x + W, y + 3);
+      const w = ctx.measureText(KIND_LABEL[kind]).width;
+      ctx.font = sheetFont(13);
+      ctx.fillStyle = MUTED;
+      ctx.fillText(badgeText(kind), x + w + 12, y + 2);
       ctx.save();
       ctx.translate(x, y + CAP);
-      const r = paintCamera(ctx, W, H, kind, p, gain, 12000);
-      if (!r.ok) wrapText(ctx, r.msg, W / 2, H / 2, W - 60, 22, '#efc27f', font(15));
+      const r = paintCamera(ctx, W, H, kind, p, 12000);
+      if (!r.ok) wrapText(ctx, r.msg, W / 2, H / 2, W - 60, 24, INK, sheetFont(15, true));
       ctx.restore();
+      neatline(ctx, x, y + CAP, W, H);
     });
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'bottom';
-    ctx.font = font(11);
-    ctx.fillStyle = '#abc0cd';
-    ctx.fillText(`모의 별밭(씨앗 ${starfield.seed}) · 실제 하늘 아님 · 대기 굴절·추적 오차 무시 · ${MOUNT_MODEL_VERSION} · BHNB-simulator · ${new Date().toLocaleDateString('ko-KR')}`, M, LH - 9);
-    return c;
+    return canvas;
   }
 
   async function save(action: string) {
@@ -598,9 +566,9 @@ export function createMountLab(state: AppState, root: HTMLElement): LabPage {
       ok = !!blob && downloadBlob(name + '.png', blob);
       out.textContent = ok ? `${name}.png를 저장했어요 (${W * 2}×${H * 2} 화소 카메라 두 대, 설정 정보 포함).` : 'PNG를 만들지 못했어요.';
     } else if (action === 'save-svg') {
-      const c = mountChartSvg(params(), { width: 900, height: 240, title: '0~12시간 동안 대상의 고도와 시차각' });
+      const c = mountChartSvg(params(), { width: 900, height: 260, title: '0~12시간 동안 대상의 고도와 시차각' });
       const svg = c.svg.replace('<g class="mount-cursor"/>', `<g class="mount-cursor">${mountCursorSvg(c.scale, s.t, s.exposureSec, s.refT)}</g>`);
-      ok = downloadFile(name + '.svg', svgWithMeta(svg, exportMeta(), '#06121f'), 'image/svg+xml');
+      ok = downloadFile(name + '.svg', svgWithMeta(svg, exportMeta(), PAPER_BG), 'image/svg+xml');
       out.textContent = ok ? `${name}.svg를 저장했어요 (벡터 그래프, 설정 정보 포함).` : 'SVG를 저장하지 못했어요.';
     } else if (action === 'save-json') {
       ok = downloadFile(name + '.json', JSON.stringify(exportMeta(), null, 2), 'application/json');
@@ -622,23 +590,12 @@ export function createMountLab(state: AppState, root: HTMLElement): LabPage {
     }
     const p = params();
     const cap = s.playing ? 600 : 12000; // 멈췄을 때는 천정 근처 30분 노출(약 9 500개)도 0.5화소 조건을 지킨다
-    const gain = 450 * Math.min(10, Math.max(1, s.exposureSec / 60));
-    drawCamera('eq', p, gain, cap);
-    drawCamera('altaz', p, gain, cap);
-
-    // 그래프는 화면 크기 그대로(1:1) 그린다. 큰 화면에서는 카메라·그래프·수치가 한 화면에 들어가도록 높이를 줄인다.
-    const width = Math.max(320, Math.min(900, chartBox.clientWidth || 900));
-    const height = innerWidth < 1020 ? 200 : Math.max(150, Math.min(220, innerHeight - 740));
-    const key = `${s.latDeg}|${s.decDeg}|${s.h0Hours}|${width}|${height}`;
-    if (!chart || chart.key !== key) {
-      const c = mountChartSvg(p, { width, height, title: '0~12시간 동안 대상의 고도와 시차각' });
-      chartBox.innerHTML = c.svg;
-      chart = { key, scale: c.scale };
-    }
-    chartBox.querySelector('.mount-cursor')!.innerHTML = mountCursorSvg(chart.scale, s.t, s.exposureSec, s.refT);
+    // 원리 그림이 나타나면 넘기는 막대가 생겨 폭이 줄 수 있으므로, 크기를 재기 전에 켜고 끈다
+    diagramRow.hidden = !s.showDiagram;
+    drawCamera('eq', p, cap);
+    drawCamera('altaz', p, cap);
 
     const m = mountState(p, s.t);
-    diagramRow.hidden = !s.showDiagram;
     if (s.showDiagram) drawDiagrams(p, m);
     const ha = ((((m.haDeg + 180) % 360) + 360) % 360) - 180;
     clock.textContent = fmtHM(s.t);
@@ -654,16 +611,26 @@ export function createMountLab(state: AppState, root: HTMLElement): LabPage {
     const reason = (r: typeof since) => (r.ok ? '' : r.reason === 'below-horizon' ? '지평선 아래' : r.reason === 'altaz-limit' ? '천정 근처 (추적 불가)' : '정할 수 없음');
     ui.stats.innerHTML = metrics([
       ['고도', hide ? hidden : m.altDeg.toFixed(2) + '°'],
-      ['시차각 q', hide ? hidden : m.q === null ? '정할 수 없음 (천정·천구 극)' : fmtSigned(m.q, 2) + '°'],
+      ['시차각 q', hide ? hidden : m.q === null ? '정할 수 없음' : fmtSigned(m.q, 2) + '°'],
       ['기준 이후 시야 회전 (경위대식)', hide ? hidden : since.ok ? fmtSigned(since.deltaDeg, 2) + '°' : reason(since)],
-      ['노출 중 시야 회전', hide ? hidden : exp ? fmtSigned(exp.deltaDeg, 3) + '°' + (s.derotator && E > 0 ? ' (디로테이터가 상쇄)' : '') : '—'],
-      ['센서 모서리 별의 궤적', hide ? hidden : exp && !s.derotator ? arcLengthPx(R_EDGE, exp.pathDeg).toFixed(1) + ' 화소' : '0 화소'],
+      [s.derotator && E > 0 ? '노출 중 상쇄한 회전' : '노출 중 시야 회전', hide ? hidden : exp ? fmtSigned(exp.deltaDeg, 3) + '°' : '—'],
+      ['센서 모서리 별의 궤적', hide ? hidden : exp ? (s.derotator ? '0' : arcLengthPx(R_EDGE, exp.pathDeg).toFixed(1)) + ' 화소' : '—'],
     ]);
 
     ui.find('.preset-note').textContent = presetNote;
     ui.find('.fov-note').textContent = `세로 시야 ${verticalFov(sensor()).toFixed(2)}° (센서 ${W}:${H} 비율에서 계산)`;
     ui.find('.ref-note').textContent = `기준 시각: ${fmtHM(s.refT)}`;
     note.textContent = noteText(m.altDeg, st, since.ok);
+
+    // 그래프는 수치와 설명을 쓰고 남은 칸을 채우고, 글자 크기가 바뀌지 않게 화면 크기 그대로(1:1) 그린다
+    const width = chartBox.clientWidth || 900, height = chartBox.clientHeight || 220;
+    const key = `${s.latDeg}|${s.decDeg}|${s.h0Hours}|${width}|${height}`;
+    if (!chart || chart.key !== key) {
+      const c = mountChartSvg(p, { width, height, title: '0~12시간 동안 대상의 고도와 시차각' });
+      chartBox.innerHTML = c.svg;
+      chart = { key, scale: c.scale };
+    }
+    chartBox.querySelector('.mount-cursor')!.innerHTML = mountCursorSvg(chart.scale, s.t, s.exposureSec, s.refT);
   }
 
   function noteText(alt: number, st: ReturnType<typeof intervalStatus>, tracking: boolean): string {
@@ -673,6 +640,7 @@ export function createMountLab(state: AppState, root: HTMLElement): LabPage {
     if (!tracking) return '경위대식은 기준 시각 뒤로 추적이 끊겼어요. 두 카메라를 다시 맞춰 보세요.';
     if (s.latDeg === 90 || s.latDeg === -90) return '극에서는 두 가대의 회전축이 같아서 시야가 돌지 않아요.';
     if (s.derotator) return '디로테이터가 센서를 하늘과 함께 돌려서 경위대식 사진도 적도의식과 같아졌어요.';
+    if (Math.abs(s.decDeg) === 90) return '천구 극에 있는 대상은 시차각을 정할 수 없어요. 그래도 경위대식 시야는 하늘이 도는 만큼 돌아요.';
     if (!tried) return s.exposureSec === 0 ? '두 카메라로 같은 별을 찍은 순간 영상이에요.'
       : `두 카메라로 같은 별을 ${EXPOSURES[String(s.exposureSec)]} 동안 따라가며 찍은 사진이에요.`;
     if (s.exposureSec === 0) return '순간 영상: 별은 점으로 찍혀요. 시간을 옮기면 경위대식 쪽 하늘이 돌아요.';

@@ -29,6 +29,8 @@ import {
   type GalileanId, type GalileanMoon, type MoonOrientation,
 } from '../engine/planet-detail';
 import { firstDarkRingArcsec, psfImageRGB, PSF_WAVELENGTHS, SPIDER_VANE_WIDTH, type PsfImage, type PsfOptions } from '../engine/psf';
+import { LIGHT } from './optical-diagrams';
+import { INK, MAP_FONT, MUTED, ON_PHOTO, PAPER_BG } from './palette';
 
 // ───────────────────────── 계약(§5.1) ─────────────────────────
 
@@ -272,7 +274,7 @@ export function niceSpan(x: number): number {
   return 10 * p;
 }
 
-/** 확대 창 영상 부분의 세로 / 가로 비(drawProfile 기본 캔버스 460×360의 위쪽 58%) */
+/** 확대 창 영상 부분의 세로 / 가로 비 */
 export const PROFILE_ASPECT = 0.58 * 360 / 460;
 
 /**
@@ -929,12 +931,14 @@ function bodyImage(g: BodyGeometry, v: ViewOptics, px: number, sgn: number, fiel
 
 // ───────────────────────── 글자 ─────────────────────────
 
-function label(c: Ctx, text: string, x: number, y: number, fontPx: number, color = 'rgba(214,228,255,0.92)', align: CanvasTextAlign = 'center') {
-  c.font = `${fontPx}px system-ui, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif`;
+/** 어두운 그림 위의 글자 */
+function label(c: Ctx, text: string, x: number, y: number, fontPx: number, align: CanvasTextAlign = 'center', color: string = ON_PHOTO.ink, weight = 400) {
+  c.font = `${weight} ${fontPx}px ${MAP_FONT}`;
   c.textAlign = align;
   c.textBaseline = 'middle';
-  c.lineWidth = Math.max(2, fontPx / 5);
-  c.strokeStyle = 'rgba(2,5,17,0.85)';
+  c.lineWidth = Math.max(2, fontPx / 3.4);
+  c.lineJoin = 'round';
+  c.strokeStyle = ON_PHOTO.halo;
   c.strokeText(text, x, y);
   c.fillStyle = color;
   c.fillText(text, x, y);
@@ -942,20 +946,23 @@ function label(c: Ctx, text: string, x: number, y: number, fontPx: number, color
 
 function drawCompass(c: Ctx, cx: number, cy: number, r: number, galileo: boolean, fontPx: number) {
   const { north, east } = compassVectors(galileo);
-  const ox = cx - 0.55 * r, oy = cy + 0.5 * r, L = 0.08 * r;
+  const L = Math.min(1.7 * fontPx, 0.22 * r), reach = L + 0.95 * fontPx;
+  // 왼쪽 아래에 두되, 시야가 작으면 글자가 잘리지 않을 때까지 가운데로 당긴다
+  let k = 1;
+  while (k > 0.1 && [north, east].some((v) => Math.hypot(-0.6 * r * k + v.x * reach, 0.5 * r * k + v.y * reach) > r - 0.8 * fontPx)) k -= 0.05;
+  const ox = cx - 0.6 * r * k, oy = cy + 0.5 * r * k;
   for (const [vec, text] of [[north, '북'], [east, '동']] as const) {
-    c.strokeStyle = 'rgba(150,176,222,0.8)';
-    c.fillStyle = 'rgba(150,176,222,0.8)';
-    c.lineWidth = Math.max(1.5, r / 220);
+    c.strokeStyle = c.fillStyle = ON_PHOTO.ink;
+    c.lineWidth = fontPx / 10;
     const tx = ox + vec.x * L, ty = oy + vec.y * L;
     c.beginPath(); c.moveTo(ox, oy); c.lineTo(tx, ty); c.stroke();
-    const head = L * 0.28, px = -vec.y, py = vec.x;
+    const head = fontPx * 0.5, px = -vec.y, py = vec.x;
     c.beginPath();
     c.moveTo(tx + vec.x * head * 0.6, ty + vec.y * head * 0.6);
-    c.lineTo(tx - vec.x * head * 0.5 + px * head * 0.5, ty - vec.y * head * 0.5 + py * head * 0.5);
-    c.lineTo(tx - vec.x * head * 0.5 - px * head * 0.5, ty - vec.y * head * 0.5 - py * head * 0.5);
+    c.lineTo(tx - vec.x * head * 0.5 + px * head * 0.45, ty - vec.y * head * 0.5 + py * head * 0.45);
+    c.lineTo(tx - vec.x * head * 0.5 - px * head * 0.45, ty - vec.y * head * 0.5 - py * head * 0.45);
     c.closePath(); c.fill();
-    label(c, text, ox + vec.x * L * 1.55, oy + vec.y * L * 1.55, fontPx, 'rgba(170,192,232,0.95)');
+    label(c, text, tx + vec.x * fontPx * 0.95, ty + vec.y * fontPx * 0.95, fontPx);
   }
 }
 
@@ -965,14 +972,14 @@ class LabelPlacer {
   constructor(private c: Ctx) {}
   /** 이미 차지한 영역(예: 행성 원반)을 더한다 */
   block(x0: number, y0: number, x1: number, y1: number) { this.boxes.push({ x0, y0, x1, y1 }); }
-  place(text: string, candidates: [number, number][], fontPx: number, color?: string, align: CanvasTextAlign = 'center'): boolean {
-    this.c.font = `${fontPx}px system-ui, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif`;
+  place(text: string, candidates: [number, number][], fontPx: number, align: CanvasTextAlign = 'center'): boolean {
+    this.c.font = `400 ${fontPx}px ${MAP_FONT}`;
     const w = this.c.measureText(text).width + 4, h = fontPx * 1.15;
     for (const [x, y] of candidates) {
       const x0 = align === 'left' ? x - 2 : x - w / 2, box = { x0, y0: y - h / 2, x1: x0 + w, y1: y + h / 2 };
       if (this.boxes.some((b) => box.x0 < b.x1 && box.x1 > b.x0 && box.y0 < b.y1 && box.y1 > b.y0)) continue;
       this.boxes.push(box);
-      label(this.c, text, x, y, fontPx, color, align);
+      label(this.c, text, x, y, fontPx, align);
       return true;
     }
     return false;
@@ -1008,7 +1015,7 @@ export function drawEyepiece(canvas: HTMLCanvasElement, scope: Telescope, target
   if (!c) return report;
   const W = canvas.width, H = canvas.height, size = Math.min(W, H);
   const cx = W / 2, cy = H / 2;
-  const r = size / 2 - Math.max(5, size * 0.01);
+  const r = size / 2 - 1; // 둘레의 겹선은 optics.css가 그린다
   const px = r / v.fieldRadiusArcsec; // 화소 / 각초
   const sgn = v.galileo ? 1 : -1;
   const motion = opts.motion ?? null;
@@ -1016,8 +1023,8 @@ export function drawEyepiece(canvas: HTMLCanvasElement, scope: Telescope, target
   const ox = cx + sgn * (motion?.dx || 0) * px, oy = cy + sgn * (motion?.dy || 0) * px; // 하늘 원점(대상)의 화면 위치
   const sx = (x: number) => ox + sgn * x * px, sy = (y: number) => oy + sgn * y * px;
   const labels = opts.labels !== false;
-  // 화면에서 약 15 px(작은 이름표 약 12 px)로 보이게. 캔버스(900 px)는 보통 그보다 작게 줄여 보인다
-  const fontPx = canvasFontPx(canvas, 15, Math.max(11, Math.round(size / 50)), 24);
+  // 화면에서 13 px로 보이게. 캔버스(900 px)는 보통 그보다 작게 줄여 보인다
+  const fontPx = canvasFontPx(canvas, 13, Math.max(11, Math.round(size / 50)), 15);
 
   c.save();
   c.setTransform(1, 0, 0, 1, 0, 0);
@@ -1089,9 +1096,8 @@ export function drawEyepiece(canvas: HTMLCanvasElement, scope: Telescope, target
   // 이름표(서로 겹치지 않게)
   if (labels) {
     const placer = new LabelPlacer(c);
-    placer.block(cx - 0.62 * r, cy + 0.38 * r, cx - 0.42 * r, cy + 0.66 * r); // 방위 표시 자리
+    placer.block(cx - 0.6 * r - 3.4 * fontPx, cy + 0.5 * r - 3.4 * fontPx, cx - 0.6 * r + 3.4 * fontPx, cy + 0.5 * r + 3.4 * fontPx); // 방위 표시 자리
     placer.block(cx - 0.3 * r, cy + 0.8 * r, cx + 0.3 * r, cy + 0.92 * r);   // 아래쪽 알림 자리
-    const small = Math.round(fontPx * 0.8);
     if (body?.moons) {
       const Rpx = body.R * px;
       if (Rpx > 4) placer.block(ox - Rpx, oy - Rpx, ox + Rpx, oy + Rpx);
@@ -1099,14 +1105,14 @@ export function drawEyepiece(canvas: HTMLCanvasElement, scope: Telescope, target
         if (m.behind || Math.hypot(m.x, m.y) > fieldR) continue;
         const text = m.eclipsed ? `${m.ko}(그림자 속)` : m.transit ? `${m.ko}(앞을 지남)` : m.ko;
         const X = sx(m.x), Y = sy(m.y), d = fontPx * 1.1;
-        placer.place(text, [[X, Y + d], [X, Y - d], [X, Y + 2 * d], [X, Y - 2 * d]], small);
+        placer.place(text, [[X, Y + d], [X, Y - d], [X, Y + 2 * d], [X, Y - 2 * d]], fontPx);
       }
     }
     if (tStars.length > 1 && target.components) {
       const pts = tStars.filter((s) => Math.hypot(s.x, s.y) <= fieldR).map((s) => ({ x: sx(s.x), y: sy(s.y), mag: s.mag, label: s.label }));
       const d = fontPx * 0.9;
       for (const g of clusterLabels(pts, fontPx * 1.6)) {
-        placer.place(g.labels.join('·'), [[g.x + d, g.y - d], [g.x + d, g.y + d], [g.x - d * 3, g.y - d]], small, 'rgba(255,226,150,0.95)', 'left');
+        placer.place(g.labels.join('·'), [[g.x + d, g.y - d], [g.x + d, g.y + d], [g.x - d * 3, g.y - d]], fontPx, 'left');
       }
     }
     if (body?.moon) {
@@ -1119,25 +1125,18 @@ export function drawEyepiece(canvas: HTMLCanvasElement, scope: Telescope, target
         if (!p.visible || !p.lit) continue;
         const X = sx(p.x * body.R), Y = sy(p.y * body.R);
         if (Math.hypot(X - cx, Y - cy) > r * 0.92) continue;
-        const fp = Math.round(fontPx * (f.kind === 'mare' ? 0.74 : 0.66));
-        placer.place(f.ko, [[X, Y], [X, Y - fp * 1.2], [X, Y + fp * 1.2]], fp, 'rgba(255,236,170,0.9)');
+        placer.place(f.ko, [[X, Y], [X, Y - fontPx * 1.2], [X, Y + fontPx * 1.2]], fontPx);
       }
     }
   }
   c.restore(); // 시야 원 클립 해제
 
-  // 시야 테두리
-  c.beginPath();
-  c.arc(cx, cy, r, 0, 2 * Math.PI);
-  c.strokeStyle = '#5c729b';
-  c.lineWidth = Math.max(2, size / 300);
-  c.stroke();
-  if (labels) drawCompass(c, cx, cy, r, v.galileo, Math.round(fontPx * 0.85));
+  if (labels) drawCompass(c, cx, cy, r, v.galileo, fontPx);
 
   // 화면 안 알림(모의·단순화 표시)
-  const note = (text: string) => label(c, text, cx, cy + 0.86 * r, Math.round(fontPx * 0.78), 'rgba(255,214,150,0.95)');
+  const note = (text: string, weight = 400) => label(c, text, cx, cy + 0.86 * r, fontPx, 'center', ON_PHOTO.ink, weight);
   if (body?.body === 'Moon') note('단순화한 지도: 주요 지형의 위치만');
-  else if (body?.body === 'Sun') note('실제 태양은 전용 필터 없이 절대 보면 안 돼요');
+  else if (body?.body === 'Sun') note('실제 태양은 전용 필터 없이 절대 보면 안 돼요', 700);
   else if (body && (body.body === 'Jupiter' || body.body === 'Saturn' || body.body === 'Mars')) note('표면 무늬는 단순화한 모습');
   c.restore();
   report.frameMs = performance.now() - start;
@@ -1180,19 +1179,26 @@ const ASINH_A = 0.01;
 const ASINH_NORM = Math.asinh(1 / ASINH_A);
 const peakCache: { key: string; peak: number; peakG: number }[] = [];
 
+/** 확대 창의 자리(화면 화소): 사진 둘레의 겹선, 사진과 그래프 사이, 그래프 위쪽 글자리, 곡선, 눈금 숫자 */
+const PROFILE = { frame: 4, gap: 12, notes: 36, curve: 64, axis: 20 };
+/** 폭이 width(화면 화소)인 확대 창의 높이 */
+export const profileHeight = (width: number) =>
+  Math.round((width - 2 * PROFILE.frame) * PROFILE_ASPECT + 2 * PROFILE.frame + PROFILE.gap + PROFILE.notes + PROFILE.curve + PROFILE.axis);
+
 /**
  * 중심부 확대(실제 축척의 별상 영상, 에어리 무늬가 보이는 축척)와 단면 그래프. 반환: 그린 폭(각초).
- * 위쪽 약 58%가 영상(가로 = 폭), 아래가 단면(가장 가까운 쌍을 잇는 선을 따라 잰 상대 밝기).
+ * 위는 어두운 사진 한 장, 아래는 종이 위의 그래프(가장 가까운 쌍을 잇는 흰 선을 따라 잰 상대 밝기)이고 가로 축척이 같다.
  */
 export function drawProfile(canvas: HTMLCanvasElement, scope: Telescope, target: Target, opts: EyepieceOptions = { timeMs: Date.now() }): number {
-  const W = canvas.width, H = canvas.height;
-  const hImg = Math.round(H * 0.58), hGraph = H - hImg;
-  const span = profileSpan(scope, target, opts, hImg / Math.max(1, W));
+  const css = canvas.width / (canvas.clientWidth || 288); // 캔버스 화소 / 화면 화소
+  const edge = Math.round(PROFILE.frame * css);
+  const W = canvas.width - 2 * edge, hImg = Math.round(W * PROFILE_ASPECT);
+  const span = profileSpan(scope, target, opts);
   const c = canvas.getContext('2d');
   if (!c) return span;
   const v = viewOptics(scope, opts);
   const layout = profileStars(target);
-  const gw = Math.max(16, Math.ceil(W / 2)), gh = Math.max(8, Math.ceil(hImg / 2)); // 계산 격자(화면의 절반 해상도)
+  const gw = Math.max(16, Math.min(W, 230)), gh = Math.max(8, Math.round(gw * PROFILE_ASPECT)); // 계산 격자
   const s = span / gw;
   const sgn = v.galileo ? 1 : -1;
   const m = opts.motion ?? null;
@@ -1268,64 +1274,83 @@ export function drawProfile(canvas: HTMLCanvasElement, scope: Telescope, target:
   c.setTransform(1, 0, 0, 1, 0, 0);
   c.globalAlpha = 1;
   c.globalCompositeOperation = 'source-over';
-  c.clearRect(0, 0, W, H);
+  c.fillStyle = PAPER_BG;
+  c.fillRect(0, 0, canvas.width, canvas.height);
+  c.strokeStyle = INK;
+  c.lineWidth = css;
+  c.strokeRect(css / 2, css / 2, W + 2 * edge - css, hImg + 2 * edge - css);
+  c.translate(edge, edge);
+  const pxPerArcsec = W / span;
+  const fontPx = Math.round(12 * css);
+  // 사진
+  c.save();
+  c.beginPath(); c.rect(0, 0, W, hImg); c.clip();
   c.imageSmoothingEnabled = true;
   c.imageSmoothingQuality = 'high';
-  // 격자 가로 gw칸 = span. 화면 폭 W에 늘려 그린다(세로도 같은 비율)
-  c.drawImage(grid, 0, 0, gw, gh, 0, 0, W, (gh * W) / gw);
-  const pxPerArcsec = W / span;
-  const cyImg = (gh * W) / gw / 2; // 영상 가운데(확대 창 중심)의 세로 위치
-  const fontPx = canvasFontPx(canvas, 12, Math.max(10, Math.round(W / 34)), 18);
+  c.drawImage(grid, 0, 0, gw, gh, 0, 0, W, hImg);
   // 단면을 자른 선
-  c.setLineDash([4, 5]);
-  c.strokeStyle = 'rgba(124,234,202,0.35)';
-  c.lineWidth = 1;
+  c.strokeStyle = ON_PHOTO.faint;
+  c.lineWidth = css;
   c.beginPath();
-  c.moveTo(W / 2 - ax * W, cyImg - ay * W);
-  c.lineTo(W / 2 + ax * W, cyImg + ay * W);
+  c.moveTo(W / 2 - ax * W, hImg / 2 - ay * W);
+  c.lineTo(W / 2 + ax * W, hImg / 2 + ay * W);
   c.stroke();
-  c.setLineDash([]);
   // 축척 막대
   const bar = niceSpan(span / 6) > span / 3 ? span / 5 : niceSpan(span / 6);
   const barPx = bar * pxPerArcsec;
-  c.strokeStyle = 'rgba(214,228,255,0.9)';
-  c.lineWidth = 2;
-  c.beginPath();
-  c.moveTo(10, hImg - 12); c.lineTo(10 + barPx, hImg - 12);
-  c.moveTo(10, hImg - 16); c.lineTo(10, hImg - 8);
-  c.moveTo(10 + barPx, hImg - 16); c.lineTo(10 + barPx, hImg - 8);
-  c.stroke();
-  label(c, `${+bar.toPrecision(3)}″`, 16 + barPx, hImg - 12, fontPx, 'rgba(214,228,255,0.95)', 'left');
+  /** 양 끝을 세운 가로 막대 */
+  const measure = (x: number, y: number, w: number, color: string) => {
+    c.strokeStyle = color;
+    c.lineWidth = 1.5 * css;
+    c.beginPath();
+    c.moveTo(x, y); c.lineTo(x + w, y);
+    for (const end of [x, x + w]) { c.moveTo(end, y - 4 * css); c.lineTo(end, y + 4 * css); }
+    c.stroke();
+  };
+  measure(8 * css, hImg - 11 * css, barPx, ON_PHOTO.ink);
+  label(c, `${+bar.toPrecision(3)}″`, 14 * css + barPx, hImg - 11 * css, fontPx, 'left');
   if (opts.labels !== false && target.components) {
     for (const p of near) {
       if (!p.label) continue;
       const X = W / 2 + (p.X + mx) * pxPerArcsec, Y = hImg / 2 + (p.Y + my) * pxPerArcsec;
       if (X < 0 || X > W || Y < 0 || Y > hImg) continue;
-      label(c, p.label, X + fontPx * 0.9, Y - fontPx * 0.9, fontPx, 'rgba(255,226,150,0.95)', 'left');
+      label(c, p.label, X + fontPx * 0.9, Y - fontPx * 0.9, fontPx, 'left');
     }
   }
+  c.restore();
 
-  // 단면 그래프
-  const top = hImg, bottom = H - 6, gH = hGraph - 10;
-  c.fillStyle = '#040a17';
-  c.fillRect(0, top, W, hGraph);
-  c.strokeStyle = '#22324f';
-  c.lineWidth = 1;
-  for (let i = 0; i <= 4; i++) {
-    const x = Math.round((W - 1) * i / 4) + 0.5;
-    c.beginPath(); c.moveTo(x, top + 4); c.lineTo(x, bottom); c.stroke();
+  // 단면 그래프. 사진과 같은 축척의 눈금을 단다
+  const top = hImg + edge + PROFILE.gap * css, peakY = top + PROFILE.notes * css, bottom = peakY + PROFILE.curve * css;
+  const write = (text: string, x: number, y: number, align: CanvasTextAlign, color: string = INK) => {
+    c.font = `400 ${fontPx}px ${MAP_FONT}`;
+    c.textAlign = align;
+    c.textBaseline = 'middle';
+    c.fillStyle = color;
+    c.fillText(text, x, y);
+  };
+  write('밝기', 0, top + 6 * css, 'left');
+  c.strokeStyle = INK;
+  c.lineWidth = css;
+  c.beginPath();
+  c.moveTo(0, bottom); c.lineTo(W, bottom);
+  for (let i = -Math.floor(span / 2 / bar); i <= span / 2 / bar; i++) {
+    const x = W / 2 + i * barPx;
+    c.moveTo(x, bottom); c.lineTo(x, bottom + 5 * css);
+    const text = `${+Math.abs(i * bar).toPrecision(3)}${i ? '' : '″'}`;
+    // 맨 끝 눈금의 숫자는 잘리면 적지 않는다
+    if (Math.abs(i) * barPx + c.measureText(text).width / 2 <= W / 2 + edge) write(text, x, bottom + 13 * css, 'center', MUTED);
   }
-  c.beginPath(); c.moveTo(0, bottom + 0.5); c.lineTo(W, bottom + 0.5); c.stroke();
+  c.stroke();
   const curves: number[][] = [[], [], []];
   for (let k = 0; k < samples; k++) {
     const t = (k / (samples - 1) - 0.5) * span;
     value(t * ax, t * ay, mx, my, tmp);
     for (let ch = 0; ch < 3; ch++) curves[ch].push(tmp[ch] * twinkle);
   }
-  const yOf = (val: number) => Math.max(top + 3, bottom - 0.78 * gH * val / pk!.peakG);
+  const yOf = (val: number) => Math.max(top, bottom - (bottom - peakY) * val / pk!.peakG);
   const plot = (vals: number[], color: string, width: number) => {
     c.strokeStyle = color;
-    c.lineWidth = width;
+    c.lineWidth = width * css;
     c.beginPath();
     vals.forEach((val, k) => {
       const x = (k / (samples - 1)) * W, y = yOf(val);
@@ -1335,30 +1360,27 @@ export function drawProfile(canvas: HTMLCanvasElement, scope: Telescope, target:
   };
   const ring = firstDarkRingArcsec(v.apertureMm, 550, v.psf.obstruction);
   if (v.chromaticArcsec > 0.3 * ring) {
-    plot(curves[0], 'rgba(255,120,120,0.75)', Math.max(1.5, W / 300));
-    plot(curves[2], 'rgba(130,160,255,0.85)', Math.max(1.5, W / 300));
+    // 색수차가 크면 빨간빛과 파란빛의 밝기도 그 빛의 색으로 겹쳐 그린다
+    plot(curves[0], LIGHT.red, 1.2);
+    plot(curves[2], LIGHT.blue, 1.2);
+    write('빨간빛', 0, top + 22 * css, 'left', LIGHT.red);
+    write('파란빛', 0, top + 38 * css, 'left', LIGHT.blue);
   }
-  plot(curves[1], '#7ceaca', Math.max(2.5, W / 115));
+  plot(curves[1], INK, 2);
   // 눈의 분해능(겉보기 약 1′ = 실제 60″/배율). 이보다 가까운 두 별은 망원경이 나눠도 눈으로는 하나로 보인다
   const eye = 60 / v.magnification;
   if (eye < span * 0.9) {
-    const wEye = eye * pxPerArcsec, x0 = W - 10 - wEye, y = top + 12;
-    c.strokeStyle = 'rgba(255,214,150,0.9)';
-    c.lineWidth = 2;
-    c.beginPath();
-    c.moveTo(x0, y); c.lineTo(x0 + wEye, y);
-    c.moveTo(x0, y - 4); c.lineTo(x0, y + 4);
-    c.moveTo(x0 + wEye, y - 4); c.lineTo(x0 + wEye, y + 4);
-    c.stroke();
-    label(c, '눈의 한계', x0 - 6, y, Math.round(fontPx * 0.85), 'rgba(255,214,150,0.95)', 'right');
+    const wEye = eye * pxPerArcsec;
+    write(`눈의 한계 ${eye.toFixed(1)}″`, W, top + 6 * css, 'right');
+    measure(W - wEye - css, top + 22 * css, wEye, INK);
   }
   // 별 위치 표시(정지 위치)
   for (const p of near) {
     const t = p.X * ax + p.Y * ay, d = Math.abs(p.X * ay - p.Y * ax);
     if (Math.abs(t) > span / 2 || d > span * 0.08) continue;
     const x = W / 2 + t * pxPerArcsec;
-    c.fillStyle = `rgb(${p.tint.map((q) => Math.round(q * 255)).join(',')})`;
-    c.beginPath(); c.moveTo(x, bottom - 7); c.lineTo(x - 5, bottom + 1); c.lineTo(x + 5, bottom + 1); c.closePath(); c.fill();
+    c.fillStyle = INK;
+    c.beginPath(); c.moveTo(x, bottom - 7 * css); c.lineTo(x - 4 * css, bottom); c.lineTo(x + 4 * css, bottom); c.closePath(); c.fill();
   }
   c.restore();
   return span;

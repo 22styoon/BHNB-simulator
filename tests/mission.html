@@ -70,7 +70,9 @@
     // 미션 고르기 → 시작
     $('#home-button').click();
     check($('#home').open && w.location.hash === '#home', '활동 고르기 화면');
-    check(!$('#home').innerText.includes('알데바란') && !$('#home').innerText.includes('정답'), '고르기 화면에 교사용 내용 없음');
+    // 첫 화면의 하늘 그림에는 별 이름이 나오므로 미션을 적은 줄만 본다
+    const listed = [...$('#home').querySelectorAll('[data-go^="mission/"]')].map((x) => x.textContent).join(' ');
+    check(listed && !listed.includes('알데바란') && !listed.includes('정답'), '고르기 화면에 교사용 내용 없음');
     $('#home [data-go="mission/coord-01"]').click();
     await sleep(80);
     check(d.body.dataset.mission === 'coord-01', '미션 모드 켜짐');
@@ -88,7 +90,7 @@
     typeInto($('#m-learner'), learner);
     buttonByText($('#mission-panel'), '시작하기').click();
     await sleep(60);
-    check(panelText().includes('분홍 선(자오선) 위를 눌러'), '예측 단계');
+    check(panelText().includes('검은 선(자오선) 위를 눌러'), '예측 단계');
     testRunId = sim.missions.run.runId;
     check(!panelText().includes('알데바란') && !panelText().includes('남쪽 하늘에 있'), '예측 화면에 정답 없음');
     check(!$('.sky-canvas').getAttribute('aria-label').includes('알데바란'), '천구 접근성 글에 정답 없음');

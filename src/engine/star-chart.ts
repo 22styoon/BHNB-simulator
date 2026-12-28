@@ -87,13 +87,14 @@ export interface ChartStar {
 export interface ChartLabel {
   text: string;
   xy: XY;
-  /** 고도·방위각·적경 같은 눈금 글자, 이름, 기준선 이름 */
-  kind: 'tick' | 'name' | 'line' | 'star';
+  /** 고도와 적위의 눈금 글자, 별자리·기준선·별의 이름 */
+  kind: 'alt' | 'dec' | 'name' | 'line' | 'star';
 }
 export interface ChartScene {
   kind: ChartKind;
   cond: ChartConditions;
   centerRaDeg: number;
+  magLimit: number;
   stars: ChartStar[];
   /** 별자리 선 */
   lines: XY[][];
@@ -109,6 +110,8 @@ export interface ChartScene {
   below: XY[] | null;
   /** 지평 성도의 방위각 눈금: [방위각, 바깥쪽 점] */
   azTicks: { az: number; xy: XY }[];
+  /** 지평 성도의 적경 눈금: 천구의 적도 위의 점과 거기서 남쪽으로 가는 방향 */
+  raTicks: { h: number; xy: XY; dir: XY }[];
   labels: ChartLabel[];
   sun: XY | null;
   bodies: { id: string; label: string; xy: XY }[];
@@ -320,24 +323,28 @@ export function chartScene(cond: ChartConditions, o: ChartOptions): ChartScene {
       const r = (90 - alt) / 90;
       altGrid.push(Array.from({ length: 121 }, (_, i) => [r * Math.cos((i * 3) * DEG), r * Math.sin((i * 3) * DEG)] as XY));
       // 고도 글자는 남쪽 자오선 조금 동쪽(왼쪽 아래)에
-      labels.push({ text: `${alt}°`, xy: horizonXY(altAzToHorVec(166, alt)), kind: 'tick' });
+      labels.push({ text: `${alt}°`, xy: horizonXY(altAzToHorVec(166, alt)), kind: 'alt' });
     }
     for (let az = 0; az < 360; az += 10) azTicks.push({ az, xy: horizonXY(altAzToHorVec(az, 0)) });
   }
 
   const radecGrid: XY[][] = [];
+  const raTicks: ChartScene['raTicks'] = [];
   if (L.radec) {
     if (horizon) {
       for (const dec of [-60, -30, 0, 30, 60]) if (dec || !L.equator) radecGrid.push(...paths(decCircle(dec)));
       for (let h = 0; h < 24; h += 2) radecGrid.push(...paths(raLine(h * 15)));
-      // 적경 글자: 시간권이 천구의 적도와 만나는 곳, 적위 글자: 자오선 위
-      for (let h = 0; h < 24; h += 2) {
+      // 적경 눈금은 천구의 적도에, 적위 글자는 자오선에
+      for (let h = 0; h < 24; h++) {
         const v = sphToVec(h * 15, 0);
-        if (visible(v, 4)) labels.push({ text: `${h}h`, xy: place(v), kind: 'tick' });
+        if (!visible(v, 4)) continue;
+        const [x, y] = place(v), [sx, sy] = place(sphToVec(h * 15, -1));
+        const d = Math.hypot(sx - x, sy - y);
+        raTicks.push({ h, xy: [x, y], dir: [(sx - x) / d, (sy - y) / d] });
       }
       for (const dec of [-60, -30, 30, 60]) {
         const v = sphToVec(cond.lstDeg, dec);
-        if (visible(v, 4)) labels.push({ text: `${dec > 0 ? '+' : '−'}${Math.abs(dec)}°`, xy: place(v), kind: 'tick' });
+        if (visible(v, 4)) labels.push({ text: `${dec > 0 ? '+' : '−'}${Math.abs(dec)}°`, xy: place(v), kind: 'dec' });
       }
     } else {
       for (const dec of [-60, -30, 30, 60]) radecGrid.push([[-1, dec / 90], [1, dec / 90]]);
@@ -402,8 +409,8 @@ export function chartScene(cond: ChartConditions, o: ChartOptions): ChartScene {
   const equinoxV: Vec3 = [1, 0, 0];
   const equinox = L.equator && visible(equinoxV, 2) ? place(equinoxV) : null;
   return {
-    kind: o.kind, cond, centerRaDeg: center, stars, lines, altGrid, radecGrid, equator, ecliptic, meridian, horizon: horizonLine, below,
-    azTicks, labels, sun, bodies, pole, zenith: horizon ? [0, 0] : null, equinox,
+    kind: o.kind, cond, centerRaDeg: center, magLimit: o.magLimit, stars, lines, altGrid, radecGrid, equator, ecliptic, meridian, horizon: horizonLine, below,
+    azTicks, raTicks, labels, sun, bodies, pole, zenith: horizon ? [0, 0] : null, equinox,
   };
 }
 

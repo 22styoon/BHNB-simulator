@@ -1,0 +1,141 @@
+/* 망원경: 광학대, 빛의 경로, 접안 시야. 망원경 조립(3D)은 telescope3d.css */
+/* 광학대와 빛의 경로: 그림(.sheet)과 아래 여백의 글. 그림은 자리 크기 그대로 그리므로 글자 크기가 화면을 따라 변하지 않는다 */
+.optical .sheet { flex: 1; align-self: stretch; min-height: 0; position: relative; overflow: hidden; }
+.optical .sheet svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.optical .sheet text { paint-order: stroke fill; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
+.optical .object-handle { cursor: ew-resize; touch-action: none; user-select: none; }
+.optic-notes { flex: none; align-self: stretch; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 28px; font-size: var(--t5); line-height: 1.5; }
+.optic-notes > span { display: inline-flex; align-items: center; gap: 7px; }
+.ray-no { flex: none; width: 17px; height: 17px; border: 1px solid; border-radius: 50%; font: 700 12px/15px var(--sans); text-align: center; }
+.optic-notes:has(.focus-state) { min-height: 88px; }
+.focus-state { flex: 0 1 250px; }
+.optic-detail { margin: 0; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 14px; }
+.optic-detail figcaption { flex: 1 1 150px; }
+.optic-detail:last-child { flex: 1 1 380px; }
+.optic-detail svg { flex: none; }
+:is(.focus-state, .optic-detail figcaption) > * { display: block; }
+.focus-state b { font-size: var(--t4); }
+.optic-notes small { font-size: var(--t5); color: var(--muted); }
+/* 눈동자 그림의 열쇠: 흰 원은 망원경에서 나온 빛, 검은 원은 눈동자 */
+.disc { display: inline-block; width: 11px; height: 11px; margin-right: 7px; border: 1px solid var(--text); border-radius: 50%; }
+.disc.eye { background: var(--text); }
+
+/* 접안 시야: 둥근 사진 한 장과 여백의 글. 사진 둘레는 지도 테두리처럼 겹선이다 */
+.ocular { container-type: size; flex-direction: row; align-items: flex-start; justify-content: flex-start; gap: 28px; }
+.ocular-field { --field: min(100cqh, 100cqw - 288px); flex: none; width: var(--field); height: var(--field); padding: 7px; }
+.ocular-field canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px var(--bg), 0 0 0 4px var(--text), 0 0 0 6px var(--bg), 0 0 0 7px var(--text);
+}
+.ocular-detail { flex: 1; min-width: 0; max-height: 100%; overflow-y: auto; padding-top: 4px; }
+.ocular-detail strong { display: block; font-size: var(--t3); line-height: 1.4; }
+.ocular-detail canvas { display: block; width: 100%; max-width: 320px; margin-top: 12px; }
+.ocular-detail .ocular-info { font-size: var(--t4); color: var(--text); }
+.ocular-detail .profile-scale { margin-top: 6px; }
+.ocular-read { max-width: 360px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.ocular-detail .synthetic-note { margin-top: 10px; }
+/* 화면이 낮아 시야 옆이 넓게 남으면 확대 사진과 읽은 값을 나란히 놓는다 */
+@container (min-aspect-ratio: 17/10) {
+  .ocular-detail:has(canvas:not([hidden])) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 28px; }
+  .ocular-detail > * { grid-column: 1; }
+  .ocular-detail > .ocular-read { grid-area: 3 / 2 / span 2; align-self: start; margin-top: 12px; }
+}
+.ocular.compare figure { margin: 0; }
+.ocular.compare .ocular-field { --field: min(50cqw - 14px, 100cqh - 76px); }
+.ocular.compare figcaption { margin-top: 10px; font-size: var(--t5); line-height: 1.5; color: var(--muted); }
+.ocular.compare figcaption b { display: block; color: var(--text); font-size: var(--t4); }
+.ocular.compare figcaption span { display: block; }
+
+/* 장비 고르기 */
+.lab-controls .equipment > .field-label:first-child { margin-top: 0; }
+.equipment > .row { margin: 12px 0 0; }
+.equipment .lab-buttons { margin-top: 12px; }
+.kit { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; background: var(--line); border-block: 1px solid var(--line); }
+.kit .chip { flex-direction: column; gap: 1px; min-height: 45px; padding: 3px; border: 0; line-height: 1.25; }
+.kit .chip:not(.on, :hover) { background: var(--bg); }
+.kit small { font-size: var(--t5); }
+.kit .chip:not(.on) small { color: var(--muted); }
+.lab-controls .kit-note { margin-top: 8px; }
+details.manual { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 4px; }
+details.manual[open] > summary { margin-bottom: 4px; }
+
+/* 접었다 펴는 칸. 글꼴에 없는 세모 대신 꺾쇠를 그린다 */
+:is(.manual, .mission-card) > summary { display: flex; align-items: center; gap: 8px; min-height: 36px; font-weight: 700; cursor: pointer; list-style: none; }
+:is(.manual, .mission-card) > summary::-webkit-details-marker { display: none; }
+:is(.manual, .mission-card) > summary::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  margin: 0 3px 0 1px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+}
+:is(.manual, .mission-card)[open] > summary::before { transform: translateY(-2px) rotate(45deg); }
+.manual > summary { font-size: var(--t5); }
+
+/* 관측 과제 */
+.mission-card > summary h3 { margin: 0; }
+.mission-status { margin-left: auto; font-weight: 400; font-size: var(--t5); color: var(--muted); text-align: right; }
+.mission-body { margin-top: 8px; }
+.mission-body p { font-size: var(--t5); line-height: 1.6; }
+.mission-body .mission-title { font-size: var(--t4); }
+.mission-body .row { margin-top: 8px; }
+.mission-q { margin-top: 6px; }
+.choices { display: grid; margin-top: 4px; }
+.choices .lab-check { min-height: 32px; font-size: var(--t5); gap: 8px; }
+.choices input[type=radio] { accent-color: var(--accent); margin: 0; }
+.mission-steps { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 6px; }
+.mission-steps li > span { font-weight: 700; }
+.mission-steps li.now > span { color: var(--accent); }
+/* 마친 단계: 번호 자리에 그린 확인 표시 */
+.mission-steps li.ok > span::before { content: ''; display: block; width: 6px; height: 11px; margin: 2px 0 0 2px; border: solid var(--text); border-width: 0 1.8px 1.8px 0; transform: rotate(42deg); }
+.mission-steps li { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 6px; font-size: var(--t5); line-height: 1.5; color: var(--muted); }
+.mission-steps li.now { color: var(--text); font-weight: 700; }
+.mission-steps small { display: block; font-size: var(--t5); font-weight: 400; color: var(--muted); margin-top: 2px; }
+.mission-compare { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); gap: 0 14px; margin-top: 12px; padding-block: 8px; border-block: 1px solid var(--line); }
+.mission-compare span { display: block; font-size: var(--t5); color: var(--muted); }
+.mission-compare b { font-size: var(--t5); line-height: 1.5; }
+.mission-body :is(.lab-warn, .mission-ok) { margin-top: 8px; font-weight: 700; }
+
+/* 관측 기록 */
+.b-log { width: 100%; border-collapse: collapse; font-size: var(--t5); line-height: 1.4; }
+.b-log th, .b-log td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.b-log th { color: var(--muted); font-weight: 400; }
+.b-log td:is(:first-child, :nth-child(3)) { white-space: nowrap; }
+.b-log :first-child:is(th, td) { padding-left: 0; }
+.b-log :last-child:is(th, td) { padding-right: 0; }
+.b-log-view + .lab-buttons { margin-top: 10px; }
+
+@media (min-width: 1020px) and (max-height: 830px) {
+  .lab-controls .equipment > .field-label { margin: 9px 0 4px; }
+  .equipment > .row { margin-top: 8px; }
+  .chips .chip { min-height: 32px; }
+  .kit .chip { min-height: 40px; }
+  .equipment details.manual { margin-top: 8px; }
+}
+@media (max-width: 1019px) {
+  .lab-stage.optical { height: auto; }
+  .ocular { height: auto; container-type: inline-size; }
+  .ocular-field { --field: min(56cqw, 60dvh); }
+  .ocular.compare .ocular-field { --field: calc(50cqw - 14px); }
+  .ocular-detail { max-height: none; }
+  .optical .sheet { flex: none; height: clamp(230px, 54vw, 50dvh); }
+  .bench .sheet { height: clamp(270px, 60vw, 54dvh); }
+}
+@media (min-width: 680px) and (max-width: 1019px) {
+  /* 긴 장비 목록 옆에 초점과 광학 성능을 차례로 배치한다. */
+  .lab-controls > section:has(.equipment) { grid-row: span 3; }
+}
+@media (max-width: 679px) {
+  .ocular:not(.compare) { flex-direction: column; gap: 14px; }
+  .ocular:not(.compare) .ocular-field { --field: 100cqw; }
+  .ocular-detail { align-self: stretch; }
+  .ocular-detail canvas, .ocular-read { max-width: none; }
+  .ocular.compare { gap: 12px; }
+  .ocular.compare .ocular-field { --field: calc(50cqw - 6px); }
+  .kit .chip { min-height: 42px; }
+}

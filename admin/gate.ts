@@ -35,6 +35,7 @@ export function setupGate(root: HTMLElement, entered: () => Promise<void>): Gate
       return { name: '', code: '' };
     }
   };
+  const top = () => h('div', { class: 'mast' }, h('h1', {}, '수업 관리'), h('a', { class: 'to-lesson', href: '../' }, '수업 화면으로'));
   const field = (label: string, id: string, attrs: Record<string, string | number> = {}) => {
     const input = h('input', { id, autocomplete: 'off', ...attrs }) as HTMLInputElement;
     return { input, row: h('label', { for: id }, label, input) };
@@ -46,7 +47,7 @@ export function setupGate(root: HTMLElement, entered: () => Promise<void>): Gate
     const invited = !!invite?.key;
     const form = (id: string, title: string, rows: HTMLElement[], hint: string, label: string, primary: boolean, send: () => Promise<void>) => {
       const go = h('button', { type: 'submit', class: primary ? 'primary' : '' }, label) as HTMLButtonElement;
-      const f = h('form', { id }, h('h2', {}, title), ...rows, hint && h('p', { class: 'hint' }, hint), go);
+      const f = h('form', { id }, h('h2', {}, title), ...rows, go, hint && h('p', { class: 'hint' }, hint));
       f.addEventListener('submit', async (e) => {
         e.preventDefault();
         go.disabled = true;
@@ -70,7 +71,7 @@ export function setupGate(root: HTMLElement, entered: () => Promise<void>): Gate
     const code = field('수업 코드', 'in-code', { inputmode: 'numeric', maxlength: 12, placeholder: '숫자 여덟 자리' });
     code.input.value = invite ? showCode(invite.code) : last.code ? showCode(last.code) : '';
     const pass = field('조교 코드 또는 강사 암호', 'in-pass', { type: 'password' });
-    const enter = form('enter-class', invited ? '수업에 함께하기' : '열려 있는 수업에 들어가기', invited ? [h('p', { class: 'code' }, showCode(invite!.code)), name.row] : [code.row, pass.row, name.row],
+    const enter = form('enter-class', invited ? '수업에 함께하기' : '열려 있는 수업에 들어가기', invited ? [h('p', {}, '수업 코드 ', h('b', { class: 'code' }, showCode(invite!.code))), name.row] : [code.row, pass.row, name.row],
       invited ? '조교로 들어갑니다. 이름은 다른 선생님과 도움을 요청한 학생에게 보입니다.' : '', '들어가기', true, async () => {
         const c = invited ? invite!.code : cleanCode(code.input.value);
         if (!c) throw new ApiFailure('no-class');
@@ -81,19 +82,19 @@ export function setupGate(root: HTMLElement, entered: () => Promise<void>): Gate
     const secret = field('강사 암호', 'new-pass', { type: 'password' });
     const who = field('내 이름', 'new-name', { maxlength: NAME_MAX });
     who.input.value = last.name;
-    const open = form('open-class', '새 수업 열기', [title.row, secret.row, who.row], '학생에게 알려 줄 수업 코드가 만들어집니다.', '수업 열기', true, async () => {
+    const open = form('open-class', '새 수업 열기', [title.row, secret.row, who.row], '학생에게 알려 줄 수업 코드가 만들어집니다.', '수업 열기', false, async () => {
       await openClass(title.input.value, secret.input.value, who.input.value);
     });
 
-    root.replaceChildren(h('div', { class: 'top' }, h('h1', {}, '수업 관리'), h('a', { class: 'to-lesson', href: '../' }, '수업 화면으로')), problem, h('div', { class: 'gates' }, enter, !invited && open));
+    root.replaceChildren(top(), problem, h('div', { class: 'gates' }, enter, !invited && open));
     root.hidden = false;
     if (invited) name.input.focus();
   }
   function wait(leave: () => void): void {
     const other = h('button', { type: 'button' }, '다른 수업에 들어가기');
     other.addEventListener('click', leave);
-    root.replaceChildren(h('div', { class: 'top' }, h('h1', {}, '수업 관리'), h('a', { class: 'to-lesson', href: '../' }, '수업 화면으로')),
-      h('p', { role: 'status' }, '수업 서버에 다시 연결하고 있습니다. 인터넷이 이어지면 하던 수업이 저절로 열립니다.'), h('div', {}, other));
+    root.replaceChildren(top(), h('div', { class: 'wait' },
+      h('p', { role: 'status' }, '수업 서버에 다시 연결하고 있습니다. 인터넷이 이어지면 하던 수업이 저절로 열립니다.'), other));
     root.hidden = false;
   }
   return { show, wait };

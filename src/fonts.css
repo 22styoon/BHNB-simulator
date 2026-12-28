@@ -1,0 +1,16 @@
+/* 앱에 함께 넣는 한글 글꼴. 어느 컴퓨터에서나, 인터넷이 없어도 같은 글자가 보인다.
+   원본과 만든 방법은 src/fonts/README.md. 그리스 문자처럼 이 글꼴에 없는 글자만 시스템 글꼴로 나온다. */
+@font-face {
+  font-family: 'BHNB Sans';
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  src: url('./fonts/bhnb-sans-regular.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'BHNB Sans';
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+  src: url('./fonts/bhnb-sans-bold.woff2') format('woff2');
+}

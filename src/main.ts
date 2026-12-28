@@ -35,7 +35,9 @@ import { setupHome } from './ui/home';
 import { setupMissionPanel } from './ui/mission-panel';
 import { runTour, shown } from './ui/spotlight';
 import { PHENOMENA, applyPreset, centerSkyForPreset, retroRate, retroStartTime, setLocation, sunConstellation } from './ui/presets';
-import { ARC_COLORS, SkyView } from './views/sky-view';
+import { PAPER } from './views/palette';
+import { ARC_COLORS, mapDot, SkyView } from './views/sky-view';
+import { sphereDot } from './views/sphere-renderer';
 import { SpaceView } from './views/space-view';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -155,8 +157,8 @@ function startTour(): void {
     : '재생 단추(스페이스 바)로 시간을 흐르게 하고, 막대를 끌어 시각을 바꿔요. 시계를 누르면 날짜를 고를 수 있어요.';
   runTour([
     { el: mission ? null : $('modules'), title: '주제 고르기', text: '천문 현상, 망원경, 천체 사진, 모형 실험 가운데 하나를 골라요.' },
-    { el: shown($('tabs')) ? $('tabs') : $('lesson-select'), title: '주제 안의 활동', text: '고른 주제 안의 활동이에요. 앞에서부터 차례로 해 보세요.' },
-    { el: $('guide'), title: '질문과 할 일', text: `이 화면에서 알아볼 질문과 할 일 세 가지예요.${$('guide-steps').hidden ? ' ‘할 일 보기’를 누르면 펼쳐져요.' : ''} 할 일을 누르면 어디를 만지면 되는지 빛나는 테두리로 짚어 줘요. 다 하면 끝에 있는 다음 활동으로 넘어가요.` },
+    { el: shown($('tabs')) ? $('tabs') : $('lesson-select'), title: '주제 안의 활동', text: `고른 주제 안의 활동이에요. ${shown($('tabs')) ? '' : '누르면 목록이 펼쳐져요. '}앞에서부터 차례로 해 보세요.` },
+    { el: $('guide'), title: '질문과 할 일', text: `이 화면에서 알아볼 질문과 할 일 세 가지예요.${shown($('guide-steps')) ? '' : ' ‘할 일 보기’를 누르면 펼쳐져요.'} 할 일을 누르면 어디를 만지면 되는지 테두리로 짚어 줘요. 다 하면 끝에 있는 다음 활동으로 넘어가요.` },
     { el: a ? $('sky-body') : labPart(root, '.lab-stage'), title: a ? '하늘' : '실험 화면', text: a ? '끌면 하늘이 돌아가고, 휠이나 두 손가락으로 확대해요. 별이나 행성을 누르면 골라요.' : '조건을 바꾸면 결과가 여기 그려져요. 끌거나 눌러서 움직이는 그림도 있어요.' },
     { el: a ? $('space-body') : null, title: '우주 시점', text: '같은 순간을 우주에서 본 모습이에요. 끌면 돌아가요. 크기와 거리는 실제와 달라요.' },
     panelInView
@@ -326,10 +328,33 @@ buildTabs();
 // 작은 화면은 두 시점을 먼저 보여 주고, 패널을 열면 선택한 시점을 계속 표시한다.
 const phone = matchMedia('(max-width: 679px)');
 const stacked = matchMedia('(max-width: 1019px)');
+const low = matchMedia('(max-height: 799px)');
 const wide = matchMedia('(min-width: 1020px) and (min-height: 680px)');
 function placeReadings() {
   const target = wide.matches && state.layout !== 'space' ? $('space-pane') : document.querySelector('.observations')!;
   if ($('readings').parentElement !== target) target.append($('readings'));
+  // 두 시점과 노트를 위아래로 쌓는 좁은 화면에서는 그림이 작아지지 않게 범례를 노트로 옮긴다
+  const legend = $('legend');
+  if (stacked.matches) {
+    if (legend.parentElement !== $('notes')) $('notes').querySelector('.intro')!.after(legend);
+  } else if (legend.parentElement !== $('sky-pane')) $('sky-pane').querySelector('.pane-foot')!.before(legend);
+}
+/**
+ * 넓은 화면에서는 질문과 할 일이 오른쪽 칸의 제목이 된다. 칸을 닫거나 화면이 좁으면 메뉴 아래 줄로 돌아간다.
+ * 실습 화면은 조작이 길어서, 화면이 낮으면 질문을 한 줄로 두어 조작 자리를 남긴다.
+ */
+function placeGuide() {
+  const id = state.module;
+  const inPanel = !missions.activeId && !stacked.matches && panelOpen[id] && (id === 'A' || !low.matches);
+  const bar = $('guide');
+  const target = !inPanel ? document.querySelector<HTMLElement>('.topbar')! : id === 'A' ? $('panel') : moduleRoots[id];
+  if (bar.parentElement === target) return;
+  // 할 일을 키보드로 누르고 있었으면 자리를 옮긴 뒤에도 초점을 지킨다
+  const focused = bar.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
+  if (inPanel) target.prepend(bar);
+  else target.append(bar);
+  focused?.focus({ preventScroll: true });
+  requestAnimationFrame(resize);
 }
 wide.addEventListener('change', placeReadings);
 let phoneLayout = phone.matches;
@@ -366,6 +391,7 @@ function updatePanelLabel() {
 }
 for (const root of Object.values(moduleRoots)) root.addEventListener('scroll', updatePanelLabel, { passive: true });
 stacked.addEventListener('change', () => syncUI());
+low.addEventListener('change', placeGuide);
 function togglePanel(settings: boolean) {
   const id = state.module;
   if (scrolls(id)) {
@@ -581,6 +607,7 @@ function syncUI(): void {
   ws.className = `workspace layout-${state.layout}${panelOpen.A || mission ? '' : ' no-panel'}`;
   for (const key of Object.keys(moduleRoots) as SubModule[]) moduleRoots[key].classList.toggle('no-panel', !scrolls(key) && !panelOpen[key]);
   placeReadings();
+  placeGuide();
   const a = state.module === 'A';
   // 관측 시각과 장소를 쓰지 않는 화면에서는 시간 막대와 장소 단추를 치운다
   const clock = state.module !== 'D' && (activeController()?.usesClock?.() ?? true);
@@ -659,32 +686,40 @@ function syncUI(): void {
   $('lat-label').textContent = `${state.location.lat >= 0 ? '북위' : '남위'} ${Math.abs(state.location.lat).toFixed(1)}°`;
 }
 
+type KeyShape = '' | 'thick' | 'double';
+const key = (color: string, shape: KeyShape = '') => `<i class="key ${shape}" style="--key:${color}"></i>`;
+/** 별의 밝기 눈금. 그 지도에 실제로 찍히는 점의 크기 그대로 */
+const magnitudes = (dot = state.sky.frame === 'sphere' ? sphereDot : (mag: number) => mapDot(mag)) =>
+  `<span><b>별의 밝기</b><span class="mags"><svg viewBox="0 0 86 20" role="img" aria-label="점이 클수록 밝은 별. 왼쪽부터 0등급, 1등급, 2등급, 3등급, 4등급">${
+    [0, 1, 2, 3, 4].map((m) => `<circle cx="${7 + m * 18}" cy="5" r="${dot(m)}"/><text x="${7 + m * 18}" y="19">${m}</text>`).join('')}</svg>등급</span></span>`;
+/** 지도의 범례. 좌표 무리(주황·파랑)마다 기준선, 기준선을 따라 잰 각, 위아래로 잰 각을 차례로 적는다 */
 function legendFor(ph: PhenomenonId): string {
-  const item = (color: string, text: string) => `<span><i style="background:${color}"></i>${text}</span>`;
+  const item = (color: string, shape: KeyShape, text: string) => `<span>${key(color, shape)}${text}</span>`;
+  const group = (name: string, ...items: string[]) => `<span>${name ? `<b>${name}</b>` : ''}${items.join('')}</span>`;
+  const horizon = item(PAPER.horizon, '', '지평선');
+  const meridian = item(PAPER.meridian, '', '자오선');
+  const equator = item(PAPER.equator, '', '천구 적도');
+  const coords = ph === 'celestial' || ph === 'equatorial';
+  // 천구 모형에는 지나간 길과 황도를 그리지 않는다
+  if (state.sky.frame === 'sphere' && !coords) return group('', horizon, meridian, equator) + magnitudes();
   switch (ph) {
-    case 'retro': {
-      const c = BODY_INFO[state.retro.planet].color;
-      return item(c, '순행 (서→동)') + item('#4dd2ff', '역행 (동→서)');
-    }
+    case 'retro':
+      return group('', item(PAPER.prograde!, 'thick', '순행 (서→동)'), item(PAPER.retro, 'thick', '역행 (동→서)'), item(PAPER.ecliptic, '', '황도'));
     case 'parallax':
-      return item('#ff9de2', '가까운 별이 1년 동안 그린 길') + item('rgba(255,157,226,0.6)', '× 태양에서 본 위치');
+      return group('', item(PAPER.parallax, 'thick', '가까운 별이 1년 동안 그린 길'), '<span>× 태양에서 본 위치</span>');
     case 'sun':
-      return item('#ffd84a', '태양이 지나간 길') + item('rgba(255,210,90,0.65)', '황도');
+      return group('', item(PAPER.ecliptic, 'thick', '태양이 지나간 길'), item(PAPER.ecliptic, '', '황도'));
     case 'celestial':
     case 'equatorial':
-      return (
-        item('rgba(140,230,140,1)', '지평선') +
-        item('rgba(255,170,220,0.85)', '자오선') +
-        (ph === 'equatorial' ? item('rgba(120,200,255,0.95)', '천구 적도·극') : '') +
-        item(ARC_COLORS.az, '방위각') +
-        item(ARC_COLORS.alt, '고도') +
-        item(ARC_COLORS.ra, '적경') +
-        item(ARC_COLORS.dec, '적위')
-      );
+      return group('지평좌표', horizon, meridian, item(ARC_COLORS.az, 'thick', '방위각'), item(ARC_COLORS.alt, 'double', '고도'))
+        // 지평좌표계 활동에서는 적도좌표를 골라 그렸을 때만 적는다
+        + (ph === 'equatorial' || ['radec', 'both'].includes(state.sky.coordArcs)
+          ? group('적도좌표', equator, item(ARC_COLORS.ra, 'thick', '적경'), item(ARC_COLORS.dec, 'double', '적위')) : '')
+        + magnitudes();
     case 'diurnal':
-      return item('rgba(200,220,255,0.8)', '밝은 별의 궤적') + item('rgba(120,200,255,0.9)', '천구 적도·극');
+      return group('', item(PAPER.starTrail, '', '밝은 별의 궤적'), item(PAPER.ecliptic, 'thick', '태양의 궤적'), equator, horizon);
     default:
-      return item('#ff3355', '관찰자') + (state.sky.frame === 'horizon' ? item('#ffe082', '바라보는 방향') : '');
+      return (state.sky.frame === 'horizon' ? group('', horizon, item(PAPER.arcs.sel, 'thick', '우주 시점의 화살표: 바라보는 방향')) : '') + magnitudes();
   }
 }
 
@@ -710,7 +745,7 @@ function updateReadouts(): void {
       const polaris = STARS.find((s) => s.hip === 11767)!;
       rows.push(['관측지 위도', `${loc.lat >= 0 ? '북위' : '남위'} ${Math.abs(loc.lat).toFixed(1)}°`]);
       rows.push(['북극성 고도', `${horAlt(polaris.v).toFixed(1)}°`]);
-      rows.push(['태양 고도', `${horAlt(snap.bodies.Sun.dirEq).toFixed(1)}°`]);
+      rows.push(['태양 고도', `${horAlt(snap.bodies.Sun.dirEq).toFixed(1)}°`.replace('-', '−')]);
       rows.push(['지방항성시', fmtRA(snap.lstDeg)]);
       break;
     }
@@ -764,13 +799,18 @@ function updateCoordCard(): void {
     return;
   }
   const c = coordValues(info.v, state.snapshot.lstDeg, state.location.lat);
-  const sw = (color: string) => `<i class="sw" style="background:${color}"></i>`;
+  const horizontal: [string, string][] = [
+    [`${key(ARC_COLORS.az, 'thick')}방위각`, Number.isNaN(c.az) ? '정의되지 않음 (천정·천저)' : fmtAz(c.az, 1)],
+    [`${key(ARC_COLORS.alt, 'double')}고도`, `${c.alt.toFixed(1).replace('-', '−')}°${c.alt < 0 ? ' (지평선 아래)' : ''}`],
+  ];
+  const equatorial: [string, string][] = [
+    [`${key(ARC_COLORS.ra, 'thick')}적경`, fmtRA(c.ra)],
+    [`${key(ARC_COLORS.dec, 'double')}적위`, fmtSigned(c.dec)],
+  ];
+  // 지금 그림에 그린 좌표를 먼저 적는다
   const rows: [string, string][] = [
     ['천체', `<b>${info.name}</b>`],
-    [`${sw(ARC_COLORS.az)}방위각`, Number.isNaN(c.az) ? '정의되지 않음 (천정·천저)' : fmtAz(c.az, 1)],
-    [`${sw(ARC_COLORS.alt)}고도`, `${c.alt.toFixed(1)}°${c.alt < 0 ? ' (지평선 아래)' : ''}`],
-    [`${sw(ARC_COLORS.ra)}적경`, fmtRA(c.ra)],
-    [`${sw(ARC_COLORS.dec)}적위`, fmtSigned(c.dec)],
+    ...(state.sky.coordArcs === 'radec' ? [...equatorial, ...horizontal] : [...horizontal, ...equatorial]),
   ];
   if (state.phenomenon === 'equatorial') rows.push(['시간각 (= 항성시 − 적경)', fmtHA(c.ha)]);
   displayRows(out, rows);
@@ -946,6 +986,8 @@ subscribe((reason) => {
 syncUI();
 resize();
 requestAnimationFrame(frame);
+// 글꼴이 늦게 오면 그림 속 글자의 자리를 새 글자 폭으로 다시 잡는다
+Promise.all(['400', '700'].map((w) => document.fonts.load(`${w} 15px "BHNB Sans"`, '별'))).then(resize, () => {});
 
 /** 주소로 정한 활동이 없어서 활동 고르기부터 보여 줄지 */
 let landing = !!startRoute.home;

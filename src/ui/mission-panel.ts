@@ -9,6 +9,7 @@ import type { MissionController } from '../education/mission-controller';
 import type { Choice, ConcludeStage, ExperimentStage, PredictStage, Stage, TaskStage, TransferStage, VerifyStage } from '../education/mission-types';
 import { copyText, downloadFile, exportFileName, runsFile, runsToCsv } from '../education/record';
 import { snapToMeridian } from '../views/mission-overlay';
+import { PAPER } from '../views/palette';
 import type { SkyView } from '../views/sky-view';
 import { h } from './dom';
 
@@ -39,7 +40,6 @@ function askConfirm(text: string, ok: string, cancel: string): Promise<boolean> 
   });
 }
 
-
 export interface MissionPanelDeps {
   /** main.ts의 화면 크기 맞추기 (패널이 열리고 닫힐 때) */
   resize(): void;
@@ -57,7 +57,17 @@ export function setupMissionPanel(ctl: MissionController, skyView: SkyView, deps
   let builtKey = '';
   let update: () => void = () => {};
   let lastActive: string | null = null;
+  let shownPlace = '';
+  let shownText = '';
   let status = '';
+
+  // 천구 그림 아래: 선의 범례와, 돌려 본 모형을 되돌리는 단추
+  const legend = h('div', { class: 'legend', id: 'mission-legend', role: 'group', 'aria-label': '범례' });
+  const reset = h('button', { type: 'button', class: 'plain m-reset', title: '천구 모형을 처음 방향과 크기로' }, '처음 방향으로');
+  reset.addEventListener('click', () => ctl.resetView());
+  const foot = document.querySelector('#sky-pane .pane-foot')!;
+  foot.before(legend);
+  foot.querySelector('.zoom')!.before(reset);
 
   // ---------- 미션 막대 ----------
   $('mission-exit').addEventListener('click', async () => {
@@ -93,7 +103,7 @@ export function setupMissionPanel(ctl: MissionController, skyView: SkyView, deps
     const snapPx = st?.kind === 'predict' ? st.input.snapPx : 28;
     const s = snapToMeridian(skyView.projectSphere, x, y, snapPx);
     if (!s) {
-      status = '분홍 선(자오선) 가까이를 눌러 주세요.';
+      status = '눈금이 있는 검은 선(자오선) 가까이를 눌러 주세요.';
       update();
       return;
     }
@@ -138,46 +148,70 @@ export function setupMissionPanel(ctl: MissionController, skyView: SkyView, deps
     const m = ctl.mission!;
     return h('div', { class: 'm-defs' }, ...m.definitions.map((d) => h('p', {}, h('b', {}, d.term), ` ${d.text}`)));
   };
-  /** 고르기 단추. right를 주면 정답에 ✓, 고른 오답에 표시 (답을 다 낸 뒤) */
+  /** 하나 고르기. right를 주면 채점 결과를 글로 붙인다 (답을 다 낸 뒤) */
   const chips = (options: Choice[], selected: string | null, onPick: (id: string) => void, label: string, disabled = false, right?: string) => {
-    const group = h('div', { class: 'm-chips', role: 'radiogroup', 'aria-label': label });
+    const group = h('div', { class: `m-chips chips${options.every((o) => t(o.text).length < 9) ? ' short' : ''}`, role: 'radiogroup', 'aria-label': label });
     for (const o of options) {
-      const mark = right === undefined ? '' : o.id === right ? ' right' : o.id === selected ? ' wrong' : '';
-      const text = right !== undefined && o.id === right ? `✓ ${t(o.text)}` : t(o.text);
-      const b = h('button', { type: 'button', role: 'radio', 'aria-checked': String(o.id === selected), class: (o.id === selected ? 'on' : '') + mark, disabled }, text);
+      const mine = o.id === selected;
+      const mark = right === undefined ? '' : o.id === right ? (mine ? '맞음' : '정답') : mine ? '내 답' : '';
+      const b = h('button', { type: 'button', role: 'radio', 'aria-checked': String(mine), class: `chip${mine ? ' on' : ''}${mark === '정답' ? ' right' : ''}`, disabled }, t(o.text), mark && h('span', { class: 'm-tag' }, mark));
       b.addEventListener('click', () => onPick(o.id));
       group.append(b);
     }
     return group;
   };
-  const primary = (label: string, onClick: () => void) => {
-    const b = h('button', { type: 'button', class: 'primary wide' }, label);
+  const button = (cls: string) => (label: string, onClick: () => void) => {
+    const b = h('button', { type: 'button', class: cls }, label);
     b.addEventListener('click', onClick);
     return b;
   };
-  const feedback = (text: string, tone: 'ok' | 'warn' | 'info') =>
-    h('p', { class: `m-feedback ${tone}`, role: 'status' }, h('span', { 'aria-hidden': 'true' }, tone === 'ok' ? '✓ ' : tone === 'warn' ? '! ' : '· '), text);
+  /** 이 화면에서 할 일 하나 */
+  const primary = button('primary');
+  /** 다음 화면으로 넘어가기만 하는 단추 */
+  const next = button('next');
+  const MISS = '맞지 않았어요.';
+  const RETRY = '아직 맞지 않아요.';
+  /** 낸 답에 대한 말. 맞고 틀림은 색이 아니라 앞머리 글(lead)로 알린다 */
+  const feedback = (text: string, lead = '') => h('p', { class: 'm-feedback', role: 'status' }, lead && h('b', {}, `${lead} `), text);
+  const meridianScale = () => h('div', { class: 'm-scale', 'aria-hidden': 'true' }, h('span', {}, '남점'), h('span', {}, '천정'), h('span', {}, '북점'));
+  const explain = (lines: string[]) => [h('h3', {}, '설명'), h('ol', { class: 'm-explain' }, ...lines.map((x) => h('li', {}, t(x))))];
+  const key = (color: string, shape: string, text: string) => h('span', {}, h('i', { class: `key ${shape}`, style: `--key:${color}` }), text);
+  const keyIdea = (text: string, ...keys: Node[]) => h('div', { class: 'm-key' }, h('p', {}, h('b', {}, '핵심 '), t(text)), keys.length > 0 && h('div', { class: 'legend' }, ...keys));
+  const EQUATOR = () => key(PAPER.equator, '', '천구 적도');
+  const PRIME_VERTICAL = () => key(PAPER.meridian, 'thick', '동–천정–서 선');
+  /** 지금 그려진 선만 적는다 */
+  let legendArcs = '';
+  function syncLegend(): void {
+    const arcs = ctl.currentView()?.arcs ?? 'none';
+    if (arcs === legendArcs) return;
+    legendArcs = arcs;
+    const { az, alt, ra, dec } = PAPER.arcs;
+    const has = (k: string) => arcs === k || arcs === 'both';
+    legend.replaceChildren(
+      h('span', {}, h('b', {}, '지평좌표'), key(PAPER.horizon, '', '지평선'), key(PAPER.meridian, '', '자오선'), PRIME_VERTICAL(),
+        ...(has('altaz') ? [key(az, 'thick', '방위각'), key(alt, 'double', '고도')] : [])),
+      h('span', {}, h('b', {}, '적도좌표'), EQUATOR(), ...(has('radec') ? [key(ra, 'thick', '적경'), key(dec, 'double', '적위')] : [])),
+    );
+    requestAnimationFrame(deps.resize);
+  }
 
   // ---------- 단계별 화면 ----------
   function buildIntro(body: HTMLElement, actions: HTMLElement): () => void {
     const st = ctl.stage as Extract<Stage, { kind: 'intro' }>;
     const name = h('input', { type: 'text', maxlength: 20, autocomplete: 'off', id: 'm-learner' }) as HTMLInputElement;
     body.append(
-      h('h2', {}, t(st.title)),
       para(t(st.lead)),
       facts(st.facts),
       definitions(),
       h('ul', { class: 'm-howto' }, ...st.howTo.map((x) => h('li', {}, t(x)))),
     );
     // 이름 칸은 아래 고정 영역에 둔다: 설명이 길어 스크롤이 생겨도 '시작하기'가 왜 꺼져 있는지 보이게
+    const note = h('p', { class: 'hint', 'aria-live': 'polite' });
+    const btns = h('div', { class: 'm-row' });
     if (ctl.learner) {
       name.value = ctl.learner;
-      actions.append(h('p', { class: 'm-name' }, h('b', {}, ctl.learner), ' 이름으로 기록해요.'));
-    } else actions.append(h('label', { class: 'm-name', for: 'm-learner' }, '이름 또는 번호 (기록에만 쓰여요)'), name);
-    const note = h('p', { class: 'hint', 'aria-live': 'polite' });
-    actions.append(note);
-    const btns = h('div', { class: 'm-col' });
-    actions.append(btns);
+      actions.append(h('p', { class: 'm-note' }, h('b', {}, ctl.learner), ' 이름으로 기록해요.'), btns, note);
+    } else actions.append(h('label', { for: 'm-learner' }, '이름 또는 번호 (기록에만 쓰여요)'), name, btns, note);
     const refresh = () => {
       btns.replaceChildren();
       note.textContent = '';
@@ -186,11 +220,9 @@ export function setupMissionPanel(ctl: MissionController, skyView: SkyView, deps
       if (prev) {
         note.textContent = ctl.learner ? '하던 기록이 있어요. 이어서 하세요.' : `${learner} 이름으로 하던 기록이 있어요. 내 기록이 맞으면 이어서 하세요.`;
         btns.append(primary('이어서 하기', () => ctl.resume(prev.runId)));
-        const again = h('button', { type: 'button', class: 'wide' }, '처음부터 다시');
-        again.addEventListener('click', async () => {
+        btns.append(button('')('처음부터 다시', async () => {
           if (await askConfirm('처음부터 다시 하면 하던 기록은 ‘중단’으로 남아요. 다시 시작할까요?', '다시 시작', '취소')) ctl.begin(learner);
-        });
-        btns.append(again);
+        }));
         return;
       }
       if (learner && ctl.completedFor(learner)) note.textContent = '이미 완료한 기록이 있어요. 다시 하면 새 기록이 만들어져요.';
@@ -211,12 +243,11 @@ export function setupMissionPanel(ctl: MissionController, skyView: SkyView, deps
     const line = h('p', { class: 'm-status', 'aria-live': 'polite' });
     const slider = h('input', { type: 'range', min: 0, max: 180, step: 1, 'aria-label': '자오선 위 위치' }) as HTMLInputElement;
     slider.addEventListener('input', () => ctl.placeMarker(+slider.value));
-    const scale = h('div', { class: 'm-scale', 'aria-hidden': 'true' }, h('span', {}, '남점'), h('span', {}, '천정'), h('span', {}, '북점'));
-    const after = h('div', { class: 'm-after' });
+    const after = h('div');
     const basisBox = h('div');
     const confBox = h('div');
     after.append(h('h3', {}, st.basis.prompt), basisBox, h('h3', {}, st.confidence.prompt), confBox);
-    body.append(h('p', { class: 'm-prompt' }, t(st.prompt)), facts(st.facts), definitions(), para(st.hint, 'hint'), line, slider, scale, after);
+    body.append(h('p', { class: 'm-prompt' }, t(st.prompt)), facts(st.facts), definitions(), para(st.hint, 'hint'), line, slider, meridianScale(), after);
     const missing = h('ul', { class: 'm-missing' });
     const submit = primary('예측 제출하기', async () => {
       if (ctl.predictionMissing().length) return;
@@ -224,7 +255,7 @@ export function setupMissionPanel(ctl: MissionController, skyView: SkyView, deps
         if (ctl.submitPrediction()) live.textContent = '예측을 제출했어요. 실험 단계예요.';
       }
     });
-    actions.append(para(st.submitNote, 'hint'), missing, submit);
+    actions.append(h('div', { class: 'm-note' }, para(st.submitNote, 'hint'), missing), submit);
     let renderedBasis = '';
     return () => {
       const p = ctl.run!.prediction;
@@ -238,6 +269,7 @@ export function setupMissionPanel(ctl: MissionController, skyView: SkyView, deps
       }
       slider.value = String(m ?? 90);
       slider.classList.toggle('unset', m === null);
+      line.classList.toggle('set', !status && m !== null);
       slider.setAttribute('aria-valuetext', line.textContent ?? '');
       after.hidden = m === null;
       const key = `${p.basis}|${p.confidence}`;
@@ -258,70 +290,63 @@ export function setupMissionPanel(ctl: MissionController, skyView: SkyView, deps
     const idx = r.experiment.step;
     const step = st.steps[idx];
     const rec = ctl.stepRecord()!;
+    const now = h('div', { class: 'm-step' });
     body.append(
-      para(st.intro),
-      h(
-        'ol',
-        { class: 'm-checklist' },
-        ...st.steps.map((s, i) => h('li', { class: i < idx ? 'done' : i === idx ? 'now' : '' }, i < idx ? `✓ ${s.title}` : s.title)),
-      ),
-      h('h3', {}, step.title),
+      para(st.intro, 'hint'),
+      h('ol', { class: 'm-steps' }, ...st.steps.map((s, i) =>
+        h('li', i === idx ? { class: 'now', 'aria-current': 'step' } : { class: i < idx ? 'done' : '' }, s.title, i < idx && h('span', { class: 'm-tag' }, '마침'), i === idx && now))),
     );
-    const fb = h('div');
     const task = step.task;
     let refreshTask: () => void = () => {};
     if (task.kind === 'tap') {
-      body.append(h('p', { class: 'm-prompt' }, t(task.prompt)), para('천구를 누르거나 아래 막대로 흰 고리를 옮긴 뒤 확인하세요.', 'hint'));
-      const slider = h('input', { type: 'range', min: 0, max: 180, step: 1, 'aria-label': '자오선 위 위치' }) as HTMLInputElement;
-      slider.addEventListener('input', () => ctl.placeMarker(+slider.value));
-      const check = h('button', { type: 'button', class: 'wide' }, '이 위치로 확인하기');
-      check.addEventListener('click', () => ctl.checkTap());
-      body.append(slider, h('div', { class: 'm-scale', 'aria-hidden': 'true' }, h('span', {}, '남점'), h('span', {}, '천정'), h('span', {}, '북점')), check);
-      refreshTask = () => {
-        const run = ctl.run!;
-        slider.value = String(run.experiment.tapM ?? 90);
-        slider.disabled = rec.done;
-        check.disabled = rec.done || run.experiment.tapM === null;
-      };
+      now.append(h('p', { class: 'm-prompt' }, t(task.prompt)));
+      if (!rec.done) {
+        const slider = h('input', { type: 'range', min: 0, max: 180, step: 1, 'aria-label': '자오선 위 위치' }) as HTMLInputElement;
+        slider.addEventListener('input', () => ctl.placeMarker(+slider.value));
+        const check = primary('이 위치로 확인하기', () => ctl.checkTap());
+        now.append(para('천구를 누르거나 아래 막대로 진분홍 고리를 옮긴 뒤 확인하세요.', 'hint'), slider, meridianScale());
+        actions.append(check);
+        refreshTask = () => {
+          const { tapM } = ctl.run!.experiment;
+          slider.value = String(tapM ?? 90);
+          slider.classList.toggle('unset', tapM === null);
+          check.disabled = tapM === null;
+        };
+      }
     } else if (task.kind === 'probe') {
-      body.append(h('p', { class: 'm-prompt' }, t(task.prompt)));
+      const signed = (d: number) => `${d < 0 ? '−' : d > 0 ? '+' : ''}${Math.abs(d)}°`;
       const out = h('output', {});
+      const tried = h('p', { class: 'hint' });
+      now.append(h('p', { class: 'm-prompt' }, t(task.prompt)));
+      const label = h('label', { class: 'row col' }, h('span', {}, task.label), out);
+      now.append(label);
       const slider = h('input', { type: 'range', min: task.decMin, max: task.decMax, step: 1, 'aria-label': task.label }) as HTMLInputElement;
-      slider.addEventListener('input', () => ctl.setProbe(+slider.value));
-      const submit = h('button', { type: 'button', class: 'wide' }, task.submit);
-      submit.addEventListener('click', () => ctl.submitProbe());
-      body.append(
-        h('label', { class: 'row col' }, h('span', {}, task.label, ' ', out), slider),
-        h('div', { class: 'm-scale', 'aria-hidden': 'true' }, h('span', {}, `${task.decMin}°`), h('span', {}, `+${(task.decMin + task.decMax) / 2}°`), h('span', {}, `+${task.decMax}°`)),
-        submit,
-      );
+      if (!rec.done) {
+        slider.addEventListener('input', () => ctl.setProbe(+slider.value));
+        label.append(slider);
+        now.append(h('div', { class: 'm-scale', 'aria-hidden': 'true' }, ...[task.decMin, (task.decMin + task.decMax) / 2, task.decMax].map((d) => h('span', {}, signed(d)))));
+        actions.append(primary(task.submit, () => ctl.submitProbe()));
+      }
+      now.append(tried);
       refreshTask = () => {
         const dec = ctl.run!.experiment.probeDec;
         slider.value = String(dec);
-        const text = `${dec >= 0 ? '+' : '−'}${Math.abs(dec)}°`;
-        out.textContent = text;
-        slider.setAttribute('aria-valuetext', `${task.label} ${text}`);
-        slider.disabled = rec.done;
-        submit.disabled = rec.done;
-        if (rec.answers.length) out.textContent += ` · 기록: ${rec.answers.map((a) => `${+a >= 0 ? '+' : ''}${a}°`).join(', ')}`;
+        out.textContent = signed(dec);
+        slider.setAttribute('aria-valuetext', `${task.label} ${signed(dec)}`);
+        const answers = ctl.stepRecord()!.answers.map((a) => signed(+a));
+        tried.textContent = answers.length ? `내가 기록한 적위: ${answers.join(', ')}` : '';
       };
-    } else {
-      if (step.button && !r.experiment.revealed) {
-        const b = h('button', { type: 'button', class: 'wide' }, step.button);
-        b.addEventListener('click', () => ctl.reveal());
-        body.append(b);
-      } else {
-        body.append(h('p', { class: 'm-prompt' }, t(task.prompt)), chips(task.options, (rec.answers[0] as string) ?? null, (id) => ctl.chooseStep(id), '고르기', rec.done));
-      }
-    }
-    body.append(fb);
-    if (rec.done) actions.append(primary(idx < st.steps.length - 1 ? '다음 실험' : st.next, () => ctl.nextStep()));
+    } else if (step.button && !r.experiment.revealed) actions.append(primary(step.button, () => ctl.reveal()));
+    else now.append(h('p', { class: 'm-prompt' }, t(task.prompt)), chips(task.options, (rec.answers[0] as string) ?? null, (id) => ctl.chooseStep(id), '고르기', rec.done));
+    const fb = h('div');
+    now.append(fb);
+    if (rec.done) actions.append(next(idx < st.steps.length - 1 ? '다음 실험' : st.next, () => ctl.nextStep()));
     return () => {
       refreshTask();
       const rr = ctl.stepRecord()!;
       fb.replaceChildren();
-      if (rr.done) fb.append(feedback(t(rr.ok ? step.onSuccess : step.onGiveUp), rr.ok ? 'ok' : 'info'));
-      else if (rr.tries > 0 && step.onMiss) fb.append(feedback(`${t(step.onMiss)} (남은 기회 ${step.maxTries - rr.tries}번)`, 'warn'));
+      if (rr.done) fb.append(rr.ok ? feedback(t(step.onSuccess)) : feedback(t(step.onGiveUp), MISS));
+      else if (rr.tries > 0 && step.onMiss) fb.append(feedback(`${t(step.onMiss)} (남은 기회 ${step.maxTries - rr.tries}번)`, RETRY));
       if (status) fb.append(para(status, 'hint'));
     };
   }
@@ -333,8 +358,8 @@ export function setupMissionPanel(ctl: MissionController, skyView: SkyView, deps
     const match = res.verdict === 'match';
     const fbText = ctl.t((r.prediction.basis && st.feedback[res.verdict].byBasis[r.prediction.basis]) || st.feedback[res.verdict].default);
     body.append(
-      h('p', { class: `m-headline ${match ? 'ok' : 'warn'}` }, h('span', { 'aria-hidden': 'true' }, match ? '✓ ' : '↻ '), st.headline[res.verdict]),
-      para(t(st.identity), 'm-identity'),
+      h('p', { class: 'm-headline' }, st.headline[res.verdict]),
+      para(t(st.identity), 'm-prompt'),
       h(
         'table',
         { class: 'm-table' },
@@ -343,12 +368,11 @@ export function setupMissionPanel(ctl: MissionController, skyView: SkyView, deps
       ),
       para(t(st.separationLine), 'hint'),
       match && res.separationDeg <= st.closeTolDeg ? para(st.closeLine, 'hint') : '',
-      para(fbText, 'm-feedback-text'),
-      h('h3', {}, '설명'),
-      h('ol', { class: 'm-explain' }, ...st.explain.map((x) => h('li', {}, t(x)))),
-      h('div', { class: 'm-key' }, h('i', { class: 'sw eq', 'aria-hidden': 'true' }), h('i', { class: 'sw pv', 'aria-hidden': 'true' }), h('b', {}, '핵심 '), t(st.keyIdea)),
+      para(fbText),
+      ...explain(st.explain),
+      keyIdea(st.keyIdea, EQUATOR(), PRIME_VERTICAL()),
     );
-    actions.append(primary(st.next, () => ctl.next()));
+    actions.append(next(st.next, () => ctl.next()));
     return () => {};
   }
 
@@ -357,7 +381,7 @@ export function setupMissionPanel(ctl: MissionController, skyView: SkyView, deps
     const rec = ctl.taskRecord()!;
     const done = rec.done;
     const a = st.answer;
-    if (st.title) body.append(h('h3', { class: 'm-task-title' }, t(st.title)));
+    if (st.title) body.append(h('h3', {}, t(st.title)));
     body.append(h('p', { class: 'm-prompt' }, t(st.prompt)));
     if (st.facts?.length) body.append(facts(st.facts));
     if (st.hint && !done) body.append(para(t(st.hint), 'hint'));
@@ -371,7 +395,7 @@ export function setupMissionPanel(ctl: MissionController, skyView: SkyView, deps
       slider.addEventListener('input', () => ctl.setTaskTime(+slider.value));
       const reads = h('ul', { class: 'm-readouts', 'aria-live': 'polite' });
       body.append(
-        h('label', { class: 'row col m-time' }, h('span', {}, tm.label, ' ', out), slider),
+        h('label', { class: 'row col' }, h('span', {}, tm.label), out, slider),
         h('div', { class: 'm-scale', 'aria-hidden': 'true' }, ...tm.scale.map((x) => h('span', {}, x))),
         reads,
       );
@@ -381,7 +405,7 @@ export function setupMissionPanel(ctl: MissionController, skyView: SkyView, deps
         slider.setAttribute('aria-valuetext', out.textContent);
         reads.replaceChildren(
           ...ctl.readouts().map((rd) =>
-            h('li', {}, h('b', {}, rd.alias), ` 고도 ${fmtSigned(rd.altDeg, 1)}`, rd.altDeg < 0 ? ' (지평선 아래)' : '', ` · ${compassKo(rd.azDeg)}쪽, 방위각 ${fmtAz(rd.azDeg, 0)}`),
+            h('li', {}, `${rd.alias} 고도 `, h('b', {}, fmtSigned(rd.altDeg, 1), rd.altDeg < 0 && ' (지평선 아래)'), ` · ${compassKo(rd.azDeg)}쪽, 방위각 ${fmtAz(rd.azDeg, 0)}`),
           ),
         );
       };
@@ -401,6 +425,7 @@ export function setupMissionPanel(ctl: MissionController, skyView: SkyView, deps
       // 문장 안에 고르기 칸을 넣는다. 틀린 칸은 고칠 때까지 표시해 둔다
       const wrongAt = new Set(!done && lastTry && !lastTry.ok ? regradeTry(ctl.mission!, ctl.condition!, st, lastTry.value)?.wrongBlanks ?? [] : []);
       const selects: Record<string, HTMLSelectElement> = {};
+      const tags: Record<string, HTMLElement> = {};
       const sentence = h('p', { class: 'm-sentence' });
       for (const part of sentenceParts(a.sentence)) {
         if ('text' in part) {
@@ -417,26 +442,28 @@ export function setupMissionPanel(ctl: MissionController, skyView: SkyView, deps
           ctl.setTaskDraft({ blank: [id, sel.value] });
         });
         selects[id] = sel;
-        sentence.append(sel);
+        tags[id] = h('span', { class: 'm-tag' }, done ? '틀림' : '다시');
+        sentence.append(sel, tags[id]);
       }
       answerBox.append(sentence);
-      if (done && !rec.ok) answerBox.append(para(`바른 문장: ${filledSentence(a, Object.fromEntries(Object.entries(a.blanks).map(([id, b]) => [id, b.correct])), t)}`, 'm-correct'));
+      if (done && !rec.ok) answerBox.append(para(`바른 문장: ${filledSentence(a, Object.fromEntries(Object.entries(a.blanks).map(([id, b]) => [id, b.correct])), t)}`));
       refreshAnswer = () => {
         const d = ctl.taskRecord()!.draft;
         for (const [id, sel] of Object.entries(selects)) {
           sel.value = d.blanks[id] ?? '';
-          const right = done && d.blanks[id] === a.blanks[id].correct;
-          sel.classList.toggle('wrong', wrongAt.has(id) || (done && !right));
-          sel.classList.toggle('right', right);
-          sel.title = done && !right ? `바른 말: ${t(blankAnswer(a.blanks[id]))}` : '';
+          const wrong = done ? d.blanks[id] !== a.blanks[id].correct : wrongAt.has(id);
+          tags[id].hidden = !wrong;
+          sel.setAttribute('aria-invalid', String(wrong));
+          sel.title = done && wrong ? `바른 말: ${t(blankAnswer(a.blanks[id]))}` : '';
         }
       };
     } else {
       const where = h('p', { class: 'm-status', 'aria-live': 'polite' });
       answerBox.append(where);
-      if (!done) answerBox.append(para('천구를 누르면 그 자리에 보라색 표시가 놓이고, 다시 누르면 옮겨져요. 끌면 천구가 돌아가요. 키보드로는 천구를 고른 뒤 ←·→(방위각), ↑·↓(고도) 키로 옮겨요.', 'hint'));
+      if (!done) answerBox.append(para('천구를 누르면 그 자리에 진분홍 표시가 놓이고, 다시 누르면 옮겨져요. 끌면 천구가 돌아가요. 키보드로는 천구를 고른 뒤 ←·→(방위각), ↑·↓(고도) 키로 옮겨요.', 'hint'));
       refreshAnswer = () => {
         const p = ctl.taskRecord()!.draft.point;
+        where.classList.toggle('set', !status && !!p);
         if (status) where.textContent = status;
         else if (!p) where.textContent = '아직 놓지 않았어요.';
         // 놓은 자리의 수치는 보여 주지 않는다 (숫자를 맞추는 문제가 되지 않게). 대강의 방향과 높이만
@@ -457,20 +484,20 @@ export function setupMissionPanel(ctl: MissionController, skyView: SkyView, deps
       const basis = lastTry?.basis;
       const extra = basis ? st.feedback.basis?.[`${rec.ok ? 'ok' : 'miss'}:${basis}`] : undefined;
       if (a.kind === 'place' && lastTry?.sepDeg !== undefined) fb.append(para(`내가 놓은 곳과 실제 자리는 약 ${Math.round(lastTry.sepDeg)}° 떨어져 있어요.`, 'hint'));
-      if (st.prediction) fb.append(feedback(t(st.feedback.final), 'info'));
+      if (st.prediction) fb.append(feedback(t(st.feedback.final)));
       else {
-        fb.append(feedback(t(rec.ok ? st.feedback.correct : st.feedback.final), rec.ok ? 'ok' : 'info'));
-        if (extra) body.append(para(t(extra), 'm-feedback-text'));
+        fb.append(rec.ok ? feedback(t(st.feedback.correct)) : feedback(t(st.feedback.final), MISS));
+        if (extra) body.append(para(t(extra)));
       }
-      if (st.explain?.length) body.append(h('h3', {}, '설명'), h('ol', { class: 'm-explain' }, ...st.explain.map((x) => h('li', {}, t(x)))));
-      if (st.keyIdea) body.append(h('div', { class: 'm-key' }, h('b', {}, '핵심 '), t(st.keyIdea)));
+      if (st.explain?.length) body.append(...explain(st.explain));
+      if (st.keyIdea) body.append(keyIdea(st.keyIdea));
       const last = ctl.isLastBeforeRecord() && !ctl.mission!.stages.some((s) => s.kind === 'conclude');
-      actions.append(primary(last ? '미션 완료' : t(st.next), () => (last ? ctl.finishTasks() : ctl.next())));
+      actions.append(last ? primary('미션 완료', () => ctl.finishTasks()) : next(t(st.next), () => ctl.next()));
     } else {
       if (lastTry && !lastTry.ok) {
         const g = regradeTry(ctl.mission!, ctl.condition!, st, lastTry.value);
         const left = st.maxTries - rec.tries.length;
-        fb.append(feedback(`${t(g ? taskRetryText(st, g) : st.feedback.retry)} (남은 기회 ${left}번)`, 'warn'));
+        fb.append(feedback(`${t(g ? taskRetryText(st, g) : st.feedback.retry)} (남은 기회 ${left}번)`, RETRY));
       }
       const missing = h('ul', { class: 'm-missing' });
       const submit = primary(st.maxTries === 1 ? '제출하기' : '답 확인하기', async () => {
@@ -479,9 +506,8 @@ export function setupMissionPanel(ctl: MissionController, skyView: SkyView, deps
         const g = ctl.submitTask();
         if (g) live.textContent = st.prediction ? '제출했어요.' : g.ok ? '맞았어요.' : ctl.taskRecord()!.done ? '정답을 확인하세요.' : '다시 골라 보세요.';
       });
-      if (st.maxTries === 1) actions.append(para('제출하면 답을 바꿀 수 없어요.', 'hint'));
-      else if (st.maxTries > 1) actions.append(para(`기회는 ${st.maxTries}번이에요.`, 'hint'));
-      actions.append(missing, submit);
+      const note = para(st.maxTries === 1 ? '제출하면 답을 바꿀 수 없어요.' : `기회는 ${st.maxTries}번이에요.`, 'hint');
+      actions.append(h('div', { class: 'm-note' }, note, missing), submit);
       return () => {
         refreshTime();
         refreshAnswer();
@@ -521,10 +547,10 @@ export function setupMissionPanel(ctl: MissionController, skyView: SkyView, deps
     const match = r.transfer.verdict === 'match';
     body.append(
       para(`내 답: ${SIDE_KO[r.transfer.choice!]}쪽 하늘`, 'hint'),
-      h('p', { class: `m-headline ${match ? 'ok' : 'warn'}` }, h('span', { 'aria-hidden': 'true' }, match ? '✓ ' : '↻ '), match ? '맞았어요.' : '예측과 달랐어요.'),
+      h('p', { class: 'm-headline' }, match ? '맞았어요.' : '예측과 달랐어요.'),
       para(t(st.feedback[r.transfer.verdict!])),
     );
-    actions.append(primary(st.next, () => ctl.next()));
+    actions.append(next(st.next, () => ctl.next()));
     return () => {};
   }
 
@@ -539,17 +565,18 @@ export function setupMissionPanel(ctl: MissionController, skyView: SkyView, deps
       body.append(
         para(`내 답: ${optText(last.option)}`, 'hint'),
         last.evidence ? para(`근거: ${evText(last.evidence)}`, 'hint') : '',
-        feedback(t(last.correct ? st.feedback.correct : st.feedback.final), last.correct ? 'ok' : 'info'),
+        last.correct ? feedback(t(st.feedback.correct)) : feedback(t(st.feedback.final), last.option === 'unsure' ? '' : MISS),
       );
       actions.append(primary(st.finish, () => ctl.finish()));
       return () => {};
     }
     if (last) {
       const why = last.option !== st.correct ? st.feedback.retry[last.option] ?? st.feedback.final : (last.evidence && st.feedback.evidence[last.evidence]) || st.feedback.evidenceDefault;
-      body.append(feedback(`${t(why)} (남은 기회 ${st.maxAttempts - c.attempts.length}번)`, 'warn'));
+      const lead = last.option === st.correct ? '근거를 다시 골라 보세요.' : last.option === 'unsure' ? '' : RETRY;
+      body.append(feedback(`${t(why)} (남은 기회 ${st.maxAttempts - c.attempts.length}번)`, lead));
     }
     const box = h('div');
-    const evBox = h('div', { class: 'm-evidence' });
+    const evBox = h('div');
     body.append(box, h('h3', {}, t(st.evidence.prompt)), evBox);
     const submit = primary('제출하기', () => ctl.submitConclusion());
     actions.append(submit);
@@ -574,7 +601,7 @@ export function setupMissionPanel(ctl: MissionController, skyView: SkyView, deps
       if (!tr?.tries.length) return '하지 않음';
       const n = tr.tries.length;
       if (s.prediction) return `${tryText(s, tr.tries[0].value, t)} → ${tr.ok ? '맞음' : '다름'}`;
-      return tr.ok ? (n === 1 ? '✓ 한 번에 맞힘' : `✓ ${n}번째에 맞힘`) : '정답을 확인함';
+      return tr.ok ? (n === 1 ? '한 번에 맞힘' : `${n}번째에 맞힘`) : '정답을 확인함';
     };
     const card: Node[] = [];
     if (res) {
@@ -590,9 +617,8 @@ export function setupMissionPanel(ctl: MissionController, skyView: SkyView, deps
     for (const s of tasks) card.push(h('dt', {}, s.label), h('dd', {}, taskLine(s)));
     if (concl) card.push(h('dt', {}, '결론'), h('dd', {}, lastC ? t(concl.options.find((o) => o.id === lastC.option)?.text ?? '') : ''));
     body.append(
-      h('h2', {}, st.title),
-      h('div', { class: 'm-card' }, h('p', { class: 'm-card-name' }, r.learner), h('dl', {}, ...card)),
-      h('div', { class: 'm-goal' }, h('b', {}, '이 미션의 목표 '), m.goal),
+      h('div', { class: 'm-card' }, h('h3', {}, st.title), h('p', { class: 'm-headline' }, r.learner), h('dl', { class: 'm-facts' }, ...card)),
+      h('p', {}, h('b', {}, '이 미션의 목표 '), m.goal),
       para(deps.sentNote() === null ? st.note : st.classNote ?? '', 'hint'),
     );
     const msg = h('p', { class: 'hint', 'aria-live': 'polite' });
@@ -602,7 +628,7 @@ export function setupMissionPanel(ctl: MissionController, skyView: SkyView, deps
       const ok = downloadFile(name, JSON.stringify(runsFile(m.id, r.learner, learnerRuns()), null, 2), 'application/json');
       msg.textContent = ok ? `저장했어요: ${name}` : `파일을 저장하지 못했어요. ${copy.hidden ? '선생님께 알려 주세요.' : '[기록 복사하기]를 눌러 주세요.'}`;
     });
-    const copy = h('button', { type: 'button', class: 'wide' }, '기록 복사하기');
+    const copy = h('button', { type: 'button' }, '기록 복사하기');
     copy.addEventListener('click', async () => {
       const ok = await copyText(JSON.stringify(runsFile(m.id, r.learner, learnerRuns())));
       msg.textContent = ok ? '복사했어요. 선생님이 알려 준 곳에 붙여 넣으세요.' : '복사하지 못했어요. 선생님께 화면을 보여 주세요.';
@@ -618,16 +644,16 @@ export function setupMissionPanel(ctl: MissionController, skyView: SkyView, deps
     const rows: Node[] = [];
     const row = (k: string, v: string) => rows.push(h('dt', {}, k), h('dd', {}, v));
     if (r.prediction.firstM !== null) row('첫 예측', `${SIDE_KO[meridianReading(r.prediction.firstM).side]}쪽 하늘`);
-    if (experiment) row('실험', experiment.steps.map((s) => (r.experiment.steps[s.id]?.ok ? '✓' : '·')).join(' '));
+    if (experiment) row('실험', `${experiment.steps.length}가지 가운데 ${experiment.steps.filter((s) => r.experiment.steps[s.id]?.ok).length}가지 맞힘`);
     for (const s of tasks) {
       const tr = r.tasks?.[s.id];
       const lastTry = tr?.tries[tr.tries.length - 1];
-      row(s.label, lastTry ? `${tryText(s, lastTry.value, t)}${tr!.ok ? ' ✓' : ''}` : '');
+      row(s.label, lastTry ? `${tryText(s, lastTry.value, t)} (${tr!.ok ? '맞음' : '다름'})` : '');
     }
     if (r.transfer.choice) row('도전', `${SIDE_KO[r.transfer.choice]}쪽 → ${r.transfer.verdict === 'match' ? '맞음' : '다름'}`);
     if (concl && lastC) row('결론의 근거', lastC.text);
     row('걸린 시간', `${Math.floor(secs / 60)}분 ${secs % 60}초`);
-    const table = h('details', { class: 'm-details' }, h('summary', {}, '표로 보기'), h('dl', { class: 'm-facts' }, ...rows), csvBtn);
+    body.append(h('details', { class: 'm-details' }, h('summary', {}, '표로 보기'), h('dl', { class: 'm-facts' }, ...rows), csvBtn));
     const again = h('button', { type: 'button' }, '다시 하기');
     again.addEventListener('click', () => ctl.restart());
     const leave = h('button', { type: 'button', class: 'm-leave' }, '다른 활동 고르기');
@@ -643,12 +669,12 @@ export function setupMissionPanel(ctl: MissionController, skyView: SkyView, deps
       // 맨 위의 [내 기록 파일로 저장]은 모든 활동의 기록을 담는다. 이 단추는 이 미션만 담는다
       save.textContent = '이 미션 기록만 저장 (.json)';
       copy.hidden = true;
-      actions.append(save, msg, table, h('div', { class: 'm-row' }, again, leave));
+      actions.append(msg, h('div', { class: 'm-row' }, save, again, leave));
       return () => {
         sent.textContent = deps.sentNote() ?? '';
       };
     }
-    actions.append(save, copy, msg, table, h('div', { class: 'm-row' }, again, leave));
+    actions.append(save, msg, h('div', { class: 'm-row' }, copy, again, leave));
     return () => {};
   }
 
@@ -684,30 +710,25 @@ export function setupMissionPanel(ctl: MissionController, skyView: SkyView, deps
   function build(): void {
     const st = ctl.stage!;
     const r = ctl.run;
-    const head = h('div', { class: 'm-head' });
     const stepper = h('ol', { class: 'm-stepper', 'aria-label': '미션 단계' });
     const items = ctl.stepper();
     const cur = items.findIndex((it) => it.ids.includes(st.id));
     items.forEach((it, i) => {
-      let label = it.label;
-      if (i === cur && it.ids.length > 1) label += ` ${it.ids.indexOf(st.id) + 1}/${it.ids.length}`;
-      stepper.append(h('li', { class: i === cur ? 'now' : cur >= 0 && i < cur ? 'done' : '', 'aria-current': i === cur ? 'step' : undefined }, i < cur && cur >= 0 ? `✓ ${label}` : label));
+      const part = i === cur && it.ids.length > 1 ? ` ${it.ids.indexOf(st.id) + 1}/${it.ids.length}` : '';
+      const done = i < cur;
+      stepper.append(h('li', { class: i === cur ? 'now' : done ? 'done' : '', 'aria-current': i === cur ? 'step' : undefined }, it.label + part, done && h('span', { class: 'sr-only' }, ' 마침')));
     });
-    const reset = h('button', { type: 'button', class: 'plain', title: '천구 모형을 처음 방향과 크기로' }, '처음 방향으로');
-    reset.addEventListener('click', () => ctl.resetView());
-    head.append(stepper, reset);
-    const nodes: Node[] = [head];
+    const nodes: Node[] = [h('div', { class: 'm-head' }, h('h2', {}, ctl.mission!.title), stepper)];
     if (r?.prediction.submittedAt && r.prediction.m !== null) {
       const rd = meridianReading(r.prediction.m);
-      nodes.push(h('p', { class: 'm-chip' }, `내 예측: ${SIDE_KO[rd.side]}쪽 하늘 · 고도 약 ${Math.round(rd.altDeg)}°`));
+      nodes.push(h('p', { class: 'm-mine' }, `내 예측: ${SIDE_KO[rd.side]}쪽 하늘 · 고도 약 ${Math.round(rd.altDeg)}°`));
     }
-    if (!ctl.persistent) nodes.push(feedback('이 컴퓨터에는 기록을 저장할 수 없어요. 끝나면 꼭 파일로 저장하세요.', 'warn'));
+    if (!ctl.persistent) nodes.push(para('이 컴퓨터에는 기록을 저장할 수 없어요. 끝나면 꼭 파일로 저장하세요.', 'm-warn'));
     const body = h('div', { class: 'm-body' });
     const actions = h('div', { class: 'm-actions' });
     nodes.push(body, actions);
     panel.replaceChildren(...nodes);
     update = BUILDERS[st.kind](body, actions);
-    panel.scrollTop = 0;
   }
 
   function sync(): void {
@@ -730,9 +751,9 @@ export function setupMissionPanel(ctl: MissionController, skyView: SkyView, deps
       panel.replaceChildren();
       return;
     }
-    // 휴대폰에서는 질문이 한 줄에 다 들어가지 않는다. 활동 고르기에 적은 짧은 이름을 쓴다
-    $('mission-bar-title').replaceChildren(
-      h('span', { class: 'm-long' }, ctl.mission!.title), h('span', { class: 'm-short' }, activityLabel(`mission/${id}`).split(' · ').pop()!));
+    // 질문은 패널의 제목이다. 막대에는 활동 고르기에 적은 짧은 이름을 쓴다
+    $('mission-bar-title').textContent = activityLabel(`mission/${id}`).split(' · ').pop()!;
+    syncLegend();
     const view = ctl.sphereView();
     skyView.setMission(view, onPoint);
     const key = structureKey();
@@ -742,6 +763,14 @@ export function setupMissionPanel(ctl: MissionController, skyView: SkyView, deps
       build();
     }
     update();
+    // 단계가 바뀌면 처음부터 읽고, 답을 낸 뒤에는 그 답에 대한 말이 보이게 한다
+    const said = panel.querySelector('.m-feedback, .m-body > .m-headline');
+    const text = said?.textContent ?? '';
+    const place = `${id}|${ctl.stage!.id}|${ctl.stage!.kind === 'experiment' ? ctl.run!.experiment.step : ''}`;
+    if (place !== shownPlace) $('panel').scrollTop = 0;
+    else if (text && text !== shownText) said!.scrollIntoView({ block: 'nearest' });
+    shownPlace = place;
+    shownText = text;
   }
 
   ctl.onChange(sync);

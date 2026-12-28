@@ -21,9 +21,9 @@ export function setupCompass(sky: AppState['sky']) {
       text(0, -61, '북'), text(67, 5, '동'), text(0, 72, '남'), text(-67, 5, '서'),
     ]),
     el('g', { class: 'needle' }, [
-      el('path', { d: 'M0 -48L8 0H-8Z', fill: 'var(--copper)' }),
+      el('path', { d: 'M0 -48L8 0H-8Z', fill: 'var(--accent)' }),
       el('path', { d: 'M0 41L8 0H-8Z', fill: 'currentColor' }),
-      el('circle', { r: 4, fill: 'var(--panel)' }),
+      el('circle', { r: 4, fill: 'var(--bg)' }),
     ]),
   ].join('');
   const needle = rose.querySelector('.needle')!;

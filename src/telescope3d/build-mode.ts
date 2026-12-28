@@ -1,8 +1,10 @@
 // 조립하기: 부품을 끌어다 끼우고, 순서가 틀리면 까닭을 알려 준다
 import * as THREE from 'three';
+import { ACCENT } from '../views/palette';
 import type { App, Mode } from './app';
 import { Assembly, RULES, TWIN, type Problem, type Task } from './assembly';
 import { h, josa, store } from './dom';
+import { plate } from './ground';
 import { INFO } from './info';
 import { BUILD } from './rig';
 import { PART_IDS, partMass, type PartId } from './spec';
@@ -16,7 +18,7 @@ export interface Progress {
   guided: boolean;
   mistakes: number;
 }
-const OVERVIEW: View = { at: [0.62, 0.5, 0.02], dist: 4.3, yaw: 20, pitch: 21 };
+const OVERVIEW: View = { at: [0.62, 0.36, 0.02], dist: 4.1, yaw: 20, pitch: 21 };
 /** 좁은 화면: 삼각대 자리와 바닥에 놓인 부품이 함께 보이게 */
 const OVERVIEW_NARROW: View = { at: [0.72, 0.36, 0.05], dist: 4.3, yaw: 20, pitch: 26 };
 const ALONE: View = { at: [0.04, 0.76, 0], dist: 3.7, yaw: 32, pitch: 12 };
@@ -59,10 +61,10 @@ export class BuildMode implements Mode {
   private readonly ghost = new THREE.Group();
   private readonly mat = makeMat();
   private readonly ghostMaterials = [
-    new THREE.MeshBasicMaterial({ color: '#efc27f', transparent: true, opacity: 0.2, depthWrite: false }),
-    new THREE.MeshBasicMaterial({ color: '#efc27f', transparent: true, opacity: 0.1, depthWrite: false, depthTest: false }),
+    new THREE.MeshBasicMaterial({ color: ACCENT, transparent: true, opacity: 0.2, depthWrite: false, toneMapped: false }),
+    new THREE.MeshBasicMaterial({ color: ACCENT, transparent: true, opacity: 0.1, depthWrite: false, depthTest: false, toneMapped: false }),
   ];
-  private readonly arrow = new THREE.ArrowHelper(new THREE.Vector3(0, 1, 0), new THREE.Vector3(), 0.1, '#efc27f', 0.03, 0.018);
+  private readonly arrow = new THREE.ArrowHelper(new THREE.Vector3(0, 1, 0), new THREE.Vector3(), 0.1, ACCENT, 0.03, 0.018);
 
   /** 조립 상태가 바뀌면 불린다 */
   onProgress: (p: Progress) => void = () => {};
@@ -263,7 +265,7 @@ export class BuildMode implements Mode {
     this.app.pins.set([]);
     this.app.hover(null);
     await this.insert(id);
-    this.finish(this.asm.needsTightening(id) && this.guided ? `이제 ${josa(INFO[id].screw!, '을', '를')} 조여요. 빛나는 곳을 누르세요.` : `${josa(INFO[id].name, '을', '를')} 끼웠어요.`);
+    this.finish(this.asm.needsTightening(id) && this.guided ? `이제 ${josa(INFO[id].screw!, '을', '를')} 조여요. 진분홍으로 표시한 곳을 누르세요.` : `${josa(INFO[id].name, '을', '를')} 끼웠어요.`);
     return true;
   }
   private async insert(id: PartId): Promise<void> {
@@ -511,18 +513,18 @@ export class BuildMode implements Mode {
           ? `스스로 조립하면서 순서가 어긋난 적이 ${asm.mistakes}번 있었어요. 다시 해 보며 줄여 보세요.`
           : '가대, 추, 경통을 안전한 순서로 올렸어요.'),
         h('p', {}, '추와 경통의 자리를 옮겨 두 축의 균형을 맞춰야 해요.'),
-        h('p', { class: 'care' }, h('strong', {}, '주의'), ' 망원경을 태양 쪽으로 향하게 하지 마세요. 눈을 다치거나 불이 날 수 있어요.'),
+        h('dl', { class: 'notes' }, h('dt', {}, '주의'), h('dd', {}, '망원경을 태양 쪽으로 향하게 하지 마세요. 눈을 다치거나 불이 날 수 있어요.')),
         h('div', { class: 'actions' },
-          h('button', { class: 'main', onclick: () => this.app.go('motion') }, '균형 맞추러 가기'),
+          h('button', { class: 'next', onclick: () => this.app.go('motion') }, '균형 맞추러 가기'),
           h('button', { onclick: () => this.undo() }, '되돌리기'),
           h('button', { onclick: () => this.reset() }, '처음부터')),
       ];
     } else {
       let title = n ? '다음은 무엇일까요?' : '무엇부터 할까요?';
-      let text = '부품 카드를 누르면 하는 일이 나와요.';
+      let text = '부품 그림을 누르면 하는 일이 나와요.';
       if (!guided && loose.length) {
         title = '조이지 않은 나사가 있어요';
-        text = `부품은 모두 끼웠어요. ${loose.map((id) => INFO[id].name).join(', ')}의 빛나는 나사를 누르세요.`;
+        text = `부품은 모두 끼웠어요. ${loose.map((id) => INFO[id].name).join(', ')}의 진분홍 나사를 누르세요.`;
       } else if (info) {
         title = tightening ? `${info.screw} 조이기` : info.name;
         text = tightening ? info.tighten! : info.role;
@@ -531,14 +533,15 @@ export class BuildMode implements Mode {
         h('h2', {}, title),
         h('p', {}, text),
         this.problem && h('div', { class: 'problem', role: 'alert' }, h('strong', {}, KIND[this.problem.kind]), h('p', {}, this.problem.why)),
-        !info || placed ? null : h('dl', {},
-          h('dt', {}, '끼우는 법'), h('dd', {}, info.how),
-          guided && h('dt', {}, '까닭'), guided && h('dd', {}, info.why)),
-        info?.care && (tightening || !placed) ? h('p', { class: 'care' }, h('strong', {}, '주의'), ` ${info.care}`) : null,
+        info && h('dl', { class: 'notes' }, ...([
+          ['끼우는 법', !placed && info.how],
+          ['까닭', !placed && guided && info.why],
+          ['주의', (tightening || !placed) && info.care],
+        ] as const).flatMap(([name, note]) => (note ? [h('dt', {}, name), h('dd', {}, note)] : []))),
         h('div', { class: 'actions' },
           tightening
-            ? h('button', { class: 'main', id: 'do', onclick: () => void this.tighten(selected!) }, '조이기')
-            : !selected || placed ? null : h('button', { class: 'main', id: 'do', onclick: () => void this.attempt(selected) }, guided ? '자동으로 끼우기' : '이 부품 끼우기'),
+            ? h('button', { class: 'primary', id: 'do', onclick: () => void this.tighten(selected!) }, '조이기')
+            : !selected || placed ? null : h('button', { id: 'do', onclick: () => void this.attempt(selected) }, guided ? '자동으로 끼우기' : '이 부품 끼우기'),
           h('button', { id: 'undo', disabled: !asm.log.length, onclick: () => this.undo() }, '되돌리기'),
           h('button', { id: 'reset', disabled: !asm.log.length, onclick: () => this.reset() }, '처음부터')),
       ];
@@ -563,16 +566,18 @@ export class BuildMode implements Mode {
           if (on) this.select(id);
           else this.press = { id, x: p.clientX, y: p.clientY, pointer: p.pointerId };
         },
-      }, h('img', { src: this.app.thumbs.get(id), alt: '', draggable: 'false' }), h('span', {}, guided ? `${PART_IDS.indexOf(id) + 1}. ${INFO[id].name}` : INFO[id].name));
+      }, h('img', { src: this.app.thumbs.get(id), alt: '', draggable: 'false' }), on && h('i', {}, '끼움'),
+        h('span', {}, guided && h('b', {}, `${PART_IDS.indexOf(id) + 1} `), INFO[id].name));
     }));
+    const parts = h('div', { class: 'parts' }, h('h3', {}, '부품'), h('p', { class: 'hint', hidden: asm.done }, '그림을 끌어다 놓아도 돼요.'), cards);
 
     const { panel } = this.app;
     const focus = document.activeElement?.id || document.activeElement?.getAttribute('data-id');
     const [scrollY, scrollX] = [panel.scrollTop, panel.querySelector('.cards')?.scrollLeft ?? 0];
-    const text = body.filter((b): b is HTMLElement => !!b);
-    // 휴대폰에서는 끌어 쓸 카드 한 줄을 설명보다 먼저 둔다
-    if (matchMedia('(max-width: 679px)').matches) panel.replaceChildren(top, bar, cards, ...text);
-    else panel.replaceChildren(top, bar, ...text, h('h3', {}, '부품'), h('p', { class: 'hint', hidden: asm.done }, '카드를 끌어다 놓아도 돼요.'), cards);
+    const text = h('div', {}, ...body);
+    // 휴대폰에서는 끌어 쓸 부품 한 줄을 설명보다 먼저 둔다
+    const phone = matchMedia('(max-width: 679px)').matches;
+    panel.replaceChildren(h('div', {}, top, bar), ...(phone ? [parts, text] : [text, parts]));
     this.mat.visible = !asm.done;
     panel.scrollTop = scrollY;
     cards.scrollLeft = scrollX;
@@ -583,7 +588,7 @@ export class BuildMode implements Mode {
     }
     this.guide(next);
   }
-  /** 무대 위의 안내: 끼울 자리 또는 조일 나사 */
+  /** 그림 위의 안내: 끼울 자리 또는 조일 나사 */
   private guide(next: Task | null): void {
     if (this.drag) return;
     const { app, asm } = this;
@@ -598,23 +603,15 @@ export class BuildMode implements Mode {
     app.pins.set(screws.map((k) => ({
       el: h('button', { class: 'pin', onclick: () => void this.tighten(toTighten!) }, '조이기'),
       // 나사의 바깥쪽에 띄운다. 은색 너트는 흰색 손잡이 아래에 띄워 둘 다 보이게 한다
-      at: () => rig.node(k).localToWorld(new THREE.Vector3(0, 0, k === 'k_center_nut' ? -0.085 : 0.05)),
+      at: () => rig.node(k).localToWorld(new THREE.Vector3(0, 0, k === 'k_center_nut' ? -0.055 : 0.02)),
+      aside: () => rig.node(k).localToWorld(new THREE.Vector3(0, 0, k === 'k_center_nut' ? -0.1 : 0.1)),
     })));
   }
 }
 
-/** 부품을 늘어놓는 매트 */
+/** 부품을 늘어놓는 천 */
 function makeMat(): THREE.Mesh {
-  const [w, d, r] = [1.34, 1.84, 0.05];
-  const s = new THREE.Shape();
-  s.moveTo(-w / 2 + r, -d / 2);
-  s.lineTo(w / 2 - r, -d / 2).quadraticCurveTo(w / 2, -d / 2, w / 2, -d / 2 + r);
-  s.lineTo(w / 2, d / 2 - r).quadraticCurveTo(w / 2, d / 2, w / 2 - r, d / 2);
-  s.lineTo(-w / 2 + r, d / 2).quadraticCurveTo(-w / 2, d / 2, -w / 2, d / 2 - r);
-  s.lineTo(-w / 2, -d / 2 + r).quadraticCurveTo(-w / 2, -d / 2, -w / 2 + r, -d / 2);
-  const m = new THREE.Mesh(new THREE.ShapeGeometry(s), new THREE.MeshStandardMaterial({ color: '#3a4a48', roughness: 1, envMapIntensity: 0.2 }));
-  m.rotation.x = -Math.PI / 2;
-  m.position.set(1.22, 0.003, 0.06);
-  m.receiveShadow = true;
+  const m = plate(new THREE.PlaneGeometry(1.34, 1.84), '#e2e2df', -3);
+  m.position.set(1.22, 0, 0.06);
   return m;
 }

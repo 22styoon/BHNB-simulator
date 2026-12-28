@@ -2,8 +2,8 @@
 // 1) 라이선스 고지: 함께 묶인 공개 소프트웨어·자료의 저작권 표시와 라이선스 원문을 모아
 //    dist/THIRD-PARTY-LICENSES.txt로 쓰고, 화면의 "라이선스 원문" 칸(index.html)에도 넣는다.
 // 2) 서비스 워커: dist/sw.js에 이 빌드의 파일 목록과 빌드 번호를 넣는다.
-//    (처음 연 날 js·css까지 저장해 두어야 다음에 인터넷 없이 열림)
-// 3) 파일 하나짜리 HTML: js·css를 안에 넣은 dist/BHNB-simulator.html.
+//    (처음 연 날 js·css·글꼴까지 저장해 두어야 다음에 인터넷 없이 열림)
+// 3) 파일 하나짜리 HTML: js·css·글꼴을 안에 넣은 dist/BHNB-simulator.html.
 //    이 파일 하나만 있으면 인터넷과 서버 없이 더블클릭으로 열린다 (크롬·엣지·웨일·사파리).
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -50,15 +50,19 @@ const sections = packages.map((p) => {
 });
 sections.push(
   {
-    title: 'd3-celestial 별·별자리 자료 (BSD-3-Clause) — 이 앱의 별 목록, 별자리 선, 한국어 별자리 이름',
+    title: 'd3-celestial 별·별자리 자료 (BSD-3-Clause): 이 앱의 별 목록, 별자리 선, 한국어 별자리 이름',
     text: readFileSync(new URL('src/data/LICENSE-d3-celestial.txt', root), 'utf8').trim(),
   },
   {
-    title: 'meshoptimizer (MIT) — 3D 망원경 모형의 압축을 푸는 부분 (three.js에 함께 들어 있음)',
+    title: 'meshoptimizer (MIT): 3D 망원경 모형의 압축을 푸는 부분 (three.js에 함께 들어 있음)',
     text: readFileSync(new URL('src/telescope3d/LICENSE-meshoptimizer.txt', root), 'utf8').trim(),
   },
   {
-    title: 'Natural Earth (public domain) — world-atlas 지도 자료의 원본',
+    title: 'BHNB Sans 글꼴 (SIL Open Font License 1.1): IBM Plex Sans KR에서 이 앱에 필요한 글자만 골라 이름을 바꾼 것',
+    text: readFileSync(new URL('src/fonts/OFL.txt', root), 'utf8').trim(),
+  },
+  {
+    title: 'Natural Earth (public domain): world-atlas 지도 자료의 원본',
     text: 'Made with Natural Earth. Free vector and raster map data @ naturalearthdata.com.',
   },
 );
@@ -84,10 +88,14 @@ if (!assets.some((a) => a.endsWith('.js')) || !assets.some((a) => a.endsWith('.c
   fail('index.html에서 js·css 파일을 찾지 못했습니다.');
 }
 const icons = readdirSync(new URL('icons/', dist)).map((f) => `./icons/${f}`);
+const built = (ext) => readdirSync(new URL('assets/', dist)).filter((f) => f.endsWith(ext)).map((f) => `./assets/${f}`);
 // 3D 망원경 모형은 그 탭을 열 때 받지만, 인터넷 없이도 열리도록 처음부터 저장해 둔다
-const models = readdirSync(new URL('assets/', dist)).filter((f) => f.endsWith('.glb')).map((f) => `./assets/${f}`);
+const models = built('.glb');
 if (models.length !== 1) fail(`3D 모형 파일 수가 예상과 다릅니다 (${models.length}개).`);
-const precache = ['./', ...assets, ...models, './manifest.webmanifest', ...icons];
+// 글꼴(보통, 굵게)은 css가 부르므로 index.html에는 나오지 않는다 (src/fonts.css)
+const fonts = built('.woff2');
+if (fonts.length !== 2) fail(`글꼴 파일 수가 예상과 다릅니다 (${fonts.length}개). src/style.css가 src/fonts.css를 불러오는지 확인하세요.`);
+const precache = ['./', ...assets, ...fonts, ...models, './manifest.webmanifest', ...icons];
 // 저장할 파일 내용이 하나라도 바뀌면 빌드 번호가 바뀜 → 새 서비스 워커가 설치되고 예전 저장본은 지워짐
 const hash = createHash('sha256');
 for (const url of precache) hash.update(url === './' ? html : readFileSync(new URL(url.slice(2), dist)));
@@ -105,6 +113,7 @@ write('sw.js', sw);
 let single = html;
 let jsCount = 0;
 let cssCount = 0;
+let fontCount = 0;
 single = single.replace(/<script type="module" crossorigin src="([^"]+)"><\/script>/g, (_, src) => {
   jsCount++;
   // 스크립트 안의 "</script" 글자가 태그를 닫지 않도록
@@ -113,7 +122,14 @@ single = single.replace(/<script type="module" crossorigin src="([^"]+)"><\/scri
 });
 single = single.replace(/<link rel="stylesheet" crossorigin href="([^"]+)">/g, (_, href) => {
   cssCount++;
-  return `<style>${read(href)}</style>`;
+  // 글꼴은 글자(data:)로 바꿔 css 안에 넣는다
+  const css = read(href).replace(/url\((["']?)([^"')]+\.woff2)\1\)/g, (_, _quote, file) => {
+    fontCount++;
+    return `url(data:font/woff2;base64,${readFileSync(new URL(file, new URL(href, dist))).toString('base64')})`;
+  });
+  const left = css.match(/url\((?!["']?(?:data:|#))[^)]*\)/);
+  if (left) fail(`css가 아직 바깥 파일을 가리킵니다: ${left[0]}`);
+  return `<style>${css}</style>`;
 });
 // 3D 모형도 글자로 넣는다 (src/telescope3d/rig.ts가 읽음). 파일로 열면 다른 파일을 읽어 올 수 없다
 const glb = readFileSync(new URL(models[0].slice(2), dist)).toString('base64');
@@ -127,8 +143,8 @@ single = single.replace(
   () => `<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,${encodeURIComponent(read('icons/icon.svg'))}" />`,
 );
 
-if (jsCount !== 1 || cssCount !== 1) {
-  fail(`묶을 파일 수가 예상과 다릅니다 (js ${jsCount}개, css ${cssCount}개). vite 설정을 확인하세요.`);
+if (jsCount !== 1 || cssCount !== 1 || fontCount !== fonts.length) {
+  fail(`묶을 파일 수가 예상과 다릅니다 (js ${jsCount}개, css ${cssCount}개, 글꼴 ${fontCount}개). vite 설정을 확인하세요.`);
 }
 if (/src="\.\/assets|href="\.\/assets/.test(single)) fail('아직 바깥 파일을 가리키는 링크가 남아 있습니다.');
 

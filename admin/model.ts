@@ -22,6 +22,8 @@ export interface RowView {
   flag: Flag | null;
   /** 상태를 글로 */
   flagText: string;
+  /** 도우러 가는 사람. 없으면 빈 글 */
+  helpBy: string;
   where: string;
   progress: { at: number; total: number } | null;
   done: boolean;
@@ -102,7 +104,7 @@ export function rowView(s: Student, now: number): RowView {
     code = run.result?.diagnosis || (m?.stages.map((st) => run.tasks?.[st.id]?.code).find(Boolean) ?? '');
   }
   return {
-    id: s.id, group: s.group, name: s.name, presence: p, flag, flagText, where,
+    id: s.id, group: s.group, name: s.name, presence: p, flag, flagText, helpBy: s.helpBy, where,
     progress: run && (inMission || p === 'file') ? progressOf(run) : null, done: !!done, note, code,
   };
 }
@@ -114,7 +116,7 @@ export function groupRows(students: Student[], roster: RosterEntry[], now: numbe
   const here = new Set(students.map((s) => identity(s.group, s.name)));
   for (const r of roster) {
     if (here.has(identity(r.group, r.name))) continue;
-    rows.push({ id: '', group: r.group, name: r.name, presence: 'absent', flag: null, flagText: '아직 안 들어옴', where: '', progress: null, done: false, note: '', code: '' });
+    rows.push({ id: '', group: r.group, name: r.name, presence: 'absent', flag: null, flagText: '아직 안 들어옴', helpBy: '', where: '', progress: null, done: false, note: '', code: '' });
   }
   const groups = new Map<number | null, RowView[]>();
   for (const row of rows) groups.set(row.group, [...(groups.get(row.group) ?? []), row]);

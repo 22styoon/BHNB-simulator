@@ -1,0 +1,13 @@
+/* 우주 시점(space-view.ts)의 이름표. 글자는 먹, 테두리는 종이색이라 지구의 밤 쪽 위에서도 읽힌다 */
+.space-labels { position: absolute; inset: 0; pointer-events: none; z-index: 0; }
+.space-labels .space-label {
+  font: 400 13px/1.55 var(--sans);
+  white-space: nowrap;
+  color: var(--text);
+  paint-order: stroke fill;
+  -webkit-text-stroke: 3px var(--bg);
+}
+.space-labels .space-label.zodiac { color: var(--muted); }
+.space-labels .space-label:is(.sun, .earth, .observer, .star) { font-weight: 700; }
+/* 지구 뒤편에 있는 관찰자 */
+.space-labels .space-label.behind { font-weight: 400; }

@@ -1,0 +1,95 @@
+/* 모형 실험 · 성도 만들기, 네 계절 비교 (CHART-01, ANNUAL-01) */
+#d-chart .lab-main { grid-template-rows: auto minmax(380px, 1fr) auto; overflow-y: auto; scrollbar-width: thin; }
+/* 적도 지도 넷은 이보다 작으면 읽을 수 없다. 낮은 화면에서는 아래로 넘겨 본다 */
+#d-chart .lab-main:has([data-view=four][data-kind=equatorial]) { grid-template-rows: auto minmax(460px, 1fr) auto; }
+#d-chart .lab-stage { display: block; container: chart-stage / size; }
+/* 인쇄한 성도 한 장(.sheet). 조건, 별의 밝기, 설명은 그림 둘레의 빈 종이에 적는다 */
+.chart-plate { height: calc(100% - 8px); display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); background: var(--bg); color: var(--text); }
+/* 발표용: 종이와 먹을 뒤집은 판 (src/charts/star-chart.ts의 dark) */
+.chart-plate[data-style=dark] { --bg: #15171a; --text: #fafaf7; --muted: #b9bab7; --line: #4a4d50; }
+.chart-plate figure { margin: 0; min-width: 0; min-height: 0; }
+.chart-one { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
+/* 그림은 칸의 크기를 바꾸지 않는다. 칸의 크기를 재서 그림을 그리기 때문이다 */
+.sc-box { position: relative; min-width: 0; min-height: 0; margin: 4px 7px; }
+.sc-box svg { position: absolute; inset: 0; margin: auto; display: block; }
+.chart-cap { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 14px; padding: 9px 12px 3px; line-height: 1.45; }
+.chart-cap b { font-size: var(--t4); }
+.chart-cap b span { white-space: nowrap; }
+.chart-plate i { font-style: normal; }
+.chart-cap small { font-size: var(--t5); color: var(--muted); }
+.chart-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 6px 24px; padding: 6px 12px 8px; }
+.chart-mags { flex: none; }
+.chart-mags svg { display: block; }
+#d-chart .lab-stage .chart-note { font-size: var(--t4); line-height: 1.45; color: var(--text); text-wrap: pretty; }
+/* 네 계절: 판 하나를 가는 선으로 나누고 칸의 왼쪽 위에 글자 */
+.chart-four { display: grid; grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, 1fr)); min-height: 0; border-bottom: 1px solid var(--line); }
+.chart-four figure { position: relative; display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
+.chart-four figcaption { display: flex; align-items: baseline; gap: 10px; padding: 4px 12px 0; font-size: var(--t5); }
+.chart-four figcaption b { font-size: var(--t2); line-height: 1.25; }
+.chart-four figure:nth-child(even) { border-left: 1px solid var(--line); }
+.chart-four figure:nth-child(n + 3) { border-top: 1px solid var(--line); }
+
+/* 지평 성도는 둥글어서 네 구석이 빈다. 판이 옆으로 넓으면 글을 구석에 두고 성도를 판 높이만큼 키운다 */
+@container chart-stage (min-aspect-ratio: 115 / 100) {
+  .chart-plate[data-view=one][data-kind=horizon] { grid-template-rows: minmax(0, 1fr); }
+  [data-kind=horizon] :is(.chart-one, .chart-one .sc-box), .chart-plate[data-view=one][data-kind=horizon] .chart-foot { grid-area: 1 / 1 / -1 / -1; }
+  [data-kind=horizon] .chart-cap { position: absolute; display: grid; }
+  [data-kind=horizon] .chart-cap b { display: grid; }
+  [data-kind=horizon] :is(.chart-cap, .chart-four) i { display: none; }
+  .chart-plate[data-view=one][data-kind=horizon] .chart-foot { align-self: end; }
+  #d-chart [data-view=one][data-kind=horizon] .chart-note { width: min(28%, 270px); }
+  [data-kind=horizon] .chart-four figure { grid-template-rows: minmax(0, 1fr); }
+  [data-kind=horizon] .chart-four figcaption { position: absolute; display: grid; }
+  [data-kind=horizon] .chart-four figcaption span { max-width: 6em; }
+}
+/* 낮고 넓은 화면: 적도 지도의 글자는 왼쪽에, 둥근 성도 넷은 한 줄로 */
+@container chart-stage (min-aspect-ratio: 19 / 10) {
+  [data-kind=equatorial] .chart-four figure { grid-template: minmax(0, 1fr) / 88px minmax(0, 1fr); }
+  [data-kind=equatorial] .chart-four figcaption { display: grid; align-content: start; }
+  [data-kind=equatorial] .chart-four i { display: none; }
+}
+@container chart-stage (min-aspect-ratio: 23 / 10) {
+  [data-kind=horizon] .chart-four { grid-template: minmax(0, 1fr) / repeat(4, minmax(0, 1fr)); }
+  [data-kind=horizon] .chart-four figure + figure { border: 0; border-left: 1px solid var(--line); }
+}
+
+#d-chart .lab-metrics strong { white-space: nowrap; }
+#d-chart .lab-controls .seg { margin-bottom: 8px; }
+#d-chart .lab-controls .chips { margin-bottom: 4px; }
+#d-chart .lab-controls .chip small { font-size: inherit; font-weight: 400; color: var(--muted); }
+#d-chart .lab-controls input[type=date] { min-width: 0; }
+
+/* 아래 막대: 바늘(폭 8px) 가운데에 맞춘 눈금 */
+#chart-timeline input[type=range] { position: relative; z-index: 1; }
+#chart-timeline .model-marks span { top: 2px; font-size: var(--t5); }
+#chart-timeline .model-marks span::before { content: ''; position: absolute; top: -17px; left: 50%; width: 1px; height: 8px; background: var(--text); }
+#chart-timeline .model-marks span:first-child { transform: none; }
+#chart-timeline .model-marks span:first-child::before { left: 0; }
+#chart-timeline .model-marks span:last-child { transform: translateX(-100%); }
+#chart-timeline .model-marks span:last-child::before { left: auto; right: 0; }
+
+@media (max-width: 1019px) {
+  #d-chart .lab-main { overflow: visible; }
+  #d-chart .lab-stage { height: clamp(420px, 76vw, 74vh); }
+  #d-chart .lab-stage:has([data-view=one][data-kind=equatorial]) { height: 64vw; }
+  #d-chart .lab-controls > [data-show=four] { border-top: 0; }
+}
+@media (max-width: 679px) {
+  #d-chart .lab-stage, #d-chart .lab-stage:has([data-view=one][data-kind=equatorial]) { height: auto; container-type: normal; }
+  #d-chart .lab-controls > [data-show=four] { border-top: 1px solid var(--line); }
+  #d-chart .lab-metrics strong { white-space: normal; }
+  .chart-plate, .chart-foot { display: block; height: auto; }
+  .chart-one, .chart-four figure { grid-template-rows: auto auto; }
+  .sc-box { aspect-ratio: 1; }
+  /* 자오선의 적경을 읽을 수 있는 크기가 되게 한 줄에 하나씩 */
+  .chart-four { grid-template: none / minmax(0, 1fr); }
+  .chart-four figure + figure { border: 0; border-top: 1px solid var(--line); }
+  [data-kind=equatorial] .sc-box { aspect-ratio: 1.65; }
+  [data-kind=equatorial] .chart-four .sc-box { aspect-ratio: 1.85; }
+  #d-chart .lab-stage .chart-note:not(:empty) { margin-top: 6px; }
+  #chart-timeline .model-clock small { display: none; }
+}
+/* 고대비 모드에서도 별과 종이의 색을 함께 지킨다 */
+@media (forced-colors: active) {
+  .chart-plate { forced-color-adjust: none; }
+}

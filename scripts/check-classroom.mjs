@@ -513,9 +513,12 @@ try {
     // 할 일에 [ ]로 적은 이름이 그 화면에 정말 있는지
     const missing = await web.evaluate(() => {
       const words = [...document.querySelectorAll('#guide .guide-steps b')].map((b) => b.textContent);
-      const top = document.querySelector('.topbar').cloneNode(true);
-      top.querySelector('#guide').remove();
-      const text = [top, document.querySelector('main:not([hidden])')].map((x) => x.textContent).join(' ');
+      // 할 일 자체는 위쪽 줄이나 오른쪽 칸에 있으니, 어디 있든 빼고 센다
+      const text = ['.topbar', 'main:not([hidden])', '#timeline'].map((s) => {
+        const copy = document.querySelector(s).cloneNode(true);
+        copy.querySelector('#guide')?.remove();
+        return copy.textContent;
+      }).join(' ');
       return words.filter((w) => !text.includes(w));
     });
     check((await screenOf(web)) === act.id && missing.length === 0 && (await web.$eval('.guide-ask', (x) => x.textContent.endsWith('?'))), `할 일에 적은 단추가 화면에 있음: ${act.label}`, missing.join(', '));

@@ -36,10 +36,10 @@ export function setupTimeline(state: AppState) {
       </defs>
       ${['above','below'].map(side => `
         <g class="sun-${side}" clip-path="url(#day-${side})">
-          <path fill="currentColor" fill-opacity=".19" d="${curve}L720 24H0Z"/>
-          <path fill="none" stroke="currentColor" stroke-width="1.4" vector-effect="non-scaling-stroke" d="${curve}"/>
+          ${side === 'above' ? `<path fill="currentColor" fill-opacity=".16" d="${curve}L720 24H0Z"/>` : ''}
+          <path fill="none" stroke="currentColor" stroke-width="${side === 'above' ? 2.4 : 1.2}" vector-effect="non-scaling-stroke" d="${curve}"/>
         </g>`).join('')}
-      <path d="M0 24H720" stroke="currentColor" vector-effect="non-scaling-stroke"/>`;
+      <path d="M0 24H720" stroke="var(--text)" vector-effect="non-scaling-stroke"/>`;
   }
   new ResizeObserver(() => plotDay(localParts(state))).observe(scale);
   for (let hour = 0; hour <= 24; hour++) {

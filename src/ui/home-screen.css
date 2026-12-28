@@ -1,0 +1,215 @@
+/* 활동 고르기(첫 화면). 교과서의 단원을 여는 면처럼 질문 하나만 크게 두고, 나머지는 조용한 차례로 둔다.
+   넓은 화면의 등록과 차례는 같은 네 단에 맞춘다: 등록 세 단, 강사 한 단 / 차례 네 단. 질문과 밤하늘은 양쪽 끝에 붙인다.
+   진분홍은 셋에만 쓴다: 오늘의 질문을 여는 단추, 차례에서 그 질문, 하던 중인 미션 */
+.home {
+  --gap: clamp(20px, 2.3vw, 44px);
+  --map: clamp(296px, 33.4vh, 390px);
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0 var(--inset) 8px;
+  border: 0;
+  color: var(--text);
+  background: var(--bg);
+  overflow-y: auto;
+}
+.home[open] {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-content: start;
+  column-gap: var(--gap);
+}
+.home::backdrop { background: var(--bg); }
+.home:focus-visible { outline: none; }
+.home :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.home :is(input, select, .home-item):focus-visible { outline-offset: -2px; }
+.home :is(p, h2, h3, figure) { margin: 0; }
+.home h3 { font: 700 var(--t3)/1.35 var(--sans); letter-spacing: -.02em; }
+.home :is(button, input, select) { border-radius: 0; }
+
+/* 맨 윗줄 */
+.home-top {
+  grid-column: 1 / -1;
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 16px;
+  min-height: 47px;
+  padding-top: 2px;
+  border-bottom: 1px solid var(--text);
+}
+.home .home-brand { display: flex; align-items: baseline; gap: 10px; line-height: 1.4; white-space: nowrap; }
+.home-brand b { font-size: var(--t3); letter-spacing: -.02em; }
+.home-brand span { font-size: var(--t4); color: var(--muted); }
+.home-links { display: flex; gap: 0 clamp(14px, 1.8vw, 28px); }
+.home .home-links button { min-height: 44px; padding: 0; border: 0; font-size: var(--t4); font-weight: 400; color: var(--text); background: none; }
+.home .home-links button:hover { background: none; text-decoration: underline; text-underline-offset: 5px; }
+
+/* 오늘의 질문. 글자의 크기는 가장 긴 줄('계절마다 한밤중에 보이는', 9.9em)이 한 줄에 드는 만큼이다. 문구를 바꾸면 다시 잰다 */
+.home-question { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; align-items: center; column-gap: 18px; padding-block: 16px; }
+.home-question > :is(.home-date, #home-title) { grid-column: 1 / -1; }
+.home .home-date { font-size: var(--t4); line-height: 1.4; color: var(--muted); }
+.home #home-title { margin: 8px 0 18px -.03em; font: 700 clamp(60px, 5.3vw, 104px)/1.14 var(--sans); letter-spacing: -.03em; color: var(--text); }
+#home-title span { display: block; }
+.home .home-today { min-height: 48px; padding: 0 26px; border: 0; font-size: var(--t3); font-weight: 700; letter-spacing: -.02em; color: var(--bg); background: var(--accent); }
+.home .home-today:enabled:is(:hover, :active) { color: var(--bg); background: var(--accent-deep); }
+.home .home-first { display: grid; line-height: 1.35; letter-spacing: -.02em; }
+.home-first span { font-size: var(--t5); color: var(--muted); }
+.home-first b { font-size: var(--t3); }
+
+/* 오늘 밤 9시 서울 하늘. 범례는 지도처럼 그림의 왼쪽 아래에 둔다 */
+.home-sky-map { width: var(--map); aspect-ratio: 1; }
+.home-sky-map svg { display: block; width: 100%; height: auto; }
+.home-sky-key { display: block; margin-bottom: 6px; }
+.home-sky-key svg { display: block; overflow: visible; }
+.home-sky figcaption { font-size: var(--t5); line-height: 1.5; color: var(--muted); }
+.home-sky figcaption > span { display: block; }
+.home-sky text { font-family: var(--sans); fill: var(--text); }
+.home-sky-key text { fill: var(--muted); }
+.home-sky .sky-line { fill: none; stroke: var(--border); stroke-width: .6; }
+.home-sky .sky-dot { fill: var(--text); }
+.home-sky .sky-edge { fill: none; stroke: var(--text); stroke-width: .8; }
+.home-sky .sky-ring { fill: var(--bg); stroke: var(--text); stroke-width: 1; }
+.home-sky .sky-lead { fill: none; stroke: var(--text); stroke-width: .7; }
+.home-sky .sky-name { paint-order: stroke; stroke: var(--bg); stroke-width: 3; stroke-linejoin: round; }
+
+/* 질문은 왼쪽 끝, 밤하늘은 오른쪽 끝. 둘을 한 칸에 겹쳐 놓아서 긴 질문은 범례 위까지 뻗는다 */
+@media (min-width: 860px) {
+  .home-question, .home-sky { grid-area: 2 / 1 / 3 / -1; }
+  .home-question { z-index: 1; pointer-events: none; }
+  .home-question > * { pointer-events: auto; justify-self: start; }
+  .home-sky { justify-self: end; display: flex; flex-direction: row-reverse; align-items: flex-end; gap: 18px; padding-block: 8px; }
+  .home-sky figcaption { margin-bottom: -3px; }
+}
+
+/* 수업 참여: 가로로 긴 띠 한 줄 */
+.home-class { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: center; column-gap: var(--gap); padding-block: 11px 3px; border-top: 1px solid var(--text); }
+.home .home-form { grid-column: 1 / 4; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); justify-content: normal; align-items: start; gap: 4px var(--gap); margin: 0; }
+.home-join { grid-row: span 2; }
+.home-join p { margin-top: 3px; font-size: var(--t4); line-height: 1.5; }
+.home-join p span { display: inline-block; }
+.home-fields { grid-column: 2 / 4; display: flex; align-items: flex-end; gap: 10px; min-width: 0; }
+.home-fields label { display: grid; gap: 3px; min-width: 0; font-size: var(--t5); line-height: 1.35; color: var(--muted); }
+.home .home-fields :is(select, input) { width: 100%; min-height: 44px; padding: 6px 10px; border: 1px solid var(--border); font-size: 16px; color: var(--text); background: var(--bg); }
+.home-fields input::placeholder { color: var(--muted); opacity: 1; }
+.home-fields .home-code, .home-fields .home-nick { flex: 1 1 0; }
+.home-fields .home-code input { font-size: var(--t3); letter-spacing: .04em; }
+/* 안내 글은 옆 칸과 같은 크기라야 같은 높이에 놓인다 */
+.home-fields .home-code input:placeholder-shown { font-size: 16px; letter-spacing: 0; }
+.home-fields .home-group { flex: none; width: 92px; }
+.home .home-enter { flex: none; min-height: 44px; min-width: 152px; padding: 0 12px; border: 1px solid var(--text); font-size: 16px; font-weight: 700; letter-spacing: -.02em; color: var(--bg); background: var(--text); }
+.home .home-enter:enabled:is(:hover, :active) { color: var(--text); background: var(--bg); }
+/* 꺼진 단추도 글은 읽혀야 한다: 흐리게 하지 않고 채움을 뺀다 */
+#home button:disabled { opacity: 1; color: var(--muted); border-color: var(--border); background: var(--surface); }
+.home-notes { grid-column: 2 / 4; min-height: 20px; }
+.home :is(.home-small, .home-problem) { font-size: var(--t5); line-height: 1.5; color: var(--muted); }
+.home .home-problem { font-weight: 700; color: var(--text); }
+.home .home-problem:empty, .home .home-problem:not(:empty) + .home-small { display: none; }
+
+/* 들어온 학생 */
+.home-student { grid-column: 1 / 4; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: center; gap: 2px var(--gap); min-height: 64px; }
+.home-student > :is(strong, p) { grid-column: 1 / 3; }
+.home-student strong { font-size: var(--t2); line-height: 1.3; letter-spacing: -.03em; }
+.home-student p { font-size: var(--t4); line-height: 1.5; }
+.home-acts { grid-area: 1 / 3 / span 2; display: flex; flex-wrap: wrap; gap: 10px; }
+.home .home-acts button { min-height: 44px; padding: 0 16px; border-color: var(--text); font-size: var(--t4); font-weight: 400; }
+
+/* 강사와 조교 */
+.home-staff { grid-column: 4; display: grid; position: relative; min-height: 44px; padding: 9px 18px 10px; border: 1px solid var(--border); line-height: 1.4; color: var(--text); text-decoration: none; }
+.home-staff::before { content: ''; position: absolute; inset: -6px auto -6px calc(var(--gap) / -2); border-left: 1px solid var(--border); }
+.home-staff b { font-size: 16px; letter-spacing: -.02em; }
+.home-staff span { font-size: var(--t5); color: var(--muted); }
+.home-staff:hover { color: var(--text); background: var(--surface); }
+
+/* 차례 */
+.home-list { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px var(--gap); padding-top: 11px; }
+.home-missions { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: start; column-gap: var(--gap); }
+.home .home-list h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 3px; padding-bottom: 3px; border-bottom: 1px solid var(--text); }
+.home-missions h3 { grid-column: 1 / -1; }
+.home-list h3 span { font-size: var(--t5); font-weight: 400; letter-spacing: -.01em; color: var(--muted); }
+/* 누르는 자리는 글보다 양옆으로 8px씩 넓다. 글의 왼쪽 끝은 제목의 줄과 맞는다 */
+.home .home-item { display: block; width: calc(100% + 16px); max-width: none; min-height: 0; margin-inline: -8px; padding: 2px 8px 3px; border: 0; text-align: left; white-space: normal; font-weight: 400; color: var(--text); }
+.home .home-item:enabled:active { color: var(--text); background: var(--surface); }
+.home-ask { display: block; font-size: var(--t4); line-height: 1.3; letter-spacing: -.02em; text-wrap: balance; }
+.home-line { display: block; font-size: var(--t5); line-height: 1.3; color: var(--muted); }
+.home-item :is(.home-mark.on, .home-now) { white-space: nowrap; }
+.home-item :is(.home-mark.on, .home-now)::before { content: '· '; font-weight: 400; color: var(--muted); }
+.home-item .home-mark.done { font-weight: 700; color: var(--text); }
+.home-item .home-mark.doing { color: var(--accent); }
+.home-item.today .home-ask, .home-item .home-now { color: var(--accent); }
+
+/* 짧은 마지막 단의 빈자리에 마지막 안내 한 줄 */
+.home-list > :nth-last-child(2) { grid-area: 2 / 4; }
+.home-end { grid-area: 2 / 4; align-self: end; }
+
+/* 위아래로 넉넉한 화면(교실 프로젝터): 남는 높이를 줄 사이에 나눈다 */
+@media (min-width: 1180px) and (min-height: 1000px) {
+  .home { --map: clamp(360px, 36vh, 420px); }
+  .home-sky { padding-block: 16px; }
+  .home-class { padding-block: 15px 7px; }
+  .home-list { row-gap: 20px; padding-top: 16px; }
+  .home .home-list h3 { margin-bottom: 6px; padding-bottom: 5px; }
+  .home .home-item { padding-block: 4px 5px; }
+}
+
+/* 태블릿과 작은 창: 차례는 두 단 */
+@media (max-width: 1179px) {
+  .home { --map: clamp(256px, 31vw, 310px); }
+  .home #home-title { font-size: clamp(34px, calc((100vw - 330px) / 10), 64px); }
+  .home-class { grid-template-columns: minmax(0, 1fr) auto; }
+  .home-class:not(:has(> .home-staff:not([hidden]))) { grid-template-columns: minmax(0, 1fr); }
+  .home .home-form { grid-column: 1; display: block; }
+  .home-fields { margin-top: 8px; }
+  .home-fields .home-nick { max-width: 340px; }
+  .home-notes { margin-top: 4px; }
+  .home-student { grid-column: 1; grid-template-columns: minmax(0, 1fr) auto; }
+  .home-student > :is(strong, p) { grid-column: 1; }
+  .home-acts { grid-column: 2; }
+  .home-staff { grid-column: 2; }
+  .home-list { display: block; columns: 2; column-gap: var(--gap); }
+  .home-list section { break-inside: avoid; margin-bottom: 18px; }
+  .home-missions { column-span: all; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home .home-item { padding-block: 5px 6px; }
+}
+@media (max-width: 859px) {
+  .home[open] { grid-template-columns: minmax(0, 1fr) auto; }
+  .home-question { padding-block: 24px; }
+  .home-sky { padding-block: 12px; }
+  .home-sky figcaption { padding-top: 8px; }
+  .home-sky-key { margin-bottom: 4px; }
+  .home-class { grid-template-columns: minmax(0, 1fr); padding-bottom: 8px; }
+  .home-staff { grid-column: 1; grid-template-columns: auto auto; align-items: baseline; justify-content: space-between; gap: 0 12px; margin-top: 12px; }
+  .home-staff::before { display: none; }
+}
+/* 휴대폰: 질문, 수업 참여, 차례, 밤하늘 차례로 한 단 */
+@media (max-width: 679px) {
+  .home { --map: min(100%, 340px); padding-inline: 16px; }
+  .home[open] { display: flex; flex-direction: column; }
+  .home-top { flex-wrap: wrap; }
+  .home-brand span { display: none; }
+  .home-question { padding-block: 22px 24px; }
+  .home #home-title { font-size: clamp(27px, 8.7vw, 44px); }
+  .home .home-sky { order: 1; width: auto; margin-top: 12px; padding-block: 14px 12px; border-top: 1px solid var(--text); }
+  .home-sky-map { margin-inline: auto; }
+  .home-sky figcaption { padding-top: 8px; }
+  .home-fields { flex-wrap: wrap; }
+  .home-fields .home-code, .home .home-enter { flex: 1 0 100%; }
+  .home-fields .home-nick { max-width: none; }
+  .home-student { grid-template-columns: minmax(0, 1fr); padding-block: 4px; }
+  .home-acts { grid-area: auto; margin-top: 8px; }
+  .home-class { padding-bottom: 16px; border-bottom: 1px solid var(--text); }
+  .home-list { columns: auto; padding-top: 16px; }
+  .home-list section { margin-bottom: 24px; }
+  .home-missions { grid-template-columns: minmax(0, 1fr); }
+  .home .home-list h3 { margin-bottom: 0; }
+  .home .home-item { width: 100%; min-height: 48px; margin-inline: 0; padding: 8px 0 9px; }
+  .home .home-item + .home-item { border-top: 1px solid var(--line); }
+}
+/* 아주 좁은 휴대폰: 맨 윗줄이 두 줄이 되고, 강사 칸의 두 글은 위아래로 */
+@media (max-width: 359px) {
+  .home-top { padding-top: 10px; }
+  .home-staff { grid-template-columns: minmax(0, 1fr); }
+}

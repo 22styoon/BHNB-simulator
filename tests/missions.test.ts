@@ -245,7 +245,7 @@ describe('coord-03 관측 기록 고치기', () => {
     expect(sep).toBeGreaterThan(53);
     expect(sep).toBeLessThan(55.5);
     expect(t('C').decDeg - t('R').decDeg).toBeCloseTo(sep, 0);
-    // 주황 선(적경 79°)이 두 별 가까이 있다
+    // 굵은 파란 선(적경 79°)이 두 별 가까이 있다
     for (const k of ['C', 'R']) expect(Math.abs(t(k).raDeg - 79)).toBeLessThan(1);
     // 두 별 모두 지평선 위
     for (const k of ['C', 'R']) expect(t(k).altDeg).toBeGreaterThan(20);

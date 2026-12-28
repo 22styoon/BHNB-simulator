@@ -43,7 +43,7 @@ export const INFO: Record<PartId, PartInfo> = {
     from: [0, 0, 140],
     explode: [0, 0, 0],
     mat: { x: 1.22, z: -0.62, rot: [0, 90, 0] },
-    view: { dist: 4.3, yaw: 24, pitch: 20 },
+    view: { dist: 3.5, yaw: 12, pitch: 20 },
   },
   p_mount: {
     name: '가대',
@@ -102,7 +102,7 @@ export const INFO: Record<PartId, PartInfo> = {
     care: '추가 떨어지는 방향에 서 있지 마세요. 빼 둔 추봉나사는 잃어버리지 않도록 삼각판에 올려 두세요.',
     from: [0, 0, 330],
     explode: [0, 0, 300],
-    mat: { x: 0.8, z: 0.2 },
+    mat: { x: 0.98, z: 0.17 },
     view: { dist: 1.7, yaw: 82, pitch: 10 },
   },
   p_cw_cap: {
@@ -114,12 +114,12 @@ export const INFO: Record<PartId, PartInfo> = {
     from: [0, 0, 70],
     turns: 3,
     explode: [0, 0, 190],
-    mat: { x: 0.95, z: 0.16, rot: [180, 0, 0] },
+    mat: { x: 0.83, z: 0.24, rot: [180, 0, 0] },
     view: { dist: 1.1, yaw: 78, pitch: 6 },
   },
   p_tube: {
     name: '경통',
-    role: '대물렌즈로 별빛을 모아요. 구경 100 mm, 초점거리 800 mm의 굴절망원경이에요. 경통 밴드가 달린 채로 다뤄요.',
+    role: '대물렌즈로 별빛을 모아요. 구경 100\u00a0mm, 초점거리 800\u00a0mm의 굴절망원경이에요. 경통 밴드가 달린 채로 다뤄요.',
     how: '대물렌즈가 동쪽을 보게 들고, 밴드 아래의 도브테일 바를 가대의 안장 홈에 밀어 넣어요. 그다음 경통 고정나사를 조여요.',
     why: '크고 비싼 부품이라 추까지 달아 받칠 준비가 끝난 뒤에 올려요.',
     screw: '경통 고정나사',

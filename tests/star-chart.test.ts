@@ -10,6 +10,7 @@ import {
   type ChartConditions, type XY,
 } from '../src/engine/star-chart';
 import { WHY_ANSWER, WHY_CHOICES, answerKey, chartDocument, drawOrbit, studentSheet, teacherSheet, wrapLines, type SheetOptions } from '../src/charts/star-chart';
+import { EQUATORIAL, HORIZONTAL, INK, SOLAR } from '../src/views/palette';
 
 const SEOUL: ChartConditions = { latDeg: 37.5, lstDeg: 270, sun: null };
 const close = (a: number, b: number, eps = 1e-9) => Math.abs(a - b) < eps;
@@ -192,6 +193,24 @@ describe('성도 한 장', () => {
     expect(scene.pole![0]).toBeCloseTo(0, 12);
     expect(scene.pole![1]).toBeCloseTo((90 - 37.5) / 90, 12);
   });
+  it('적경 눈금은 천구의 적도 위에 있고, 지평선 위에서 한 시간마다 하나씩이다', () => {
+    const { raTicks } = chartScene(SEOUL, { kind: 'horizon', magLimit: 1, layers: DEFAULT_LAYERS });
+    expect(raTicks.map((t) => t.h)).toEqual(Array.from({ length: 24 }, (_, h) => h).filter((h) => altitudeOf(sphToVec(h * 15, 0), SEOUL) >= 4));
+    // 서울에서 남중한 적경 18h의 눈금은 자오선 위, 고도 52.5°에서 남쪽(아래)을 향한다
+    const t = raTicks.find((x) => x.h === 18)!;
+    expect(t.xy[0]).toBeCloseTo(0, 12);
+    expect(t.xy[1]).toBeCloseTo(-37.5 / 90, 12);
+    expect(t.dir[0]).toBeCloseTo(0, 9);
+    expect(t.dir[1]).toBeCloseTo(-1, 9);
+  });
+  it('기준선의 색은 앱의 다른 그림과 같고, 점선은 쓰지 않는다 (점선은 천구 뒤쪽이라는 뜻)', () => {
+    for (const kind of ['horizon', 'equatorial'] as const) {
+      const svg = chartDocument(chartScene(SEOUL, { kind, magLimit: 4, layers: { ...DEFAULT_LAYERS, ecliptic: true } }), { style: 'print', size: 1000 });
+      for (const color of [INK, HORIZONTAL, EQUATORIAL, SOLAR]) expect(svg).toContain(`stroke="${color}"`);
+      expect(svg).not.toContain('stroke-dasharray');
+      expect(svg).toContain('별의 밝기');
+    }
+  });
   it('층을 끄면 그리지 않는다', () => {
     const off = Object.fromEntries(Object.keys(DEFAULT_LAYERS).map((k) => [k, false])) as unknown as typeof DEFAULT_LAYERS;
     const scene = chartScene({ ...SEOUL, sun: idealSun(90).v }, { kind: 'horizon', magLimit: 4, layers: off });
@@ -262,6 +281,13 @@ describe('네 계절 성도 (ANNUAL-01)', () => {
     // 성도 그림 자체는 같은 네 장 (순서만 다름)
     const strip = (part: string) => part.replace(/^.*?<g transform="translate\([^)]*\)">/, '');
     expect(chartParts(studentSheet(otherSet, opts)).map(strip).sort()).toEqual(parts.map(strip).sort());
+  });
+  it("학생용 성도에는 계절 이름으로 읽힐 '춘분점'을 쓰지 않는다 (교사용에는 있다)", () => {
+    for (const kind of ['horizon', 'equatorial'] as const) {
+      const set = seasonSet(37.5, 0, 41);
+      for (const body of chartParts(studentSheet(set, { ...opts, kind }))) expect(body).not.toContain('춘분점');
+      expect(chartParts(teacherSheet(set, { ...opts, kind }, 41, 'u')).join('')).toContain('춘분점');
+    }
   });
   it('교사용 정답지와 정답표는 글자와 계절을 짝 짓는다', () => {
     const set = seasonSet(37.5, -3, 99);

@@ -32,7 +32,7 @@ export function gearControls(state: AppState, c: Camera) {
 export function exposeControls(state: AppState, c: Camera) {
   return section('촬영 설정', targetControl(state)
     + select('seconds', '한 장의 노출', 'v'+EXPOSURES.indexOf(c.seconds), options(EXPOSURES, '초'))
-    + buttons(...[1, 10, 100].map((s) => button('time'+s, s+'초', s === c.seconds ? 'on' : '')))
+    + buttons(...[1, 10, 100].map((s) => `<button data-action="time${s}" class="${s === c.seconds ? 'on' : ''}" aria-pressed="${s === c.seconds}">${s}초</button>`))
     + range('frames', '촬영 장수', c.frames, 1, 32, 1, ' 장')
     + '<div class="capture-feedback" role="status"></div>')
     + section('초점과 추적', range('focus', '초점 이탈', c.focus, 0, 7, 0.5, ' px')

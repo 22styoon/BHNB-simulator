@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { DESIGNS, ELEMENTS, OBJECTIVES, defaultTelescope, optics, type ElementType, type Objective, type Telescope } from '../src/engine/optics';
-import { assemblyDiagram, assemblyGeometry, benchDiagram } from '../src/views/optical-diagrams';
+import { assemblyDiagram as drawAssembly, assemblyGeometry, benchDiagram, type AssemblyOptions } from '../src/views/optical-diagrams';
 
 const designs = Object.keys(DESIGNS) as Telescope['design'][];
 const objectives = Object.keys(OBJECTIVES) as Objective[];
@@ -13,6 +13,12 @@ const extremes: Partial<Telescope>[] = [
   {}, { aperture: 40, focal: 300, eyepiece: 3 }, { aperture: 300, focal: 300, eyepiece: 40 },
   { aperture: 300, focal: 2400, eyepiece: 40 }, { aperture: 40, focal: 2400, eyepiece: 3 },
 ];
+
+/** 그림과 그 아래에 적는 글을 이은 것 */
+const assemblyDiagram = (s: Telescope, opts?: AssemblyOptions) => {
+  const { svg, notes } = drawAssembly(s, opts);
+  return svg + notes;
+};
 
 /** 여는 태그와 닫는 태그가 짝을 이루는지(간단한 검사) */
 function balanced(svg: string) {
@@ -126,7 +132,9 @@ describe('사출동공', () => {
         expect(tag).not.toContain('stroke-dasharray');
       }
       expect(svg).toContain(`사출동공 ${optics(s).pupil.toFixed(2)} mm`);
-      expect(svg).toMatch(/r="21"[^>]*stroke-dasharray/); // 지름 7 mm 눈동자
+      expect(attr(svg, 'eye-pupil', 'r')).toBe(21); // 지름 7 mm 눈동자
+      // 점선은 실제 빛이 없는 곳에만 쓴다
+      expect(svg.includes('stroke-dasharray')).toBe(design === 'galileo');
     }
   });
 });
@@ -193,6 +201,50 @@ describe('색수차 확대 그림', () => {
     const svg = assemblyDiagram(scope({ objective: 'singlet' }));
     expect(svg).not.toContain('chromatic-inset');
     expect(svg).not.toContain('focus-blue');
+  });
+});
+
+/** 그림 속 이름표와 광선. 이름표의 자리는 넉넉하게 어림한다 */
+const texts = (svg: string) => [...svg.matchAll(/<text x="([-\d.]+)" y="([-\d.]+)"[^>]*?text-anchor="(\w+)" font-size="(\d+)"[^>]*>([^<]+)</g)]
+  .map(([, x, y, anchor, size, name]) => {
+    const w = [...name].reduce((sum, ch) => sum + (/[가-힣]/.test(ch) ? 0.92 : ch === ' ' ? 0.3 : 0.6), 0) * +size;
+    const left = anchor === 'start' ? +x : anchor === 'end' ? +x - w : +x - w / 2;
+    return { name, left, right: left + w, top: +y - 0.75 * +size, bottom: +y + 0.1 * +size };
+  });
+
+describe('그림을 놓일 자리에 맞춘다', () => {
+  const sizes = [{ width: 985, height: 600 }, { width: 932, height: 330 }, { width: 754, height: 420 }, { width: 350, height: 270 }];
+  it('이름표가 그림 밖으로 나가지 않고 서로 겹치지 않는다', () => {
+    for (const size of sizes) {
+      const figures = [
+        ...designs.flatMap((design) => barlows.flatMap((barlow) => [70, 100, 200, 300].flatMap((aperture) => [false, true].map((showChromatic) =>
+          ({ what: `${design} ${barlow}× ${aperture} mm`, svg: drawAssembly(scope({ design, barlow, aperture }), { size, showChromatic }).svg }))))),
+        ...(Object.keys(ELEMENTS) as ElementType[]).flatMap((type) => [5, 12, 25].flatMap((f) => [3, 7, 12, 14, 24, 30, 50].map((d) =>
+          ({ what: `${type} ${f} cm, 물체 ${d} cm`, svg: benchDiagram(type, d, f, size).svg })))),
+      ];
+      for (const { what, svg } of figures) {
+        const all = texts(svg);
+        for (const [i, a] of all.entries()) {
+          const at = `${size.width}×${size.height} ${what}: ${a.name}`;
+          expect(a.left, at).toBeGreaterThanOrEqual(0);
+          expect(a.right, at).toBeLessThanOrEqual(size.width);
+          expect(a.top, at).toBeGreaterThanOrEqual(0);
+          expect(a.bottom, at).toBeLessThanOrEqual(size.height);
+          for (const b of all.slice(i + 1)) {
+            expect(a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom, `${at} / ${b.name}`).toBe(false);
+          }
+        }
+      }
+    }
+  });
+
+  it('광학대의 셋째 광선은 상의 끝 높이로 나란히 나가고, 렌즈를 벗어나면 긋지 않는다', () => {
+    expect(benchDiagram('convexLens', 30, 12).notes).toContain('초점을 지나서 온 빛');
+    expect(benchDiagram('concaveLens', 30, 12).notes).toContain('렌즈 너머의 초점을 향하는 빛');
+    expect(benchDiagram('convexMirror', 30, 12).notes).toContain('거울 뒤의 초점을 향하는 빛');
+    expect(benchDiagram('convexLens', 12, 12).notes).not.toContain('초점을 지나서 온 빛'); // 초점 위: 상이 없다
+    expect(benchDiagram('convexLens', 30, 12).svg).not.toContain('stroke-dasharray'); // 실상에는 연장선이 없다
+    expect(benchDiagram('convexLens', 7, 12).svg).toContain('stroke-dasharray');
   });
 });
 

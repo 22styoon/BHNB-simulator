@@ -1,110 +1,49 @@
-/* 망원경 조립(3D). 모든 규칙을 .t3d-main, .t3d-panel 아래에 두어 다른 화면에 새지 않게 한다. */
+/* 망원경 조립(3D). 모든 규칙을 .t3d-main, .t3d-stage, .t3d-panel 아래에 두어 다른 화면에 새지 않게 한다. */
 .t3d-main.lab-main { grid-template-rows: auto minmax(0, 1fr); }
-.t3d-main .lab-head { padding-bottom: 14px; }
-.t3d-modes button { padding-inline: 14px; white-space: nowrap; }
-.t3d-modes button[aria-pressed=true] { color: var(--accent); border-color: var(--accent); background: var(--surface); font-weight: 700; z-index: 1; }
+.t3d-modes button { padding-inline: 14px; }
+.t3d-modes button[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.t3d-modes button:focus-visible { outline-offset: -4px; }
+.t3d-modes button[aria-pressed=true]:focus-visible { outline-color: #fff; }
 
-.t3d-stage.lab-stage { container-type: size; position: relative; display: block; overflow: hidden; padding: 0; min-height: 0; height: auto; }
+/* 그림판. 끌고 돌리는 그림이라 정해진 크기에 넘치는 것은 자른다 */
+.t3d-stage.lab-stage { container-type: size; position: relative; display: block; overflow: hidden; height: auto; }
 .t3d-view { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
-.t3d-stage .t3d-loading { position: absolute; inset: 0; display: grid; place-content: center; margin: 0; padding: 24px; text-align: center; font-size: 15px; }
+.t3d-stage .t3d-loading { position: absolute; inset: 0; display: grid; place-content: center; padding: 24px; text-align: center; font-size: var(--t4); color: var(--text); }
 .t3d-dragging, .t3d-dragging * { cursor: grabbing !important; user-select: none; }
 
+/* 그림 위의 글과 단추: 종이 바탕에 먹 글자 */
+.t3d-stage :is(.tip, .t3d-notice, .t3d-views button, .t3d-scope button) { background: var(--bg); }
 .t3d-pins { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-.t3d-pins > * { position: absolute; left: 0; top: 0; }
-.t3d-pins .pin {
-  pointer-events: auto;
-  min-height: 34px;
-  padding: 4px 13px;
-  border: 0;
-  border-radius: 17px;
-  background: var(--accent);
-  color: #20170a;
-  font-weight: 700;
-  box-shadow: 0 2px 10px #0008;
-}
-.t3d-pins .axis { padding: 1px 8px; font-size: 12.5px; white-space: nowrap; color: var(--c); background: #06121fcc; border-radius: 2px; }
-.t3d-pins .tip { padding: 3px 9px; font-size: 13px; white-space: nowrap; background: var(--text); color: #1d2b30; border-radius: 2px; z-index: 3; }
-
+.t3d-pins > * { position: absolute; left: 0; top: 0; white-space: nowrap; }
+.t3d-pins .pin { pointer-events: auto; min-height: 32px; border-color: var(--accent); background: var(--accent); color: #fff; font-weight: 700; }
+.t3d-pins .pin:enabled:hover { background: var(--accent-deep); }
+.t3d-pins .pin:focus-visible { outline-color: #fff; outline-offset: -4px; }
+.t3d-pins .axis { padding: 0 5px; font-size: var(--t5); font-weight: 700; color: var(--c); background: var(--bg); }
+.t3d-pins .tip { padding: 2px 8px; font-size: var(--t5); border: 1px solid var(--border); z-index: 3; }
 .t3d-notice {
   position: absolute;
   top: 12px;
   left: 50%;
   max-width: min(560px, calc(100% - 28px));
   width: max-content;
-  padding: 9px 18px;
-  transform: translate(-50%, -14px);
-  opacity: 0;
+  padding: 8px 16px;
+  transform: translateX(-50%);
   visibility: hidden;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  font-size: 15px;
-  font-weight: 550;
-  transition: opacity .2s, transform .2s, visibility .2s;
+  border: 1px solid var(--text);
+  font-size: var(--t4);
   pointer-events: none;
   z-index: 4; /* 극축 망원경의 시야보다 위 */
 }
-.t3d-notice.show { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
-.t3d-notice[data-tone=warn] { border-color: var(--accent); color: var(--accent); }
+.t3d-notice.show { visibility: visible; }
+.t3d-notice[data-tone=warn] { font-weight: 700; }
+.t3d-views { position: absolute; left: 12px; bottom: 12px; display: flex; }
+.t3d-views button + button { margin-left: -1px; }
+.t3d-stage button:enabled:hover:not(.pin) { background: var(--surface); }
 
-.t3d-views { position: absolute; left: 14px; bottom: 14px; display: flex; gap: 1px; }
-.t3d-views button { background: #102332d9; border-color: var(--line); color: var(--muted); }
-
-/* 극축 망원경의 둥근 시야 */
-.t3d-scope {
-  --size: min(100cqh - 138px, 50cqw);
-  position: absolute;
-  top: 0;
-  right: clamp(8px, 3cqw, 40px);
-  bottom: 0;
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  gap: 8px;
-}
-.t3d-scope[hidden] { display: none; }
-.t3d-scope .view { width: max(96px, var(--size)); aspect-ratio: 1; }
-.t3d-scope svg { display: block; overflow: visible; width: 100%; height: 100%; filter: drop-shadow(0 6px 22px #000a); }
-.t3d-scope .field { fill: #0a1626; }
-.t3d-scope .rim { fill: none; stroke: #05090f; stroke-width: 5; }
-.t3d-scope .reticle { fill: none; stroke: #e07a5f; stroke-width: .6; }
-.t3d-scope .spot { fill: none; stroke: var(--accent); stroke-width: 1.1; }
-.t3d-scope .spot.ok { stroke: var(--accent2); stroke-width: 1.8; }
-.t3d-scope path.pole { stroke: var(--accent2); stroke-width: .8; }
-.t3d-scope text.pole { text-anchor: end; }
-.t3d-scope text { font-family: var(--sans); font-weight: 600; fill: var(--text); paint-order: stroke; stroke: #0a1626; stroke-width: 2px; }
-.t3d-scope text.pole { fill: var(--accent2); }
-.t3d-scope text.side { text-anchor: middle; fill: var(--muted); stroke: none; }
-.t3d-scope .screws { display: grid; grid-template-columns: auto auto auto; gap: 6px 8px; align-items: center; padding: 8px 12px; background: #102332e6; }
-.t3d-scope .screws span { font-size: 13px; color: var(--muted); white-space: nowrap; }
-.t3d-scope .screws .short { display: none; }
-.t3d-scope .screws button { min-width: 96px; touch-action: none; user-select: none; }
-.t3d-scope .close { position: absolute; top: 12px; right: 0; background: #102332d9; }
-/* 좁은 화면에서는 모형을 덮고 시야만 크게 본다 */
-@container (max-width: 760px) {
-  .t3d-scope { --size: min(100cqh - 92px, 100cqw - 40px); inset: 0; gap: 4px; background: #06121f; }
-  .t3d-scope .screws { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 5px; padding: 0; background: none; }
-  .t3d-scope .screws span { display: none; }
-  .t3d-scope .screws .short { display: block; flex-basis: 100%; text-align: center; }
-  .t3d-scope .screws button { min-width: 0; padding-inline: 8px; font-size: 14px; }
-  .t3d-scope .close { top: 8px; right: 8px; padding-inline: 10px; }
-  .t3d-stage:has(> .t3d-scope:not([hidden])) .t3d-views { display: none; }
-  /* 알림은 별이 보이는 가운데와 닫는 단추를 피해 시야 아래쪽에 */
-  .t3d-stage:has(> .t3d-scope:not([hidden])) .t3d-notice { top: auto; bottom: 62px; }
-}
-/* 가로로 든 휴대폰처럼 낮은 화면: 시야 옆에 단추를 둔다 */
-@container (max-height: 300px) and (min-width: 480px) {
-  .t3d-scope { --size: calc(100cqh - 20px); inset: 0; grid-template-columns: auto auto; justify-content: center; align-items: center; gap: 24px; background: #06121f; }
-  .t3d-scope .screws { display: grid; }
-  .t3d-scope .screws span { display: none; }
-  .t3d-scope .screws .short { display: block; grid-column: 1 / -1; text-align: left; }
-  .t3d-scope .screws { grid-template-columns: auto auto; }
-  .t3d-stage:has(> .t3d-scope:not([hidden])) .t3d-views { display: none; }
-}
-
+/* 살펴보기의 이름표: 밑줄이 그대로 부품까지 이어진다 */
 .t3d-stage .callouts { position: absolute; inset: 0; pointer-events: none; }
-.t3d-stage .callouts svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: #abc0cd; stroke-opacity: .5; stroke-width: 1; }
-.t3d-stage .callouts .on { stroke: var(--accent); stroke-opacity: 1; stroke-width: 1.5; }
+.t3d-stage .callouts svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--border); stroke-width: 1; }
+.t3d-stage .callouts .on { stroke: var(--accent); stroke-width: 1.5; }
 .t3d-stage .callout {
   position: absolute;
   left: 0;
@@ -112,98 +51,146 @@
   pointer-events: auto;
   min-height: 24px;
   height: 24px;
-  padding: 0 7px;
+  padding: 0 4px;
   border: 0;
-  background: #06121fb8;
-  color: var(--text);
-  white-space: nowrap;
+  background: var(--bg);
 }
-.t3d-stage .callout[aria-pressed=true] { background: var(--accent); color: #20170a; }
+.t3d-stage .callout[aria-pressed=true] { color: var(--accent); font-weight: 700; }
 
-/* [조작 패널]을 접으면 무대만 넓게 (아래의 display: block이 이기지 않게) */
+/* 극축 망원경의 둥근 시야. 무대의 오른쪽을 덮는다 */
+.t3d-scope {
+  --size: min(100cqh - 128px, 50cqw);
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  padding-inline: clamp(10px, 2.4cqw, 28px);
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 10px;
+  background: var(--bg);
+  border-left: 1px solid var(--text);
+}
+.t3d-scope .view { width: max(96px, var(--size)); aspect-ratio: 1; }
+.t3d-scope svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.t3d-scope text { font-family: var(--sans); }
+.t3d-scope .screws { display: grid; grid-template-columns: auto auto auto; gap: 6px 8px; align-items: center; }
+.t3d-scope .screws span { font-size: var(--t5); white-space: nowrap; }
+.t3d-scope .screws .short { display: none; }
+.t3d-scope .screws button { min-width: 96px; touch-action: none; user-select: none; }
+.t3d-scope .close { position: absolute; top: 12px; right: 12px; }
+/* 좁은 화면에서는 모형을 덮고 시야만 크게 본다 */
+@container (max-width: 760px) {
+  .t3d-scope { --size: min(100cqh - 88px, 100cqw - 24px); left: 0; padding: 0; gap: 4px; border: 0; }
+  .t3d-scope .screws { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 5px; }
+  .t3d-scope .screws span { display: none; }
+  .t3d-scope .screws .short { display: block; flex-basis: 100%; text-align: center; }
+  .t3d-scope .screws button { min-width: 0; padding-inline: 9px; }
+  .t3d-scope .close { top: 8px; right: 8px; }
+  .t3d-stage:has(> .t3d-scope:not([hidden])) .t3d-views { display: none; }
+  /* 알림은 별이 보이는 가운데와 닫는 단추를 피해 시야 아래쪽에 */
+  .t3d-stage:has(> .t3d-scope:not([hidden])) .t3d-notice { top: auto; bottom: 62px; }
+}
+/* 가로로 든 휴대폰처럼 낮은 화면: 시야 옆에 단추를 둔다 */
+@container (max-height: 300px) and (min-width: 480px) {
+  .t3d-scope { --size: calc(100cqh - 20px); left: 0; border: 0; grid-template-columns: auto auto; justify-content: center; align-items: center; gap: 24px; }
+  .t3d-scope .screws { display: grid; grid-template-columns: auto auto; }
+  .t3d-scope .screws span { display: none; }
+  .t3d-scope .screws .short { display: block; grid-column: 1 / -1; text-align: left; }
+  .t3d-stage:has(> .t3d-scope:not([hidden])) .t3d-views { display: none; }
+}
+
+/* [조작 패널]을 접으면 무대만 넓게 (아래의 display가 이기지 않게) */
 .workspace.no-panel .t3d-panel.lab-controls.panel { display: none; }
 
-/* 안내 패널 */
+/* 안내 패널: 질문 아래의 여백에 적은 설명 */
 .t3d-panel.lab-controls.panel {
   display: block;
-  padding: 18px clamp(16px, 1.5vw, 24px) 24px;
+  padding-top: 14px;
   overflow-x: hidden;
 
-  & h2 { font-size: 24px; margin: 14px 0 6px; }
-  & h3 { font: 700 15px/1.5 var(--sans); letter-spacing: -.025em; margin-bottom: 4px; color: inherit; }
-  & p { line-height: 1.7; }
-  & p + p { margin-top: 6px; }
-  & button.main { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; flex: 1 1 auto; }
-  & button[aria-pressed=true]:not(.card) { background: var(--accent); border-color: var(--accent); color: #fff; }
-  & button.main:hover { background: #0a4142; }
-  & section { margin-top: 18px; padding-block: 16px 0; }
+  & h2 { font-size: var(--t3); }
+  & h2 + p { margin-top: 2px; }
+  & button[aria-pressed=true]:not(.card, .chip) { background: var(--accent); border-color: var(--accent); color: #fff; }
+  & button[aria-pressed=true]:not(.card, .chip):focus-visible { outline-color: #fff; outline-offset: -4px; }
+  & .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  & .actions .next { padding-left: 0; }
+  & .actions + * { margin-top: 10px; }
   & .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  & .seg button { padding-inline: 16px; flex: none; }
-  & .count { font-size: 15px; font-weight: 650; color: var(--muted); }
-  & progress { appearance: none; display: block; width: 100%; height: 4px; margin-top: 12px; border: 0; background: var(--line); }
+  & .top .seg button { padding-inline: 16px; flex: none; }
+  & .count { font-weight: 700; }
+  & progress { appearance: none; display: block; width: 100%; height: 3px; margin: 12px 0 14px; border: 0; background: var(--line); }
   & progress::-webkit-progress-bar { background: var(--line); }
-  & progress::-webkit-progress-value { background: var(--accent); }
-  & progress::-moz-progress-bar { background: var(--accent); }
-  & dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); line-height: 1.65; }
-  & dt { font-weight: 650; color: var(--accent); white-space: nowrap; }
-  & dd { margin: 0; }
-  & .problem { margin-top: 12px; padding: 10px 14px; border-radius: 4px; background: #f5ebdc; }
-  & .problem strong { color: var(--copper); }
-  & .care { margin-top: 12px; padding: 8px 14px; border-radius: 4px; background: var(--bg); }
-  & .care strong { margin-right: 4px; color: var(--accent); }
-  & .actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 20px; }
-  & .crumb { font-size: 13px; color: var(--muted); margin-bottom: -10px; }
-  & .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
-  & .chips button { min-height: 32px; padding: 3px 10px; }
-  & .check { display: flex; align-items: center; gap: 8px; min-height: 36px; width: fit-content; cursor: pointer; }
-  & .field { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; margin-top: 12px; }
-  & .field label { font-weight: 600; }
-  & .field output { font-weight: 650; color: var(--accent); }
-  & .field input[type=range] { grid-column: 1 / -1; }
+  & progress::-webkit-progress-value { background: var(--text); }
+  & progress::-moz-progress-bar { background: var(--text); }
 
-  & .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; margin-top: 8px; }
+  /* 끼우는 법, 까닭, 주의: 가는 줄로 나눈 여백의 글 */
+  & .notes { display: grid; grid-template-columns: auto minmax(0, 1fr); margin-top: 10px; line-height: 1.6; }
+  & .notes > * { padding-block: 6px; border-top: 1px solid var(--line); }
+  & .notes dt { padding-right: 14px; font-weight: 700; white-space: nowrap; }
+  & .notes dd { margin: 0; text-wrap: pretty; }
+  & .problem { margin-top: 10px; padding-block: 8px; border-block: 1px solid var(--text); }
+  & .problem + .notes > :nth-child(-n + 2) { border-top: 0; }
+
+  /* 부품: 밀착 인화지처럼 종이 위에 그림만 늘어놓는다 */
+  & .parts { margin-top: 16px; padding-top: 10px; border-top: 1px solid var(--line); }
+  & .parts h3 { display: inline; margin-right: 8px; }
+  & .parts .hint { display: inline; }
+  & .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 4px; margin-top: 8px; }
   & .card {
     position: relative;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: flex-start;
-    gap: 0;
+    display: block;
     min-height: 0;
-    padding: 4px 4px 6px;
-    background: var(--bg);
-    border-color: var(--line);
-    font-size: 12.5px;
+    padding: 3px 3px 5px;
+    border: 1px solid transparent;
     line-height: 1.3;
-    text-align: center;
     white-space: normal;
   }
-  & .card img { width: 100%; aspect-ratio: 92 / 60; object-fit: contain; pointer-events: none; }
+  & .card img { display: block; width: 100%; aspect-ratio: 92 / 60; object-fit: contain; pointer-events: none; }
+  & .card span { display: block; text-wrap: balance; }
   & .card[data-state=off], & .card[data-state=next] { cursor: grab; touch-action: pan-y; }
-  & .card[data-state=next] { border-color: var(--copper); box-shadow: inset 0 0 0 1px var(--copper); font-weight: 700; }
-  & .card[data-state=on] { background: transparent; color: var(--muted); }
-  & .card[data-state=on] img { opacity: .32; }
-  & .card[data-state=on]::after { content: '✓'; position: absolute; top: 2px; right: 6px; color: var(--accent); font-size: 14px; font-weight: 700; }
-  & .card[aria-pressed=true] { outline: 2px solid var(--accent); outline-offset: -2px; }
+  & .card[data-state=next] { color: var(--accent); font-weight: 700; }
+  & .card[aria-pressed=true] { border-color: var(--accent); }
+  & .card[data-state=on] { color: var(--muted); }
+  & .card[data-state=on] img { opacity: .25; }
+  & .card i { position: absolute; top: 22%; left: 0; right: 0; font-style: normal; font-weight: 700; color: var(--text); }
 
-  /* 움직이기 */
-  & .gauge { display: grid; grid-template-columns: 3.4em 1fr 3.4em; align-items: center; gap: 8px; font-size: 12.5px; color: var(--muted); }
-  & .gauge span:last-child { text-align: right; }
-  & .gauge div { position: relative; height: 14px; background: linear-gradient(90deg, transparent calc(50% - 1px), var(--muted) 0 calc(50% + 1px), transparent 0), linear-gradient(90deg, transparent 47.5%, #a9cfc2 0 52.5%, transparent 0), linear-gradient(var(--line), var(--line)) center / 100% 2px no-repeat; }
-  & .gauge i { position: absolute; top: 0; width: 8px; height: 14px; margin-left: -4px; background: var(--copper); }
-  & .gauge i.ok { background: var(--accent); }
-  & .say { min-height: 1.7em; font-weight: 600; }
-  & .say.warn { color: var(--copper); }
-  & #s-balance .actions { margin-block: 12px 0; }
-  & #s-point .actions { margin-block: 14px 4px; }
-  & #s-point .actions button { min-width: 10em; }
-  & .read { grid-template-columns: auto 1fr auto 1fr; }
-  & .read dd { font-weight: 650; }
-  & .focus { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 16px; align-items: center; margin-top: 8px; }
-  & .eye { position: relative; width: 104px; height: 104px; border-radius: 50%; background: #0a1420; overflow: hidden; }
-  & .eye b { position: absolute; border-radius: 50%; background: #fff8e8; filter: blur(var(--blur, 0)); box-shadow: 0 0 calc(var(--blur, 0px) * 1.6) calc(var(--blur, 0px) * .9) #fff8e8aa; }
+  /* 살펴보기, 움직이기 */
+  & .chips { margin-top: 12px; }
+  & section { border-top: 1px solid var(--line); }
+  & .gauge { display: grid; grid-template-columns: 3.2em 1fr 3.2em; align-items: center; gap: 8px; font-size: var(--t5); color: var(--muted); }
+  & .gauge > span:last-child { text-align: right; }
+  & .gauge div { position: relative; height: 16px; }
+  & .gauge div > * { position: absolute; top: 0; height: 100%; transform: translateX(-50%); left: 50%; }
+  & .gauge .bar { top: 50%; width: 100%; height: 1px; background: var(--border); }
+  & .gauge .zone { background: var(--surface); border-inline: 1px solid var(--border); }
+  & .gauge .needle { width: 4px; background: var(--text); }
+  & .say { min-height: 1.7em; font-weight: 700; }
+  & .say:empty { min-height: 0; margin: 0; }
+  & .gauge + .say { margin: 3px 0 12px; }
+  & .read { grid-template-columns: auto 1fr auto 1fr; margin: 12px 0 0; }
+  & .read dt:nth-of-type(2n) { margin-left: 14px; }
+  & .focus { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 16px; align-items: center; }
+  /* 접안렌즈로 본 별. 크기와 밝기는 motion-mode.ts가 정한다 */
+  & .eye { position: relative; width: 104px; height: 104px; border-radius: 50%; background: #020511; overflow: hidden; }
+  & .eye b { position: absolute; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; background: #fff; }
 }
 [data-t3d=explore] .t3d-panel .card { cursor: pointer; }
+
+/* 낮은 교실 PC 화면: 설명이 긴 부품에서도 끌어 쓸 그림이 접힌 곳 위에 보이게 줄인다 */
+@media (min-width: 1020px) and (max-height: 799px) {
+  .t3d-panel.lab-controls.panel {
+    padding-top: 10px;
+    & progress { margin: 9px 0; }
+    & h2 + p { line-height: 1.55; }
+    & .notes { margin-top: 7px; line-height: 1.5; }
+    & .notes > * { padding-block: 4px; }
+    & .actions { margin-top: 6px; }
+    & .parts { margin-top: 10px; padding-top: 6px; }
+    & .cards { margin-top: 4px; }
+  }
+}
 
 /* 좁은 화면: 위는 무대, 아래는 안내. 끌어서 조립해야 하므로 화면 전체를 스크롤하지 않는다 */
 @media (max-width: 1019px) {
@@ -216,29 +203,37 @@
   .workspace.module-ws.no-panel:has(> .d-page:not([hidden]) > .t3d-main) { grid-template-rows: minmax(0, 1fr); }
   /* 극축 망원경을 보는 동안에는 무대를 더 높게 */
   .workspace.module-ws:not(.no-panel):has(> .d-page:not([hidden]) > .t3d-main .t3d-scope:not([hidden])) { grid-template-rows: minmax(0, 64fr) minmax(0, 36fr); }
-  .lab .t3d-main.lab-main { display: grid; grid-template-rows: auto minmax(0, 1fr); }
-  .t3d-panel.lab-controls.panel { padding: 12px 14px 18px; }
+  .module-ws .t3d-main.lab-main { grid-area: 1 / 1; display: grid; grid-template-rows: auto minmax(0, 1fr); }
+  .module-ws .t3d-panel.lab-controls.panel { grid-area: 2 / 1; border-top: 0; }
+}
+@media (min-width: 680px) and (max-width: 1019px) {
+  /* 설명은 왼쪽, 부품은 오른쪽 */
+  .t3d-panel.lab-controls.panel:has(> .parts) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto 1fr; column-gap: 32px; align-content: start; }
+  .t3d-panel.lab-controls.panel > .parts { grid-area: 1 / 2 / 4; margin-top: 0; padding-top: 0; border-top: 0; }
+  .t3d-panel.lab-controls.panel:has(> section) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; align-items: start; }
+  .t3d-panel.lab-controls.panel > .lab-check { grid-column: 1 / -1; }
 }
 @media (max-width: 679px) {
-  .t3d-main .lab-head { padding: 8px 12px; grid-template-columns: minmax(0, 1fr); }
-  .t3d-main .lab-head .lab-actions { grid-area: auto; grid-column: 1; justify-content: space-between; }
-  .t3d-main .lab-head h2, .t3d-main .lab-head p { display: none; }
-  .t3d-modes button { padding-inline: 9px; font-size: 12px; }
+  .t3d-main .lab-head { padding: 6px 0; display: flex; }
+  .t3d-main .lab-head > div:first-child { display: none; }
+  .t3d-main .lab-head .lab-actions { flex: 1; justify-content: space-between; }
   .t3d-panel.lab-controls.panel {
-    & h2 { font-size: 20px; margin-top: 10px; }
-    & dl { margin-top: 8px; padding-top: 8px; }
-    & .actions { margin: 12px 0; }
-    & .cards { display: flex; overflow-x: auto; margin-inline: -14px; padding: 2px 14px 6px; scrollbar-width: thin; }
-    & .card { flex: 0 0 96px; }
+    padding-top: 10px;
+    & progress { margin: 10px 0; }
+    /* 끌어 쓸 부품은 한 줄로 두고 옆으로 넘긴다 */
+    & .parts { margin: 0 -8px 12px 0; padding: 0; border: 0; }
+    & .parts :is(h3, .hint) { display: none; }
+    & .cards { display: flex; overflow-x: auto; margin: 0; padding: 0 8px 6px 0; scrollbar-width: thin; }
+    & .card { flex: 0 0 92px; }
     & .card[data-state=off], & .card[data-state=next] { touch-action: pan-x; }
   }
   .t3d-views { left: 8px; bottom: 8px; }
   .t3d-views button { padding: 3px 9px; min-height: 32px; }
-  .t3d-notice { top: 8px; font-size: 14px; padding: 7px 14px; }
-  .t3d-stage .callout { font-size: 11.5px; padding: 0 4px; height: 20px; min-height: 20px; }
+  .t3d-notice { top: 8px; padding: 6px 12px; font-size: var(--t5); }
+  .t3d-stage .callout { font-size: 12px; padding: 0 2px; height: 20px; min-height: 20px; }
 }
 @media (max-height: 500px) {
   .lab .t3d-main.lab-main:has(.t3d-scope:not([hidden])) { grid-template-rows: minmax(0, 1fr); }
   .t3d-main:has(.t3d-scope:not([hidden])) .lab-head { display: none; }
 }
-@media (prefers-reduced-motion: reduce) { .t3d-notice { transition: none; } }
+@media (forced-colors: active) { .t3d-panel :is(.eye, .gauge, progress), .t3d-scope svg { forced-color-adjust: none; } }

@@ -1,23 +1,22 @@
 import { durationCurve, type DiurnalProfile, type Period } from '../engine/duration';
 import { fmtSigned } from '../engine/coord-arcs';
+import { ACCENT, BORDER, HORIZONTAL, INK, LINE, MUTED, PAPER_BG } from '../views/palette';
 import { el, num, pathD, svgDoc, text } from './svg';
 
-export const TRACK = {
-  above: '#99d7dd', below: '#9aa9c5', current: '#f3c27a', horizon: '#8bddab',
-  limit: '#d4acff', equator: '#78bdff', transit: '#eef3fc',
-};
+/** 비교할 위도. 위도가 높을수록 짙은 회색이고, 이름은 곡선 위에 적는다 */
 export const COMPARISONS = [
-  { lat: 0, color: '#b2c2d6' }, { lat: 30, color: '#87b4ff' }, { lat: 45, color: '#f5a8cf' },
-  { lat: 60, color: '#b8d980' }, { lat: 90, color: '#d2b0ff' },
+  { lat: 0, color: '#888989' }, { lat: 30, color: '#76787a' }, { lat: 45, color: '#646668' },
+  { lat: 60, color: '#525457' }, { lat: 90, color: '#404245' },
 ];
-const line = (x1: number, y1: number, x2: number, y2: number, stroke: string, dash?: string) =>
-  el('line', { x1, y1, x2, y2, stroke, 'stroke-dasharray': dash });
-const point = (cx: number, cy: number, stroke: string, fill = 'var(--chart)', r = 3.5) =>
-  el('circle', { cx, cy, r, stroke, fill, 'stroke-width': 1.7 });
+type Point = [number, number];
+const line = (x1: number, y1: number, x2: number, y2: number, stroke: string, width = 1) =>
+  el('line', { x1, y1, x2, y2, stroke, 'stroke-width': width });
+const point = (cx: number, cy: number, stroke: string, fill = PAPER_BG, r = 3.5) =>
+  el('circle', { cx, cy, r, stroke, fill, 'stroke-width': 1.6 });
 const angle = (deg: number) => (deg < 0 ? '−' : deg > 0 ? '+' : '') + Math.abs(deg) + '°';
 
 function axes(width: number, height: number, duration: boolean) {
-  const left = 40, right = width - 23, top = duration ? 28 : 14, bottom = height - 43;
+  const left = 42, right = width - 20, top = duration ? 24 : 10, bottom = height - 42;
   const extent = duration ? 90 : 180;
   const x = (v: number) => left + (v + extent) / (2 * extent) * (right - left);
   const y = (v: number) => bottom - (duration ? v / 24 : (v + 90) / 180) * (bottom - top);
@@ -25,22 +24,20 @@ function axes(width: number, height: number, duration: boolean) {
   const body: string[] = [];
   const yt = duration ? [0, 6, 12, 18, 24] : [-90, -45, 0, 45, 90];
   for (const v of yt) {
-    const major = v === (duration ? 12 : 0);
-    body.push(line(left, y(v), right, y(v), major ? '#66778b' : '#293849', major ? '4 3' : undefined),
-      text(left - 8, y(v) + 4, duration ? v + ' h' : angle(v), { 'text-anchor': 'end' }));
+    body.push(line(left, y(v), right, y(v), LINE), line(left - 5, y(v), left, y(v), INK),
+      text(left - 9, y(v) + 4, duration ? v + ' h' : angle(v), { 'text-anchor': 'end' }));
   }
   const divs = width < 350 ? 2 : 3;
   for (let i = -divs; i <= divs; i++) {
     const v = i * extent / divs;
-    body.push(line(x(v), top, x(v), bottom, i ? '#293849' : '#66778b', i ? undefined : '4 3'),
-      text(x(v), bottom + 17, angle(v)));
+    body.push(line(x(v), top, x(v), bottom, i ? LINE : BORDER), line(x(v), bottom, x(v), bottom + 5, INK),
+      text(x(v), bottom + 18, angle(v)));
   }
-  body.push(text(x(0), height - 5, duration ? '적위 δ' : '시간각 H', {
-    fill: 'var(--text)', class: duration ? 'dec-label' : undefined,
-  }));
+  body.push(line(left, top, left, bottom, INK), line(left, bottom, right, bottom, INK),
+    text(x(0), height - 5, duration ? '적위 δ' : '시간각 H', { fill: INK, class: duration ? 'plot-name dec-label' : 'plot-name' }));
   function finish(title: string) {
-    body.push(el('path', { class: 'plot-guides', fill: 'none', stroke: TRACK.current, 'stroke-dasharray': '4 3' }),
-      el('circle', { class: 'plot-current', r: 5, fill: TRACK.current, stroke: 'var(--chart)', 'stroke-width': 2 }));
+    body.push(el('path', { class: 'plot-guides', fill: 'none', stroke: ACCENT, 'stroke-width': 1.2 }),
+      el('circle', { class: 'plot-current', r: 5, fill: ACCENT, stroke: PAPER_BG, 'stroke-width': 2 }));
     return { svg: svgDoc({ width, height, title, body }), x, y, left, bottom, fromX };
   }
   return { x, y, left, right, top, bottom, body, finish };
@@ -48,31 +45,33 @@ function axes(width: number, height: number, duration: boolean) {
 
 /** 배경 분류는 항상 실제 지평선 기준, 곡선은 선택한 h₀ 기준이다. */
 export function durationPlot(width: number, height: number, latDeg: number, limitDeg: number, period: Period, comparisons: number[]) {
-  const { x, y, top, bottom, body, finish } = axes(width, height, true);
+  const { x, y, left, right, top, bottom, body, finish } = axes(width, height, true);
   const edge = 90 - latDeg;
-  function band(from: number, to: number, label: string, color: string) {
+  function band(from: number, to: number, label: string, shade: number) {
     const w = x(to) - x(from);
     if (w <= 0) return;
-    body.unshift(el('rect', { x: x(from), width: w, y: top, height: bottom - top, fill: color, opacity: 0.09 }));
-    const center = x((from + to) / 2);
-    const mid = from === -90 ? Math.max(x(-90) + 14, center) : Math.min(x(90) - 8, center);
-    body.push(text(mid, top - 10, label, { fill: color }));
+    body.unshift(el('rect', { x: x(from), width: w, y: top, height: bottom - top, fill: INK, opacity: shade }));
+    // 칸이 좁아도 이름이 그림 밖으로 나가지 않게
+    const mid = Math.max(left + 6, Math.min(right - 4, x((from + to) / 2)));
+    body.push(text(mid, top - 9, label, { fill: INK, class: 'plot-name' }));
   }
-  band(-90, -edge, '뜨지 않음', '#e7a9c7');
-  band(edge, 90, '주극성', '#8bddab');
-  if (edge > 0) body.push(text(x(0), top - 10, '출몰성'));
+  band(-90, -edge, '뜨지 않음', 0.13);
+  band(edge, 90, '주극성', 0.05);
+  if (edge > 0) body.push(text(x(0), top - 9, '출몰성', { fill: INK, class: 'plot-name' }));
   for (const v of [-edge, edge]) {
-    if (edge > 0 && edge < 90) body.push(line(x(v), top, x(v), bottom, '#637589', '2 4'));
+    if (edge > 0 && edge < 90) body.push(line(x(v), top, x(v), bottom, BORDER));
   }
 
+  const drawn: { name: string; points: Point[]; selected: boolean }[] = [];
   function curve(lat: number, color: string, selected: boolean) {
     const values = durationCurve(lat, limitDeg, period);
-    const stroke = { stroke: color, 'stroke-width': selected ? 2.6 : 1.7, fill: 'none', 'stroke-dasharray': selected ? undefined : '6 4' };
-    const coords = values.map(({ decDeg, seconds }): [number, number] => [x(decDeg), y(seconds / 3600)]);
+    const style = { class: selected ? undefined : 'compare-curve', stroke: color, 'stroke-width': selected ? 2.8 : 1.6, fill: 'none' };
+    const coords = values.map(({ decDeg, seconds }): Point => [x(decDeg), y(seconds / 3600)]);
+    drawn.push({ name: lat + '°', points: coords.filter((_, i) => i % 5 === 0), selected });
     // 극점에서 생기는 불연속을 사선으로 잇지 않는다. 빈 점은 극한, 채운 점은 실제 값이다.
     if (lat === 90) {
       const end = coords.at(-1)!;
-      body.push(el('path', { ...stroke, d: pathD([coords[0], [x(limitDeg), bottom]]) + pathD([[x(limitDeg), end[1]], end]) }),
+      body.push(el('path', { ...style, d: pathD([coords[0], [x(limitDeg), bottom]]) + pathD([[x(limitDeg), end[1]], end]) }),
         point(x(limitDeg), bottom, color), point(x(limitDeg), end[1], color, color));
       return;
     }
@@ -86,7 +85,7 @@ export function durationPlot(width: number, height: number, latDeg: number, limi
         coords[0] = [coords[0][0], half];
       }
     }
-    body.push(el('path', { ...stroke, d: pathD(coords) }));
+    body.push(el('path', { ...style, d: pathD(coords) }));
     if (lat === limitDeg) {
       body.push(point(...coords.at(-1)!, color));
       if (lat === 0) body.push(point(...coords[0], color));
@@ -95,37 +94,75 @@ export function durationPlot(width: number, height: number, latDeg: number, limi
   for (const { lat, color } of COMPARISONS) {
     if (comparisons.includes(lat) && lat !== latDeg) curve(lat, color, false);
   }
-  curve(latDeg, TRACK.above, true);
+  curve(latDeg, INK, true);
+  if (drawn.length > 1) {
+    for (const [i, [px, py]] of nameSpots(drawn, left, right, top, bottom).entries()) {
+      body.push(text(px, py + 4, drawn[i].name, { fill: INK, class: drawn[i].selected ? 'plot-name plot-main' : 'plot-name' }));
+    }
+  }
   return finish('적위에 따른 기준 고도 이상 체류 시간');
+}
+
+/**
+ * 곡선마다 이름을 적을 자리. 등고선의 숫자처럼 선 위에 적되 다른 곡선에서 가장 먼 곳을 고른다.
+ * 지금 위도의 곡선은 현재점이 그 위를 지나가므로 이름을 선 옆에 둔다.
+ */
+function nameSpots(curves: { points: Point[]; selected: boolean }[], left: number, right: number, top: number, bottom: number): Point[] {
+  const far = ([ax, ay]: Point, [bx, by]: Point) => Math.hypot((ax - bx) * 0.7, (ay - by) * 1.2);
+  const spots: Point[] = [];
+  for (const c of curves) {
+    let best: Point = c.points[0], most = -1;
+    for (let i = 0; i < c.points.length; i += 4) {
+      const [px, py] = c.points[i];
+      // 0시간과 24시간에서는 여러 곡선이 한 줄로 겹치므로 줄 안쪽에 적는다
+      const flat = py < top + 2 ? 14 : py > bottom - 2 ? -14 : 0;
+      const rise = (c.points[i - 1] ?? c.points[i])[1] - (c.points[i + 1] ?? c.points[i])[1];
+      const beside = Math.abs(rise) < 0.5 ? 0 : Math.sign(rise) * 22;
+      const at: Point = c.selected ? [px + beside, py + (flat || (beside ? 9 : 15))] : [px, py + flat];
+      if (at[0] < left + 30 || at[0] > right - 30 || at[1] < top + 10 || at[1] > bottom - 10) continue;
+      let room = 60;
+      for (const other of curves) if (other !== c) for (const q of other.points) room = Math.min(room, far(at, q));
+      for (const q of spots) room = Math.min(room, far(at, q) * 0.6);
+      if (flat) room *= c.selected ? 0.3 : 0.6;
+      if (room > most) [best, most] = [at, room];
+    }
+    spots.push(best);
+  }
+  return spots;
 }
 
 export function altitudePlot(width: number, height: number, profile: DiurnalProfile, limitDeg: number) {
   const { x, y, left, right, body, finish } = axes(width, height, false);
-  body.push(line(left, y(0), right, y(0), TRACK.horizon));
-  if (limitDeg > 0) {
-    body.push(line(left, y(limitDeg), right, y(limitDeg), TRACK.limit, '5 4'),
-      text(right - 2, y(limitDeg) + (limitDeg > 70 ? 16 : -7), 'h₀ ' + limitDeg + '°',
-        { fill: TRACK.limit, 'text-anchor': 'end', class: 'plot-caption' }));
-  }
+  const { crossingDeg, touchDeg } = profile.horizon;
+  // 이름은 곡선이 지나지 않는 쪽에 적는다
+  const clear = (deg: number) => (profile.horizon.minAltDeg < deg && deg < 75 ? -7 : 17);
+  const level = (deg: number, name: string, weight: number, end: boolean) => body.push(
+    line(left, y(deg), right, y(deg), HORIZONTAL, weight),
+    // 하중천에서 접하면 왼쪽 끝에 접점의 이름이 있다
+    text(end ? right - 2 : left + (touchDeg === 180 ? 48 : 6), y(deg) + clear(deg), name,
+      { fill: HORIZONTAL, class: 'plot-name', 'text-anchor': end ? 'end' : 'start' }));
   for (const { above, points } of profile.segments) {
-    const coords = points.map((pt): [number, number] => [x(pt.hourDeg), y(pt.altDeg)]);
+    const coords = points.map((pt): Point => [x(pt.hourDeg), y(pt.altDeg)]);
     if (above) {
       body.push(el('path', {
         d: pathD([...coords, [coords.at(-1)![0], y(limitDeg)], [coords[0][0], y(limitDeg)]], true),
-        fill: TRACK.above, opacity: 0.13,
+        fill: INK, opacity: 0.07,
       }));
     }
+  }
+  level(0, '지평선', 1.8, false);
+  if (limitDeg > 0) level(limitDeg, `기준 고도 ${limitDeg}°`, 1.2, true);
+  for (const { above, points } of profile.segments) {
     body.push(el('path', {
-      d: pathD(coords), fill: 'none', stroke: above ? TRACK.above : TRACK.below,
-      'stroke-width': above ? 2.6 : 2, 'stroke-dasharray': above ? undefined : '6 4',
+      d: pathD(points.map((pt): Point => [x(pt.hourDeg), y(pt.altDeg)])), fill: 'none',
+      stroke: above ? INK : MUTED, 'stroke-width': above ? 2.8 : 1.6,
     }));
   }
-  const { crossingDeg, touchDeg } = profile.horizon;
   function event(h: number, name: string) {
     const shift = h === 0 ? 0 : Math.sign(h) * (Math.abs(h) > 145 ? -9 : 9);
-    body.push(point(x(h), y(0), TRACK.horizon),
+    body.push(point(x(h), y(0), INK),
       text(x(h) + shift, y(0) + (touchDeg === 0 ? -10 : 18), name,
-        { fill: TRACK.horizon, class: 'plot-caption', 'text-anchor': shift < 0 ? 'end' : shift > 0 ? 'start' : 'middle' }));
+        { fill: INK, class: 'plot-name plot-main', 'text-anchor': shift < 0 ? 'end' : shift > 0 ? 'start' : 'middle' }));
   }
   if (crossingDeg !== null) {
     event(-crossingDeg, '출');
@@ -137,7 +174,7 @@ export function altitudePlot(width: number, height: number, profile: DiurnalProf
   if (limitDeg > 0) {
     const { crossingDeg: cross, touchDeg: touch } = profile.limit;
     const events = cross !== null ? [-cross, cross] : touch === null ? [] : touch === 0 ? [0] : [-180, 180];
-    for (const h of events) body.push(point(x(h), y(limitDeg), TRACK.limit));
+    for (const h of events) body.push(point(x(h), y(limitDeg), HORIZONTAL));
   }
   return finish('시간각에 따른 고도와 출몰 시점');
 }

@@ -71,7 +71,7 @@ if (!readFileSync(worker, 'utf8').includes(label)) throw new Error('수업 서�
 writeFileSync(worker, readFileSync(worker, 'utf8').replaceAll(label, '다른 커밋의 서버'));
 
 // ---------- 앱: GitHub Pages처럼 하위 주소에 ----------
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.glb': 'model/gltf-binary', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.glb': 'model/gltf-binary', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain; charset=utf-8' };
 const pages = createServer((req, res) => {
   let path = decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/^\/BHNB-simulator/, '');
   if (path.endsWith('/')) path += 'index.html';

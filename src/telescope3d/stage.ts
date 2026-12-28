@@ -1,7 +1,9 @@
-// 무대: 카메라, 빛, 바닥, 필요할 때만 그리기, 부드러운 움직임
+// 무대: 카메라, 빛, 필요할 때만 그리기, 부드러운 움직임
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { PAPER_BG } from '../views/palette';
+import { outlineSize } from './outline';
 
 export interface View {
   /** 바라보는 점 (m, 화면 좌표: x 동, y 위, z 남) */
@@ -36,8 +38,7 @@ export class Stage {
   constructor(readonly host: HTMLElement) {
     const renderer = (this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }));
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
+    renderer.toneMapping = THREE.NeutralToneMapping;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.shadowMap.autoUpdate = false;
@@ -57,19 +58,18 @@ export class Stage {
       surround();
       this.draw(true);
     });
-    this.scene.background = new THREE.Color('#06121f');
-    this.scene.fog = new THREE.Fog('#06121f', 5.5, 11);
+    this.scene.background = new THREE.Color(PAPER_BG);
 
-    const key = new THREE.DirectionalLight('#fff1dc', 2.6);
-    key.position.set(2.6, 4.2, 2.4);
+    const key = new THREE.DirectionalLight('#ffffff', 2.2);
+    key.position.set(1.7, 4.6, 1.9);
     key.target.position.set(0.3, 0.6, 0);
     key.castShadow = true;
     key.shadow.mapSize.set(2048, 2048);
     Object.assign(key.shadow.camera, { left: -1.9, right: 1.9, top: 1.9, bottom: -1.9, near: 0.5, far: 9 });
     key.shadow.bias = -0.0003;
     key.shadow.normalBias = 0.004;
-    key.shadow.radius = 3;
-    const rim = new THREE.DirectionalLight('#9fd0e6', 1.1);
+    key.shadow.radius = 5;
+    const rim = new THREE.DirectionalLight('#ffffff', 1.1);
     rim.position.set(-3, 2.4, -2.6);
     this.scene.add(key, key.target, rim);
 
@@ -117,6 +117,7 @@ export class Stage {
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    outlineSize.value.set(w, h);
     this.draw();
   }
   get busy(): boolean {
@@ -196,6 +197,10 @@ export class Stage {
   toScreen(p: THREE.Vector3): { x: number; y: number; behind: boolean } {
     const v = p.clone().project(this.camera);
     return { x: ((v.x + 1) / 2) * this.host.clientWidth, y: ((1 - v.y) / 2) * this.host.clientHeight, behind: v.z > 1 };
+  }
+  /** 이 점에서 1 m가 화면의 몇 px인지 */
+  scaleAt(p: THREE.Vector3): number {
+    return this.host.clientHeight / (2 * p.distanceTo(this.camera.position) * Math.tan((this.camera.fov * Math.PI) / 360));
   }
   ray(clientX: number, clientY: number): THREE.Raycaster {
     const r = this.renderer.domElement.getBoundingClientRect();

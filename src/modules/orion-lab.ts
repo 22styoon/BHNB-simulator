@@ -8,9 +8,10 @@ import {
   type OrionId,
 } from '../engine/orion';
 import { defaultOrionLab, type AppState } from '../state';
-import { canvasPng, downloadBlob, pageBase, sceneUrl, stamp, type ExportMeta } from '../ui/export';
+import { canvasPng, downloadBlob, neatline, pageBase, paperSheet, sceneUrl, sheetFont, stamp, type ExportMeta } from '../ui/export';
 import { EARTH_VIEW, MAX_DIST, MAX_PITCH, MIN_DIST, VIEWS, earthAmount, fitDistance, pathView, type View, type ViewId } from '../views/orion-camera';
-import { ORION_COLORS, drawSky, drawSpace, pickStar, type OrionScene, type StarHit } from '../views/orion-view';
+import { drawSky, drawSpace, pickStar, type OrionScene, type StarHit } from '../views/orion-view';
+import { ACCENT, BORDER, EQUATORIAL, INK } from '../views/palette';
 import { button, labLayout, metrics, rows, section, select } from './lab-ui';
 import type { LabPage } from './types';
 
@@ -38,21 +39,22 @@ export function createOrionLab(state: AppState, root: HTMLElement): LabPage {
   ui.heading(
     '오리온자리의 깊이',
     '지구를 떠나 오리온자리를 옆에서 본 뒤 다시 지구로 돌아와요.',
-    `<ul class="model-badges" aria-label="모형의 가정">
-      <li>별의 방향과 거리 비율은 실제</li><li>별 크기는 밝기 표시</li><li>지구 크기와 천구 반지름은 그림용</li>
-    </ul>`,
+    '',
   );
-  const key = (color: string, text: string, style = '') => `<span><i class="${style}" style="border-color:${color}"></i>${text}</span>`;
+  const key = (color: string, text: string, style = '') => `<span${style ? ` class="${style}-key"` : ''}><i class="key ${style}" style="--key:${color}"></i>${text}</span>`;
   ui.stage.innerHTML = `<div class="orion-views">
-      <figure class="orion-space"><figcaption><span>우주에서 본 모습 · 3차원</span><small>끌어서 돌리기 · 휠로 확대 · 별을 눌러 고르기</small></figcaption>
-        <canvas tabindex="0" role="img" aria-label="지구와 오리온자리 여덟 별의 3차원 배치. 끌거나 방향키로 돌리고 더하기·빼기 키로 확대해요."></canvas>
-        <div class="orion-key">${key(ORION_COLORS.real, '실제 별을 이은 선')}${key(ORION_COLORS.sight, '지구에서 본 시선')}${key(ORION_COLORS.flat, '천구에 비친 모습')}${key(ORION_COLORS.pair, '두 별의 실제 간격', 'dot-line')}</div>
+      <figure class="orion-space"><figcaption><b>우주에서 본 모습 · 3차원</b><small>끌어서 돌리기 · 휠로 확대 · 별을 눌러 고르기</small></figcaption>
+        <div class="sheet"><canvas tabindex="0" role="img" aria-label="지구와 오리온자리 여덟 별의 3차원 배치. 끌거나 방향키로 돌리고 더하기·빼기 키로 확대해요."></canvas></div>
+        <div class="legend"><span>${key(INK, '실제 별을 이은 선')}${key(BORDER, '지구에서 본 시선')}${key(EQUATORIAL, '천구에 비친 모습')}${key(ACCENT, '두 별의 실제 간격')}${key(BORDER, '거리의 오차 범위', 'thick')}</span></div>
       </figure>
-      <figure class="orion-sky"><figcaption><span>지구에서 본 하늘 · 평면</span></figcaption>
-        <canvas role="img" aria-label="지구에서 본 오리온자리"></canvas>
+      <figure class="orion-sky"><figcaption><b>지구에서 본 하늘 · 평면</b></figcaption>
+        <div class="sheet"><canvas role="img" aria-label="지구에서 본 오리온자리"></canvas></div>
         <p class="sky-note"></p>
       </figure>
     </div>
+    <ul class="model-badges" aria-label="모형의 가정">
+      <li>별의 방향과 거리 비율은 실제</li><li>별 크기는 밝기 표시</li><li>지구 크기와 천구 반지름은 그림용</li>
+    </ul>
     <p class="day-event" aria-live="polite"></p>`;
   const starOptions = Object.fromEntries(ORION_STARS.map((x) => [x.id, x.ko]));
   const guessOptions = { '': '고르세요', ...starOptions };
@@ -99,7 +101,7 @@ export function createOrionLab(state: AppState, root: HTMLElement): LabPage {
     </div>
     <div class="model-track">
       <input type="range" min="0" max="${LAST}" step="0.01" aria-label="단계" />
-      <div class="model-marks orion-marks" aria-hidden="true">${STEPS.map((name, i) => `<span style="left:${(100 * i) / LAST}%">${name}</span>`).join('')}</div>
+      <div class="model-marks orion-marks" aria-hidden="true">${STEPS.map((name, i) => `<span style="left:${(100 * i) / LAST}%">${i + 1}<small> ${name}</small></span>`).join('')}</div>
     </div>
     <button class="model-reset" title="처음 상태로">초기화</button>`;
   const clock = footer.querySelector('.model-clock strong')!;
@@ -125,6 +127,9 @@ export function createOrionLab(state: AppState, root: HTMLElement): LabPage {
     if (fitted?.key !== key) fitted = { key, view: { ...VIEWS[id], dist: fitDistance(VIEWS[id], radius(), w, h) } };
     return fitted.view;
   }
+  /** 저장하는 그림은 화면과 크기가 다르므로 바깥 시점을 그 크기에 다시 맞춘다. 사용자가 돌린 시점은 그대로 둔다 */
+  const framed = (w: number, h: number): View => (s.camera === 'free' || s.camera === 'earth' || (s.camera === 'auto' && (s.step < 1 || s.step > 3))
+    ? s.view : { ...s.view, dist: fitDistance(s.view, radius(), w, h) });
   /** 지금 카메라가 가야 할 곳. 사용자가 돌린 시점이면 그대로 둔다 */
   const goal = (): View | null => (s.camera === 'free' ? null : s.camera === 'auto' ? pathView(s.step, preset('oblique')) : preset(s.camera));
 
@@ -312,8 +317,8 @@ export function createOrionLab(state: AppState, root: HTMLElement): LabPage {
     if (p === 2) return '눈으로는 별이 어느 방향에 있는지만 알 수 있어요. 그 시선 위의 어디쯤에 있는지는 알 수 없어요.';
     if (p < 3) return '별을 시선 방향 그대로 천구까지 옮겨요. 지구에서 본 방향은 조금도 바뀌지 않아요.';
     if (p === 3) return '천구는 방향만 나타내려고 그린 상상의 구예요. 거리가 사라지고 방향만 남으니 납작한 별자리 그림이 되었어요.';
-    if (p < LAST) return '다시 지구로 돌아가요. 노란 선과 파란 선이 어떻게 되는지 보세요.';
-    return '지구에서 보면 실제 별(노랑)과 천구에 비친 별(파랑)이 한 점에 겹쳐요. 그래서 거리가 달라도 한 평면에 있는 것처럼 보여요.';
+    if (p < LAST) return '다시 지구로 돌아가요. 검은 선과 파란 선이 어떻게 되는지 보세요.';
+    return '지구에서 보면 실제 별(검은 선)과 천구에 비친 별(파란 선)이 한 점에 겹쳐요. 그래서 거리가 달라도 한 평면에 있는 것처럼 보여요.';
   }
 
   function syncStep() {
@@ -374,6 +379,7 @@ export function createOrionLab(state: AppState, root: HTMLElement): LabPage {
     for (const k of CHECKS) (ui.find(`[data-key="${k}"]`) as HTMLInputElement).checked = s[k];
     for (const k of ['guessNear', 'guessFar', 'compare', 'source'] as const) (ui.find(`[data-key="${k}"]`) as HTMLSelectElement).value = s[k];
     speed.value = String(s.speed);
+    ui.find('.thick-key').hidden = !s.showError;
     ui.find('.guess-result').textContent = guessText();
 
     // 별 목록: 지구를 떠나기 전에는 거리를 감춘다
@@ -490,41 +496,28 @@ export function createOrionLab(state: AppState, root: HTMLElement): LabPage {
 
   function exportCanvas(): HTMLCanvasElement {
     const S = 2, M = 24, HEAD = 56, CAP = 24, FOOT = 30, GAP = 20, VH = 520, W1 = 900, W2 = 380;
-    const LW = M * 2 + W1 + GAP + W2, LH = M + HEAD + CAP + VH + FOOT;
-    const c = document.createElement('canvas');
-    c.width = LW * S;
-    c.height = LH * S;
-    const ctx = c.getContext('2d')!;
-    ctx.setTransform(S, 0, 0, S, 0, 0);
-    ctx.fillStyle = ORION_COLORS.bg;
-    ctx.fillRect(0, 0, LW, LH);
-    const font = (px: number, bold = false) => `${bold ? '600 ' : ''}${px}px 'Segoe UI', Pretendard, 'Noto Sans KR', 'Malgun Gothic', sans-serif`;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    ctx.font = font(19, true);
-    ctx.fillStyle = ORION_COLORS.text;
-    ctx.fillText('오리온자리의 깊이' + (Object.keys(s.moved).length ? ' (일부 거리는 가상의 값)' : ''), M, M);
-    ctx.font = font(13);
-    ctx.fillStyle = ORION_COLORS.muted;
-    ctx.fillText(`${clock.textContent} · 거리 자료: ${s.source === 'modern' ? '별마다 최근 연구값' : '히파르코스 시차'} · 노랑은 실제 별, 파랑은 천구에 비친 모습 · 천구 반지름은 그림용`, M, M + 30);
-    const views: [string, number, number, (cv: HTMLCanvasElement) => void][] = [
-      ['우주에서 본 모습', M, W1, (cv) => drawSpace(cv, { ...scene(), size: { w: W1, h: VH, scale: S } })],
-      ['지구에서 본 하늘', M + W1 + GAP, W2, (cv) => drawSky(cv, { ...scene(), size: { w: W2, h: VH, scale: S } })],
+    const { canvas, ctx } = paperSheet({
+      width: M * 2 + W1 + GAP + W2, height: M + HEAD + CAP + VH + FOOT, scale: S, margin: M,
+      title: '오리온자리의 깊이' + (Object.keys(s.moved).length ? ' (일부 거리는 가상의 값)' : ''),
+      note: `${clock.textContent} · 거리 자료: ${s.source === 'modern' ? '별마다 최근 연구값' : '히파르코스 시차'} · 검은 선은 실제 별, 파란 선은 천구에 비친 모습 · 천구 반지름은 그림용`,
+      source: `${ORION_MODEL_VERSION} · BHNB-simulator · ${new Date().toLocaleDateString('ko-KR')}`,
+    });
+    const views: [string, number, number, (cv: HTMLCanvasElement, size: { w: number; h: number; scale: number }) => void][] = [
+      ['우주에서 본 모습', M, W1, (cv, size) => drawSpace(cv, { ...scene(), view: framed(size.w, size.h), size })],
+      ['지구에서 본 하늘', M + W1 + GAP, W2, (cv, size) => drawSky(cv, { ...scene(), size })],
     ];
+    ctx.textBaseline = 'top';
+    ctx.font = sheetFont(13, true);
+    ctx.fillStyle = INK;
     for (const [caption, x, w, paint] of views) {
       const y = M + HEAD;
-      ctx.fillText(caption, x, y + 2);
+      ctx.fillText(caption, x, y);
       const cv = document.createElement('canvas');
-      paint(cv);
+      paint(cv, { w, h: VH, scale: S });
       ctx.drawImage(cv, x, y + CAP, w, VH);
-      ctx.strokeStyle = '#293849';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(x + 0.5, y + CAP + 0.5, w - 1, VH - 1);
+      neatline(ctx, x, y + CAP, w, VH);
     }
-    ctx.textBaseline = 'bottom';
-    ctx.font = font(11);
-    ctx.fillText(`${ORION_MODEL_VERSION} · BHNB-simulator · ${new Date().toLocaleDateString('ko-KR')}`, M, LH - 9);
-    return c;
+    return canvas;
   }
 
   async function save(action: string) {

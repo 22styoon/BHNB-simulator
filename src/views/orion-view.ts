@@ -1,26 +1,14 @@
 // DEPTH-01 그림: 우주에서 본 오리온자리(원근 투영 3차원)와 지구에서 본 하늘(평면).
 // WebGL 없이 캔버스에 그린다. 좌표 규약은 engine/orion.ts (지구 = 원점, 오리온 = −z, 북쪽 = +y, 서쪽 = +x).
-import { FONT_STACK } from '../charts/svg';
-import { STARS, bvToColor } from '../engine/catalog';
-import { DEG, scale, type Vec3 } from '../engine/coords';
+import { STARS } from '../engine/catalog';
+import { DEG, norm, scale, sub, type Vec3 } from '../engine/coords';
 import {
   ORION_LINES, ORION_STARS, distanceLy, fmtLy, magnitudeAt, measuredLy, rangeLy, skyPoint, slideToSphere, sphereRadius, starPosition, toModel,
   type DistanceOverrides, type DistanceSource, type OrionId,
 } from '../engine/orion';
 import { fitCanvas, type FixedSize } from './day-views';
 import { OrbitCamera, earthAmount, type ScreenPoint, type View } from './orion-camera';
-
-export const ORION_COLORS = {
-  bg: '#06121f',
-  real: '#f3c27a',
-  flat: '#78bdff',
-  sight: '#dfe8f2',
-  earth: '#5aa7d8',
-  floor: '#6d8ea3',
-  pair: '#90d4cb',
-  text: '#eef3fc',
-  muted: '#abc0cd',
-};
+import { ACCENT, BORDER, EQUATORIAL, INK, LINE, MUTED, PAPER, PAPER_BG, haloText, mapFont } from './palette';
 
 export interface OrionScene {
   source: DistanceSource;
@@ -55,69 +43,119 @@ export const stepParts = (step: number) => ({
 
 const BODY = new Set(ORION_STARS.map((s) => s.hip));
 /** 지구에서 볼 때만 그리는 배경별 (거리를 모르므로 바깥에서는 그리지 않는다) */
-const BACKGROUND = STARS.filter((s) => !BODY.has(s.hip)).map((s) => ({ dir: toModel(s.v), mag: s.mag, color: bvToColor(s.bv) })).filter((s) => s.dir[2] < -0.6);
+const BACKGROUND = STARS.filter((s) => !BODY.has(s.hip)).map((s) => ({ dir: toModel(s.v), mag: s.mag })).filter((s) => s.dir[2] < -0.6);
 
 const starSize = (mag: number) => Math.max(1.3, Math.min(6.6, 5.3 - 1.02 * mag));
 const unitScale = (w: number, h: number) => Math.max(0.78, Math.min(1.3, Math.min(w, h) / 500));
 
-function glow(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: string) {
-  const g = ctx.createRadialGradient(x, y, 0, x, y, r * 3.4);
-  const rgb = color.slice(4, -1);
-  g.addColorStop(0, `rgba(${rgb},.6)`);
-  g.addColorStop(0.35, `rgba(${rgb},.2)`);
-  g.addColorStop(1, `rgba(${rgb},0)`);
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.arc(x, y, r * 3.4, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
-  ctx.fill();
+/** 별: 밝기만큼 큰 검은 점. 선과 붙지 않게 바탕색을 둘러 떼어 놓는다 */
+function dot(ctx: CanvasRenderingContext2D, x: number, y: number, r: number) {
+  for (const [radius, color] of [[r + 1.6, PAPER_BG], [r, INK]] as const) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
+  }
 }
 
-/** 이름표: 자리를 먼저 잡은 것부터 놓고, 겹치면 둘레의 다른 자리를 찾는다 */
+/** 고른 별은 진분홍 고리, 비교할 별은 검은 겹고리 */
+function ring(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, chosen: boolean) {
+  ctx.strokeStyle = chosen ? ACCENT : INK;
+  ctx.lineWidth = chosen ? 2 : 1.1;
+  for (const radius of chosen ? [r + 5.5] : [r + 4, r + 7]) {
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+}
+
+/** 배경별: 고를 수 없는 별이므로 아주 옅게 */
+function backdrop(ctx: CanvasRenderingContext2D, x: number, y: number, mag: number, k: number, alpha: number) {
+  ctx.globalAlpha = alpha * 0.26;
+  ctx.fillStyle = INK;
+  ctx.beginPath();
+  ctx.arc(x, y, Math.max(0.7, 2.5 - mag * 0.32) * k, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+}
+
+type Box = [number, number, number, number];
+
+/** 이름표: 자리를 먼저 잡은 것부터 놓고, 겹치면 둘레의 다른 자리를 찾는다. 선은 되도록 피한다 */
 class Labels {
-  private taken: [number, number, number, number][] = [];
+  private taken: Box[] = [];
+  private lines: { x: number; y: number }[] = [];
   constructor(private ctx: CanvasRenderingContext2D, private w: number, private h: number) {}
 
   block(x: number, y: number, r: number) {
     this.taken.push([x - r, y - r, x + r, y + r]);
   }
 
-  /** gap = 점에서 띄우는 거리. must면 자리가 없어도 첫 자리에 적는다 */
-  put(x: number, y: number, text: string, color: string, o: { size?: number; bold?: boolean; gap?: number; must?: boolean; at?: ('r' | 'l' | 't' | 'b')[] } = {}) {
-    const ctx = this.ctx;
-    const size = o.size ?? 12, gap = o.gap ?? 9;
-    ctx.font = `${o.bold ? '600 ' : ''}${size}px ${FONT_STACK}`;
-    const tw = ctx.measureText(text).width, th = size * 1.25;
-    const spots: Record<string, [number, number]> = {
-      r: [x + gap + tw / 2, y], l: [x - gap - tw / 2, y], t: [x, y - gap - th / 2], b: [x, y + gap + th / 2],
-      tr: [x + gap + tw / 2, y - th], br: [x + gap + tw / 2, y + th], tl: [x - gap - tw / 2, y - th], bl: [x - gap - tw / 2, y + th],
-    };
-    let first: [number, number] | null = null;
-    for (const key of [...(o.at ?? ['r', 'l', 't', 'b']), 'tr', 'br', 'tl', 'bl']) {
-      const [cx, cy] = spots[key];
-      const box: [number, number, number, number] = [cx - tw / 2 - 2, cy - th / 2, cx + tw / 2 + 2, cy + th / 2];
-      if (box[0] < 2 || box[1] < 2 || box[2] > this.w - 2 || box[3] > this.h - 2) continue;
-      first ??= [cx, cy];
-      if (this.taken.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) continue;
-      return this.draw(cx, cy, text, color, box);
-    }
-    if (o.must && first) this.draw(first[0], first[1], text, color, [first[0] - tw / 2, first[1] - th / 2, first[0] + tw / 2, first[1] + th / 2]);
+  avoid(a: { x: number; y: number }, b: { x: number; y: number }) {
+    const n = Math.max(1, Math.min(200, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 6)));
+    for (let i = 0; i <= n; i++) this.lines.push({ x: a.x + ((b.x - a.x) * i) / n, y: a.y + ((b.y - a.y) * i) / n });
   }
 
-  private draw(cx: number, cy: number, text: string, color: string, box: [number, number, number, number]) {
+  /**
+   * gap = 점에서 띄우는 거리. must면 빈자리가 없어도 적고, spare면 선이 빽빽한 곳에는 적지 않는다.
+   * lead면 곁이 선으로 빽빽할 때 이름을 멀리 떼어 놓고 가는 선으로 잇는다.
+   * plate면 낱말 사이로 굵은 선이 비치지 않게 바탕을 깐다
+   */
+  put(x: number, y: number, text: string, color: string, o: { size?: number; bold?: boolean; gap?: number; must?: boolean; spare?: boolean; lead?: boolean; plate?: boolean; at?: ('c' | 'r' | 'l' | 't' | 'b')[] } = {}) {
+    const ctx = this.ctx;
+    const size = o.size ?? 13, gap = o.gap ?? 9;
+    ctx.font = mapFont(size, o.bold);
+    const tw = ctx.measureText(text).width, th = size * 1.25, side = tw / 2 - 6;
+    const spots: Record<string, [number, number]> = {
+      c: [x, y],
+      r: [x + gap + tw / 2, y], l: [x - gap - tw / 2, y], t: [x, y - gap - th / 2], b: [x, y + gap + th / 2],
+      tr: [x + gap + tw / 2, y - th], br: [x + gap + tw / 2, y + th], tl: [x - gap - tw / 2, y - th], bl: [x - gap - tw / 2, y + th],
+      ta: [x - side, y - gap - th / 2], tb: [x + side, y - gap - th / 2], ba: [x - side, y + gap + th / 2], bb: [x + side, y + gap + th / 2],
+    };
+    /** [글자 가운데 x, y, 덜 좋은 정도, 떼어 놓은 자리면 점에서 잰 방향] */
+    const tries: [number, number, number, number][] = [...(o.at ?? ['r', 'l', 't', 'b']), 'tr', 'br', 'tl', 'bl', 'ta', 'tb', 'ba', 'bb']
+      .map((k) => [...spots[k], 0, 0]);
+    if (o.lead) {
+      for (const far of [22, 40, 58, 76]) for (const up of [-1, 1]) for (const dx of [0, -side, side]) {
+        tries.push([x + dx, y + up * (gap + far + th / 2), 4 + far / 8, up]);
+      }
+    }
+    let best: { cx: number; cy: number; up: number; box: Box } | null = null, least = o.spare ? 4 : Infinity;
+    for (const [cx, cy, worse, up] of tries) {
+      const box: Box = [cx - tw / 2 - 2, cy - th / 2, cx + tw / 2 + 2, cy + th / 2];
+      if (box[0] < 2 || box[1] < 2 || box[2] > this.w - 2 || box[3] > this.h - 2) continue;
+      const covered = this.taken.some((b) => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1]);
+      // 잇는 선이 다른 이름이나 별을 지나가지 않게
+      if (up && this.taken.some((b) => x > b[0] && x < b[2] && (up < 0 ? b[1] < y - gap && b[3] > cy : b[3] > y + gap && b[1] < cy))) continue;
+      if (covered && !o.must) continue;
+      const cost = worse + (covered ? 1000 : 0) + this.lines.filter((q) => q.x > box[0] && q.x < box[2] && q.y > box[1] && q.y < box[3]).length;
+      if (cost < least) [best, least] = [{ cx, cy, up, box }, cost];
+    }
+    if (!best) return;
+    if (best.up) {
+      const from = { x, y: y + best.up * (gap - 3) }, to = { x, y: best.cy - (best.up * th) / 2 };
+      ctx.strokeStyle = MUTED;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(from.x, from.y);
+      ctx.lineTo(to.x, to.y);
+      ctx.stroke();
+      this.avoid(from, to);
+    }
+    if (o.plate) {
+      ctx.fillStyle = PAPER_BG;
+      ctx.fillRect(best.box[0], best.box[1], tw + 4, th);
+    }
+    this.draw(best.cx, best.cy, text, color, best.box);
+  }
+
+  private draw(cx: number, cy: number, text: string, color: string, box: Box) {
     const ctx = this.ctx;
     this.taken.push(box);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.lineJoin = 'round';
-    ctx.lineWidth = 3.5;
-    ctx.strokeStyle = ORION_COLORS.bg;
-    ctx.strokeText(text, cx, cy);
     ctx.fillStyle = color;
-    ctx.fillText(text, cx, cy);
+    haloText(ctx, text, cx, cy, PAPER_BG);
   }
 }
 
@@ -133,7 +171,7 @@ const FLOOR_HALF = 20;
 /** 우주에서 본 그림. 누를 수 있는 별의 화면 위치를 돌려준다 */
 export function drawSpace(canvas: HTMLCanvasElement, sc: OrionScene): StarHit[] {
   const { ctx, w, h } = fitCanvas(canvas, sc.size);
-  ctx.fillStyle = ORION_COLORS.bg;
+  ctx.fillStyle = PAPER_BG;
   ctx.fillRect(0, 0, w, h);
   const R = sphereRadius(sc.source);
   const cam = new OrbitCamera();
@@ -147,19 +185,19 @@ export function drawSpace(canvas: HTMLCanvasElement, sc: OrionScene): StarHit[] 
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
-  const line = (a: Vec3, b: Vec3, color: string, width: number, alpha = 1, dash: number[] = []) => {
+  /** clear면 이름표가 이 선을 피한다 */
+  const line = (a: Vec3, b: Vec3, color: string, width: number, alpha = 1, clear = true) => {
     const s = cam.segment(a, b);
     if (!s || alpha <= 0.004) return;
     ctx.globalAlpha = alpha;
     ctx.strokeStyle = color;
     ctx.lineWidth = width;
-    ctx.setLineDash(dash);
     ctx.beginPath();
     ctx.moveTo(s[0].x, s[0].y);
     ctx.lineTo(s[1].x, s[1].y);
     ctx.stroke();
-    ctx.setLineDash([]);
     ctx.globalAlpha = 1;
+    if (clear) labels.avoid(...s);
   };
   const curve = (pts: Vec3[], color: string, width: number, alpha: number) => {
     if (alpha <= 0.004) return;
@@ -184,18 +222,13 @@ export function drawSpace(canvas: HTMLCanvasElement, sc: OrionScene): StarHit[] 
     for (const s of BACKGROUND) {
       const p = cam.projectDirection(s.dir);
       if (!p || p.x < -4 || p.y < -4 || p.x > w + 4 || p.y > h + 4) continue;
-      ctx.globalAlpha = near * Math.max(0.16, Math.min(0.75, 0.95 - s.mag * 0.14));
-      ctx.fillStyle = s.color;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, Math.max(0.6, 2.5 - s.mag * 0.32) * k, 0, Math.PI * 2);
-      ctx.fill();
+      backdrop(ctx, p.x, p.y, s.mag, k, near);
     }
-    ctx.globalAlpha = 1;
   }
 
   // 천구 조각
+  const edge: ScreenPoint[] = [];
   if (sphere > 0) {
-    const edge: ScreenPoint[] = [];
     let whole = true;
     const border: Vec3[] = [
       ...steps(-PATCH.lon, PATCH.lon, 16).map((x) => onSphere(x, PATCH.lat, R)),
@@ -209,27 +242,31 @@ export function drawSpace(canvas: HTMLCanvasElement, sc: OrionScene): StarHit[] 
       else whole = false;
     }
     if (whole) {
-      ctx.globalAlpha = sphere * (0.16 * away + 0.05 * near);
-      ctx.fillStyle = '#4c86c4';
+      ctx.globalAlpha = sphere * away;
+      ctx.fillStyle = PAPER.shell;
       ctx.beginPath();
       edge.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
       ctx.closePath();
       ctx.fill();
+      ctx.strokeStyle = EQUATORIAL;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
       ctx.globalAlpha = 1;
+      edge.forEach((p, i) => labels.avoid(p, edge[(i + 1) % edge.length]));
     }
-    const grid = sphere * (0.34 * away + 0.16 * near);
-    for (let x = -PATCH.lon; x <= PATCH.lon; x += 4) curve(steps(-PATCH.lat, PATCH.lat, 20).map((y) => onSphere(x, y, R)), ORION_COLORS.flat, 0.8, grid);
-    for (let y = -PATCH.lat; y <= PATCH.lat; y += 4) curve(steps(-PATCH.lon, PATCH.lon, 20).map((x) => onSphere(x, y, R)), ORION_COLORS.flat, 0.8, grid);
+    const grid = sphere * (0.3 * away + 0.12 * near);
+    for (let x = -PATCH.lon; x <= PATCH.lon; x += 4) curve(steps(-PATCH.lat, PATCH.lat, 20).map((y) => onSphere(x, y, R)), EQUATORIAL, 0.8, grid);
+    for (let y = -PATCH.lat; y <= PATCH.lat; y += 4) curve(steps(-PATCH.lon, PATCH.lon, 20).map((x) => onSphere(x, y, R)), EQUATORIAL, 0.8, grid);
     // 공 모양임을 알 수 있게 가운데 두 원을 조각 밖까지 길게
-    for (const at of [(a: number) => onSphere(a, 0, R), (a: number) => onSphere(0, a, R)]) curve(steps(-34, 34, 60).map(at), ORION_COLORS.flat, 1.2, sphere * 0.5 * away);
+    for (const at of [(a: number) => onSphere(a, 0, R), (a: number) => onSphere(0, a, R)]) curve(steps(-34, 34, 60).map(at), EQUATORIAL, 1.2, sphere * 0.5 * away);
   }
 
   // 바닥 눈금: 천구 적도면 위의 거리
   const rings = [500, 1000, 1500, 2000].filter((d) => d < R);
   if (sc.showFloor) {
-    const ring = (d: number) => steps(-FLOOR_HALF, FLOOR_HALF, 32).map((a) => onSphere(a, 0, d));
-    for (const d of rings) curve(ring(d), ORION_COLORS.floor, 1, 0.6 * away);
-    for (const a of [-FLOOR_HALF, 0, FLOOR_HALF]) line([0, 0, 0], onSphere(a, 0, R), ORION_COLORS.floor, a ? 0.8 : 1, (a ? 0.4 : 0.5) * away);
+    const arc = (d: number) => steps(-FLOOR_HALF, FLOOR_HALF, 32).map((a) => onSphere(a, 0, d));
+    for (const d of rings) curve(arc(d), LINE, 1, away);
+    for (const a of [-FLOOR_HALF, 0, FLOOR_HALF]) line([0, 0, 0], onSphere(a, 0, R), LINE, 1, away, false);
   }
 
   const stars = ORION_STARS.map((s) => {
@@ -237,7 +274,7 @@ export function drawSpace(canvas: HTMLCanvasElement, sc: OrionScene): StarHit[] 
     const pos = starPosition(s, ly);
     const mag = magnitudeAt(s, measuredLy(s, sc.source), ly);
     const flat = slideToSphere(pos, R, slide);
-    return { s, ly, pos, flat, r: starSize(mag) * k, color: bvToColor(s.bv), at: cam.project(pos), flatAt: cam.project(flat) };
+    return { s, ly, pos, flat, r: starSize(mag) * k, at: cam.project(pos), flatAt: cam.project(flat) };
   });
   const byId = new Map(stars.map((x) => [x.s.id, x]));
 
@@ -245,13 +282,13 @@ export function drawSpace(canvas: HTMLCanvasElement, sc: OrionScene): StarHit[] 
   if (sc.showFloor) {
     for (const x of stars) {
       const foot: Vec3 = [x.pos[0], 0, x.pos[2]];
-      line(x.pos, foot, ORION_COLORS.floor, 1, 0.65 * away, [2, 3]);
+      line(x.pos, foot, LINE, 1, away, false);
       const p = cam.project(foot);
       if (p && away > 0.01) {
-        ctx.globalAlpha = 0.7 * away;
-        ctx.fillStyle = ORION_COLORS.floor;
+        ctx.globalAlpha = away;
+        ctx.fillStyle = BORDER;
         ctx.beginPath();
-        ctx.arc(p.x, p.y, 1.8, 0, Math.PI * 2);
+        ctx.arc(p.x, p.y, 1.6, 0, Math.PI * 2);
         ctx.fill();
         ctx.globalAlpha = 1;
       }
@@ -262,43 +299,41 @@ export function drawSpace(canvas: HTMLCanvasElement, sc: OrionScene): StarHit[] 
   if (sight > 0) {
     for (const x of stars) {
       const on = x.s.id === sc.selected;
-      line([0, 0, 0], scale(x.pos, sight), ORION_COLORS.sight, on ? 1.8 : 1.1, (on ? 0.95 : 0.5) * away);
-      if (slide > 0) line(x.pos, x.flat, ORION_COLORS.flat, on ? 1.8 : 1.1, (on ? 0.95 : 0.6) * away, [4, 4]);
+      line([0, 0, 0], scale(x.pos, sight), on ? MUTED : BORDER, on ? 1.6 : 1, away, false);
+      if (slide > 0) line(x.pos, x.flat, EQUATORIAL, on ? 1.6 : 1, (on ? 0.9 : 0.6) * away, false);
     }
   }
 
   // 거리의 오차 범위 (1σ)
   if (sc.showError) {
+    ctx.lineCap = 'butt';
     for (const x of stars) {
       if (sc.moved[x.s.id] !== undefined) continue;
       const [a, b] = rangeLy(x.s, sc.source);
-      line(starPosition(x.s, a), starPosition(x.s, b), ORION_COLORS.real, 6 * k, 0.4 * away);
+      line(starPosition(x.s, a), starPosition(x.s, b), BORDER, 7 * k, 0.6 * away);
     }
+    ctx.lineCap = 'round';
   }
 
   // 별자리 선. 천구에 비친 쪽을 굵게 먼저 그려서, 지구에서 겹쳐 보일 때도 두 색이 모두 보이게 한다.
   if (slide > 0) {
     const a = Math.min(1, slide * 5);
-    for (const [p, q] of ORION_LINES) line(byId.get(p)!.flat, byId.get(q)!.flat, ORION_COLORS.flat, 2.2 + 4.8 * near, a * 0.9);
+    for (const [p, q] of ORION_LINES) line(byId.get(p)!.flat, byId.get(q)!.flat, EQUATORIAL, 2.4 + 4.6 * near, a);
   }
-  if (sc.showReal) for (const [p, q] of ORION_LINES) line(byId.get(p)!.pos, byId.get(q)!.pos, ORION_COLORS.real, 1.6 + 0.6 * near, 0.85 + 0.15 * near);
+  if (sc.showReal) for (const [p, q] of ORION_LINES) line(byId.get(p)!.pos, byId.get(q)!.pos, INK, 2.4);
 
   // 비교하는 두 별 사이의 실제 간격
   const A = byId.get(sc.selected)!, B = byId.get(sc.compare)!;
-  if (A !== B) line(A.pos, B.pos, ORION_COLORS.pair, 1.6, 0.9 * away, [1, 5]);
+  if (A !== B) line(A.pos, B.pos, ACCENT, 2, away);
 
   // 천구에 비친 별
   if (slide > 0) {
     for (const x of stars) {
       if (!x.flatAt) continue;
       ctx.globalAlpha = Math.min(1, slide * 5);
-      ctx.strokeStyle = ORION_COLORS.flat;
-      ctx.lineWidth = 1.8;
+      ctx.fillStyle = EQUATORIAL;
       ctx.beginPath();
-      ctx.arc(x.flatAt.x, x.flatAt.y, x.r + 2.5, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.fillStyle = ORION_COLORS.flat;
-      ctx.globalAlpha *= 0.35;
+      ctx.arc(x.flatAt.x, x.flatAt.y, x.r + 0.6 + 2.6 * near, 0, Math.PI * 2);
       ctx.fill();
       ctx.globalAlpha = 1;
       labels.block(x.flatAt.x, x.flatAt.y, x.r + 2);
@@ -309,35 +344,28 @@ export function drawSpace(canvas: HTMLCanvasElement, sc: OrionScene): StarHit[] 
   const hits: StarHit[] = [];
   for (const x of [...stars].sort((a, b) => (b.at?.depth ?? 0) - (a.at?.depth ?? 0))) {
     if (!x.at) continue;
-    glow(ctx, x.at.x, x.at.y, x.r, x.color);
+    dot(ctx, x.at.x, x.at.y, x.r);
     labels.block(x.at.x, x.at.y, x.r + 1);
     hits.push({ id: x.s.id, x: x.at.x, y: x.at.y });
   }
-  for (const [x, color] of [[B, ORION_COLORS.pair], [A, ORION_COLORS.real]] as const) {
-    if (!x.at) continue;
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.arc(x.at.x, x.at.y, x.r + 6, 0, Math.PI * 2);
-    ctx.stroke();
-  }
+  if (B.at && A !== B) ring(ctx, B.at.x, B.at.y, B.r, false);
+  if (A.at) ring(ctx, A.at.x, A.at.y, A.r, true);
 
   // 지구
   const earth = cam.project([0, 0, 0]);
   if (earth && away > 0.02) {
-    const r = 7 * k;
+    const r = 6 * k;
     ctx.globalAlpha = away;
-    const g = ctx.createRadialGradient(earth.x - r * 0.35, earth.y - r * 0.35, r * 0.2, earth.x, earth.y, r);
-    g.addColorStop(0, '#bfe3fa');
-    g.addColorStop(0.5, ORION_COLORS.earth);
-    g.addColorStop(1, '#1d4c70');
-    ctx.fillStyle = g;
+    ctx.fillStyle = PAPER.shell;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.6;
     ctx.beginPath();
     ctx.arc(earth.x, earth.y, r, 0, Math.PI * 2);
     ctx.fill();
+    ctx.stroke();
     ctx.globalAlpha = 1;
     labels.block(earth.x, earth.y, r);
-    if (away > 0.5) labels.put(earth.x, earth.y, '지구 (관찰자)', '#a9d6f2', { bold: true, gap: r + 6, must: true, at: ['b', 't', 'r', 'l'] });
+    if (away > 0.5) labels.put(earth.x, earth.y, '지구 (관찰자)', INK, { bold: true, gap: r + 6, must: true, at: ['b', 't', 'r', 'l'] });
   }
 
   // 이름표: 고른 별 → 비교할 별 → 밝은 순서
@@ -346,20 +374,20 @@ export function drawSpace(canvas: HTMLCanvasElement, sc: OrionScene): StarHit[] 
     const main = x === A || x === B;
     if (!x.at || (!sc.showNames && !main)) continue;
     const text = sc.showDistance && away > 0.5 && (!small || main) ? `${x.s.ko} ${fmtLy(x.ly)}광년` : x.s.ko;
-    const color = x === A ? ORION_COLORS.real : x === B ? ORION_COLORS.pair : ORION_COLORS.text;
-    labels.put(x.at.x, x.at.y, text, color, { bold: main, size: main ? 13 : 12, gap: x.r + (main ? 10 : 6), must: main });
+    labels.put(x.at.x, x.at.y, text, x === A ? ACCENT : INK, { bold: main, gap: x.r + (main ? 11 : 6), must: main, lead: true });
   }
-  if (slide > 0.97 && away > 0.5) {
-    const p = cam.project(onSphere(0, PATCH.lat, R));
-    if (p) labels.put(p.x, p.y, '천구에 비친 오리온자리', ORION_COLORS.flat, { bold: true, gap: 8, at: ['t', 'b', 'l', 'r'] });
-  } else if (sphere > 0.6 && away > 0.5) {
-    const p = cam.project(onSphere(0, PATCH.lat, R));
-    if (p) labels.put(p.x, p.y, '천구', ORION_COLORS.flat, { bold: true, gap: 8, at: ['t', 'b', 'l', 'r'] });
+  if (A !== B && A.at && B.at && sc.showDistance && away > 0.5) {
+    labels.put((A.at.x + B.at.x) / 2, (A.at.y + B.at.y) / 2, `간격 ${fmtLy(norm(sub(A.pos, B.pos)))}광년`, ACCENT, { bold: true, gap: 6, plate: true, at: ['b', 't', 'r', 'l'] });
+  }
+  if (edge.length && sphere > 0.6 && away > 0.5) {
+    const xs = edge.map((p) => p.x), top = Math.min(...edge.map((p) => p.y)), low = Math.max(...edge.map((p) => p.y));
+    const over = top > 32;
+    labels.put((Math.min(...xs) + Math.max(...xs)) / 2, over ? top : low, slide > 0.97 ? '천구에 비친 오리온자리' : '천구', EQUATORIAL, { bold: true, gap: 7, at: [over ? 't' : 'b'] });
   }
   if (sc.showFloor && sc.showDistance && away > 0.5) {
     for (const d of rings) {
       const p = cam.project(onSphere(FLOOR_HALF, 0, d));
-      if (p) labels.put(p.x, p.y, `${fmtLy(d)}광년`, ORION_COLORS.muted, { size: 11, gap: 5, at: ['b', 'r'] });
+      if (p) labels.put(p.x, p.y, `${fmtLy(d)}광년`, MUTED, { size: 12, gap: 5, spare: true, at: ['b', 'r'] });
     }
   }
   return hits;
@@ -371,7 +399,7 @@ const SKY_HALF = 12.6;
 /** 지구에서 본 하늘. 단계와 거리를 바꿔도 별의 자리는 늘 같다 (거리를 바꾼 별은 밝기만 달라진다) */
 export function drawSky(canvas: HTMLCanvasElement, sc: OrionScene): StarHit[] {
   const { ctx, w, h } = fitCanvas(canvas, sc.size);
-  ctx.fillStyle = '#081627';
+  ctx.fillStyle = PAPER_BG;
   ctx.fillRect(0, 0, w, h);
   const f = Math.min(h, w * 1.25) / 2 / SKY_HALF;
   const k = unitScale(w, h) * 0.95;
@@ -379,52 +407,41 @@ export function drawSky(canvas: HTMLCanvasElement, sc: OrionScene): StarHit[] {
     const p = skyPoint(dir);
     return p && [w / 2 + p[0] * f, h / 2 - p[1] * f];
   };
+  const compass: [string, number, number][] = [['북', w / 2, 13], ['동', 17, h / 2], ['서', w - 17, h / 2]];
   for (const s of BACKGROUND) {
     const p = at(s.dir);
     if (!p || p[0] < 0 || p[1] < 0 || p[0] > w || p[1] > h) continue;
-    ctx.globalAlpha = Math.max(0.16, Math.min(0.7, 0.9 - s.mag * 0.14));
-    ctx.fillStyle = s.color;
-    ctx.beginPath();
-    ctx.arc(p[0], p[1], Math.max(0.5, 2.2 - s.mag * 0.3) * k, 0, Math.PI * 2);
-    ctx.fill();
+    // 방위 글자 곁의 점은 글자의 일부처럼 보인다
+    if (compass.some(([, x, y]) => Math.hypot(p[0] - x, p[1] - y) < 14)) continue;
+    backdrop(ctx, p[0], p[1], s.mag, k, 1);
   }
-  ctx.globalAlpha = 1;
   const pts = new Map(ORION_STARS.map((s) => [s.id, at(s.dir)!]));
-  ctx.strokeStyle = ORION_COLORS.flat;
-  ctx.globalAlpha = 0.6;
-  ctx.lineWidth = 1.4;
+  const labels = new Labels(ctx, w, h);
+  ctx.strokeStyle = EQUATORIAL;
+  ctx.lineWidth = 2;
   ctx.beginPath();
   for (const [a, b] of ORION_LINES) {
-    ctx.moveTo(...pts.get(a)!);
-    ctx.lineTo(...pts.get(b)!);
+    const p = pts.get(a)!, q = pts.get(b)!;
+    ctx.moveTo(...p);
+    ctx.lineTo(...q);
+    labels.avoid({ x: p[0], y: p[1] }, { x: q[0], y: q[1] });
   }
   ctx.stroke();
-  ctx.globalAlpha = 1;
-  const labels = new Labels(ctx, w, h);
   const hits: StarHit[] = [];
   for (const s of ORION_STARS) {
     const [x, y] = pts.get(s.id)!;
     const r = starSize(magnitudeAt(s, measuredLy(s, sc.source), distanceLy(s, sc.source, sc.moved))) * k;
-    glow(ctx, x, y, r, bvToColor(s.bv));
+    dot(ctx, x, y, r);
     labels.block(x, y, r + 1);
     hits.push({ id: s.id, x, y });
-    const color = s.id === sc.selected ? ORION_COLORS.real : s.id === sc.compare ? ORION_COLORS.pair : null;
-    if (color) {
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.arc(x, y, r + 5, 0, Math.PI * 2);
-      ctx.stroke();
-    }
+    if (s.id === sc.selected || s.id === sc.compare) ring(ctx, x, y, r, s.id === sc.selected);
   }
-  for (const [id, color] of [[sc.selected, ORION_COLORS.real], [sc.compare, ORION_COLORS.pair]] as const) {
+  for (const [id, color] of [[sc.selected, ACCENT], [sc.compare, INK]] as const) {
     const s = ORION_STARS.find((x) => x.id === id)!;
     if (id === sc.compare && sc.compare === sc.selected) continue;
     labels.put(...pts.get(id)!, s.ko, color, { bold: true, gap: 12, must: true });
   }
-  labels.put(6, h / 2, '동', ORION_COLORS.muted, { gap: 4, at: ['r'] });
-  labels.put(w - 6, h / 2, '서', ORION_COLORS.muted, { gap: 4, at: ['l'] });
-  labels.put(w / 2, 4, '북', ORION_COLORS.muted, { gap: 2, at: ['b'] });
+  for (const [name, x, y] of compass) labels.put(x, y, name, INK, { at: ['c'], must: true });
   return hits;
 }
 

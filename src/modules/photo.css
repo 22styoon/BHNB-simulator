@@ -1,0 +1,91 @@
+/* 천체 사진: 계획, 장비, 노출, 보정, 스태킹, 측정 */
+.altitude-chart { flex: 1; align-self: stretch; min-height: 0; overflow: hidden; }
+.photo svg { display: block; }
+
+/* 사진은 종이에 붙인 인화지다. 왼쪽 여백에 맞춰 놓고 읽을 글은 그 옆에, 읽은 값은 바로 아래에 적는다.
+   --w 사진 한 장의 폭 · --tall 화면 높이에 맞는 가장 큰 폭 · --rest 사진 말고 세로로 드는 높이 · --notes 옆 글의 폭 */
+.photo:not(.plan) {
+  --notes: 212px;
+  --tall: max(320px, (100dvh - 100px) * 4 / 3);
+  --w: min(100% - var(--notes) - 22px, var(--tall));
+  display: grid;
+  grid-template-columns: var(--w) minmax(0, 1fr);
+  justify-content: start;
+  align-items: start;
+  gap: 0 22px;
+  height: auto;
+}
+.photo.measure { --notes: 160px; }
+.photo:is(.calibrate, .stack) { --w: min(50% - 11px, var(--tall)); grid-template-columns: repeat(2, var(--w)); }
+.sensor { margin: 0; min-width: 0; }
+.sensor figcaption { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; padding-bottom: 2px; font-size: var(--t5); line-height: 1.6; }
+.photo .lab-notice { font-size: var(--t5); color: var(--muted); text-align: left; }
+.photo .lab-notice b { color: var(--text); }
+.sensor-image { position: relative; aspect-ratio: 4 / 3; }
+.sensor-image canvas, .sensor-image svg { width: 100%; height: 100%; display: block; }
+.sensor-image canvas { cursor: crosshair; image-rendering: pixelated; }
+/* 진분홍은 어두운 사진 위에서 잘 보이지 않으므로 종이 쪽 테두리로 초점을 알린다 */
+.sensor-image canvas:focus-visible { outline: none; }
+.sensor-image:has(canvas:focus-visible) { outline: 3px solid var(--accent); }
+.sensor-image svg { pointer-events: none; position: absolute; inset: 0; }
+.sensor .probe { display: block; min-height: calc(1.6em + 3px); padding-top: 3px; font-size: var(--t5); line-height: 1.6; color: var(--muted); }
+/* 찍을 수 없을 때는 빈 테두리에 까닭을 적는다 */
+.blocked { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 12px; background: var(--bg); }
+.model-details { min-width: 0; padding-top: 25px; }
+.model-details:empty { display: none; }
+.model-details strong { display: block; font-size: var(--t3); line-height: 1.4; }
+.model-details p { margin-top: 4px; }
+.measure .model-details p + p { margin-top: 10px; }
+.snr-chart { height: 220px; overflow: hidden; }
+.model-details > div + .snr-chart { margin-top: 14px; }
+.model-details .lab-warn { font-size: var(--t4); font-weight: 700; color: var(--text); }
+/* 스태킹에서는 글과 그래프를 위의 두 사진에 맞춰 놓는다 */
+.stack .model-details { display: contents; }
+.stack .model-details > * { margin-top: 14px; }
+
+.sky-report + .hint { margin-top: 10px; }
+.row:has(+ .capture-feedback:empty) { margin-bottom: 0; }
+
+.records table { width: 100%; border-collapse: collapse; font-size: var(--t5); line-height: 1.45; }
+.records th, .records td { padding: 5px 0 5px 10px; text-align: right; vertical-align: top; border-bottom: 1px solid var(--line); }
+.records th { color: var(--muted); font-weight: 400; white-space: nowrap; }
+.records :is(th, td):first-child { padding-left: 0; text-align: left; }
+.records td:not(:first-child), .records td span { white-space: nowrap; }
+.records tr:last-child td { border-bottom: 0; }
+.records td:last-child { font-weight: 700; }
+.records .hint { margin-top: 4px; }
+
+@media (min-width: 1020px) {
+  .lab-main:has(> .photo:not(.plan)) {
+    container-type: size;
+    grid-template-rows: auto auto auto;
+    align-content: start;
+    overflow-y: auto;
+  }
+  .photo:not(.plan) { --rest: 162px; --tall: max(320px, (100cqh - var(--rest)) * 4 / 3); }
+  .photo.stack { --rest: calc(176px + var(--graph)); --graph: clamp(160px, 40cqh - 110px, 260px); }
+  .snr-chart { height: clamp(200px, 30cqh, 320px); }
+  .stack .snr-chart { height: var(--graph); }
+}
+@media (min-width: 1020px) and (max-height: 740px) {
+  .photo:not(.plan) { --rest: 150px; }
+  .photo.stack { --rest: calc(164px + var(--graph)); }
+}
+@media (min-width: 1020px) and (max-height: 690px) {
+  /* 낮은 화면에서는 그래프를 사진 아래가 아니라 옆에 둔다 */
+  .photo.stack {
+    --rest: 150px;
+    --graph: 200px;
+    --w: min((100% - var(--notes) - 44px) / 2, var(--tall));
+    grid-template-columns: repeat(2, var(--w)) minmax(0, 1fr);
+  }
+  .stack .model-details { display: block; }
+  .stack .model-details > div:first-child { margin-top: 0; }
+}
+@media (max-width: 679px) {
+  .lab-stage.plan { height: clamp(250px, 75vw, 420px); }
+  .photo:not(.plan) { grid-template-columns: minmax(0, 1fr); }
+  .model-details { padding-top: 10px; }
+  .photo:is(.calibrate, .stack) { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; }
+  .stack .model-details { display: block; grid-column: 1 / -1; }
+}

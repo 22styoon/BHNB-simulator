@@ -45,7 +45,7 @@ describe('망원경과 접안 시야', () => {
   it('네 광학계의 광선도를 만들고 갈릴레이식의 접안 초점거리 부호를 구분한다', () => {
     for (const design of Object.keys(DESIGNS) as Telescope['design'][]) {
       const s = { ...scope, design };
-      expect(assemblyDiagram(s)).not.toMatch(/NaN|Infinity|undefined/);
+      expect(Object.values(assemblyDiagram(s)).join('')).not.toMatch(/NaN|Infinity|undefined/);
       expect(optics(s).eyeFocal < 0).toBe(design === 'galileo');
     }
   });

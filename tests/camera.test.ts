@@ -3,6 +3,7 @@ import { capture, CENTER, changedSettings, defaultCamera, expectedImage, exposur
 import { observingTarget, randomSequence } from '../src/engine/observation';
 import { aperturePixels, ccdSnr, measure, prediction } from '../src/engine/photometry';
 import { createState } from '../src/state';
+import { altitudePlot, snrPlot } from '../src/views/camera-view';
 
 const state = createState();
 state.instrument.practice = 'field';
@@ -164,5 +165,28 @@ describe('스태킹과 구경 측광', () => {
     expect(e.camera.seconds).toBeGreaterThan(0);
     const shorter = capture(e,5);
     expect(measure(shorter,stack(shorter,1,FULL),ap).warning).toBe('');
+  });
+});
+
+describe('계획과 노출의 그래프', () => {
+  const names = (svg: string) => [...svg.matchAll(/<text[^>]*>([^<]*)</g)].map((m) => m[1]);
+  it('곡선마다 이름을 한 번씩 적고, 대상이 태양이면 태양의 곡선을 두 번 그리지 않는다', () => {
+    const svg = altitudePlot(state, observingTarget(state), 900, 600);
+    expect(svg).not.toMatch(/NaN|undefined|Infinity/);
+    for (const name of ['측광용 모의 별', '태양', '달', '지평선']) expect(names(svg).filter((n) => n === name)).toHaveLength(1);
+    const sun = altitudePlot(state, { ...observingTarget(state), name: '태양', body: 'Sun', direction: state.snapshot.bodies.Sun.dirEq }, 900, 600);
+    expect(names(sun).filter((n) => n === '태양')).toHaveLength(1);
+  });
+  it('좁은 자리에서도 SNR 눈금의 숫자가 서로 겹치지 않고, 장수의 눈금은 정수다', () => {
+    const e = setup();
+    e.camera.frames = 5;
+    const frames = names(snrPlot(capture(e, 3), 4, true, 5, 480, 200));
+    for (const n of ['0', '1', '2', '3', '4', '5']) expect(frames).toContain(n);
+    e.camera.seconds = 0.00001;
+    const svg = snrPlot(capture(e, 3), 4, false, 5, 212, 220);
+    expect(svg).not.toMatch(/NaN|undefined|Infinity/);
+    const bottom = [...svg.matchAll(/<text x="([\d.]+)" y="198" text-anchor="middle"[^>]*>([^<]*)</g)].map((m) => ({ x: +m[1], width: m[2].length * 7.6 }));
+    expect(bottom.length).toBeGreaterThan(1);
+    bottom.slice(1).forEach((b, i) => expect(b.x - bottom[i].x).toBeGreaterThan((b.width + bottom[i].width) / 2));
   });
 });

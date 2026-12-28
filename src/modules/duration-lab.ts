@@ -1,5 +1,5 @@
 // 모듈 D · 모형 실험 ① 위도와 적위에 따른 체류 시간
-import { COMPARISONS, TRACK, altitudePlot, durationPlot, mountPlot } from '../charts/duration';
+import { COMPARISONS, altitudePlot, durationPlot, mountPlot } from '../charts/duration';
 import { wrap360 } from '../engine/coords';
 import { altitudeWindow, diurnalPoint, diurnalProfile, type AltitudeWindow, type DiurnalProfile, type Passage } from '../engine/duration';
 import { fmtSigned } from '../engine/coord-arcs';
@@ -7,6 +7,7 @@ import { defaultDuration, type AppState } from '../state';
 import { angleInput, setupDurationTimeline, syncAngle } from '../ui/duration-timeline';
 import { DurationSphere } from '../views/duration-sphere';
 import { button, labLayout, metrics, rows, section, select } from './lab-ui';
+import { EQUATORIAL, HORIZONTAL, INK, MUTED } from '../views/palette';
 import type { LabPage } from './types';
 
 const hours = (seconds: number) => (seconds / 3600).toFixed(2) + '시간';
@@ -23,9 +24,7 @@ function angles(window: AltitudeWindow) {
   return kind === 'coincident' ? '항상 일치' : kind === 'above' ? '항상 위' : '항상 아래';
 }
 
-function legend(name: string, color: string, style = '') {
-  return `<span><i class="${style}" style="border-color:${color}"></i>${name}</span>`;
-}
+const key = (name: string, color: string, style = '') => `<span><i class="key ${style}" style="--key:${color}"></i>${name}</span>`;
 
 export function createDurationLab(state: AppState, root: HTMLElement): LabPage {
   const s = state.duration;
@@ -34,10 +33,12 @@ export function createDurationLab(state: AppState, root: HTMLElement): LabPage {
   ui.stage.innerHTML = `<section class="duration-sky">
     <div class="duration-head"><h3>천구 모형</h3><span class="star-class"></span>
       <button class="plain" data-action="view" title="천구 모형을 처음 방향으로">처음 방향으로</button></div>
-    <canvas tabindex="0" title="끌거나 방향키로 천구 회전" aria-label="천구의 일주권과 출몰 지점. 끌거나 방향키로 돌려요."></canvas>
-    <div class="duration-key">
-      ${legend('현재 위치', TRACK.current, 'dot')}${legend('기준 이상', TRACK.above)}${legend('기준 미만', TRACK.below, 'dash')}
-      ${legend('천구 적도', TRACK.equator)}${legend('지평선', TRACK.horizon)}${legend('기준 고도', TRACK.limit, 'dash limit-key')}
+    <div class="sheet"><canvas tabindex="0" title="끌거나 방향키로 천구 회전" aria-label="천구의 일주권과 출몰 지점. 끌거나 방향키로 돌려요."></canvas></div>
+    <div class="legend">
+      <span><b>일주권</b>${key('<span class="above-name"></span>', INK, 'thick')}${key('<span class="below-name"></span>', MUTED)}</span>
+      <span class="hint">점선은 천구 뒤쪽</span>
+      <span><b>지평좌표</b>${key('지평선', HORIZONTAL)}${key('고도', HORIZONTAL, 'double')}${key('자오선', INK)}</span>
+      <span><b>적도좌표</b>${key('천구 적도', EQUATORIAL)}</span>
     </div>
   </section>
   <section class="duration-curve">
@@ -45,7 +46,7 @@ export function createDurationLab(state: AppState, root: HTMLElement): LabPage {
     <div class="duration-plot" role="slider" tabindex="0" aria-valuemin="-90" aria-valuemax="90" aria-label="적위별 체류 시간" title="끌거나 방향키로 적위 변경"></div>
     <div class="compare-lat" role="group" aria-label="위도별 체류 시간 비교">
       <span>위도 비교</span>
-      ${COMPARISONS.map(({ lat, color }) => `<button data-action="compare-${lat}" aria-pressed="false" style="--compare:${color}">${lat}°</button>`).join('')}
+      ${COMPARISONS.map(({ lat }) => `<button data-action="compare-${lat}" aria-pressed="false">${lat}°</button>`).join('')}
     </div>
   </section>
   <section class="duration-altitude">
@@ -133,7 +134,7 @@ export function createDurationLab(state: AppState, root: HTMLElement): LabPage {
 
   function drawCurrent() {
     const current = diurnalPoint(s.latDeg, s.decDeg, s.hourDeg);
-    currentAlt.textContent = '현재 고도 ' + fmtSigned(current.altDeg);
+    currentAlt.textContent = '현재 고도 ' + fmtSigned(Number(current.altDeg.toFixed(1)));
     markAltitude?.(s.hourDeg, current.altDeg);
     sphere.draw(s, profile, current);
   }
@@ -155,7 +156,8 @@ export function createDurationLab(state: AppState, root: HTMLElement): LabPage {
     }
     ui.find('.star-class').textContent = category[horizon.kind];
     ui.find('.curve-value').textContent = `북위 ${s.latDeg}° · ${hours(limit.seconds)}`;
-    ui.find('.limit-key').parentElement!.hidden = s.limitDeg === 0;
+    ui.find('.above-name').textContent = s.limitDeg ? '기준 고도 이상' : '지평선 위';
+    ui.find('.below-name').textContent = s.limitDeg ? '기준 고도 미만' : '지평선 아래';
     const readings: [string, string][] = [
       ['지평선 기준', category[horizon.kind]],
       ['출몰 시간각', angles(horizon)],

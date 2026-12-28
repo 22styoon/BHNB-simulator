@@ -81,7 +81,7 @@ function ask(lines: string[], ok = '', danger = false): Promise<boolean> {
     d.append(h('div', { class: 'acts' }, no, ok && btn(ok, () => {
       resolve(true);
       d.close();
-    }, { class: danger ? 'danger' : 'primary' })));
+    }, { class: danger ? 'now' : 'primary' })));
     d.addEventListener('close', () => {
       resolve(false);
       d.remove();
@@ -119,7 +119,7 @@ function showBoard() {
     h('p', {}, '수업 코드와 조, 이름이나 별명을 쓴 뒤 [수업에 들어가기]를 누르세요')) as HTMLDialogElement
     : h('dialog', { class: 'board', 'aria-label': '학생이 칠 주소' },
     h('p', {}, '크롬이나 엣지를 열고 주소창에 그대로 치세요'),
-    h('p', { class: 'big' }, list[0] ?? '연결된 네트워크가 없습니다'),
+    h('p', { class: 'big long' }, list[0] ?? '연결된 네트워크가 없습니다'),
     list.length > 1 && h('p', { class: 'other' }, `열리지 않으면: ${list.slice(1).join(', ')}`),
     h('p', {}, '조를 고르고 이름이나 별명을 쓴 뒤 [들어가기]를 누르세요')) as HTMLDialogElement;
   d.append(h('div', { class: 'acts' }, o && copyBtn('학생용 링크 복사', studentLink), btn('닫기', () => d.close())));
@@ -167,12 +167,12 @@ function renderTop() {
   if (document.activeElement !== title) title.value = cls.title;
   const o = st.online;
   if (o) {
-    redraw($('address'), o.code, () => [h('small', {}, '수업 코드'), h('b', {}, showCode(o.code))]);
+    redraw($('address'), o.code, () => [h('small', {}, '수업 코드'), h('b', { class: 'code' }, showCode(o.code))]);
     $('staff').hidden = $('to-lesson').hidden = false;
     const here = people(o).filter((s) => s.here);
     redraw($('staff'), [o.me, here.map((s) => [s.role, s.name])], () => [`${ROLE_KO[o.me.role]} ${o.me.name}`, here.length > 1 && h('small', {}, ` · 함께 ${here.length - 1}명`)]);
     $('staff').title = here.map((s) => `${ROLE_KO[s.role]} ${s.name}`).join(', ');
-  } else redraw($('address'), st.addresses, () => (st.addresses.length ? [h('small', {}, '학생 주소'), h('b', {}, st.addresses[0])] : [h('b', {}, '네트워크에 연결되지 않았습니다')]));
+  } else redraw($('address'), st.addresses, () => (st.addresses.length ? [h('small', {}, '학생 주소'), h('b', { class: 'code long' }, st.addresses[0])] : [h('b', {}, '네트워크에 연결되지 않았습니다')]));
   // 다른 창을 보고 있어도 브라우저 탭에서 도움 요청이 보이게
   const asking = students.filter((s) => s.help && presence(s, now()) !== 'left').length;
   document.title = `${asking ? `(도움 요청 ${asking}) ` : ''}수업 관리 · 별 헤는 밤`;
@@ -186,13 +186,14 @@ function renderTop() {
   pause.setAttribute('aria-pressed', String(cls.paused));
   pause.textContent = cls.paused ? '멈춤 풀기' : '학생 화면 멈추기';
   const banner = $('banner');
-  const text = offline && ONLINE ? '수업 서버와 연결이 끊겼습니다. 이 컴퓨터의 인터넷을 확인하세요. 다시 이어지면 저절로 돌아옵니다. 학생 기록은 각자 노트북에도 남아 있습니다.'
-    : offline ? '수업 서버와 연결이 끊겼습니다. 검은 창(수업 서버)이 켜져 있는지 확인하세요. 학생 기록은 각자 노트북에 남아 있습니다.'
-    : st.problem && ONLINE ? `수업 서버가 기록을 저장하지 못하고 있습니다. 수업은 계속해도 됩니다. 마치기 전에 [기록과 설정 → 전체 저장]으로 이 컴퓨터에 꼭 저장하세요. (${st.problem})`
-    : st.problem ? `기록을 파일로 저장하지 못했습니다. 디스크 공간과 폴더 권한을 확인하세요. (${st.problem})`
-    : cls.paused ? "학생 화면에 '선생님을 봐 주세요'가 떠 있습니다." : '';
-  banner.hidden = !text;
-  banner.textContent = text;
+  const [head, text] = offline && ONLINE ? ['수업 서버와 연결이 끊겼습니다.', '이 컴퓨터의 인터넷을 확인하세요. 다시 이어지면 저절로 돌아옵니다. 학생 기록은 각자 노트북에도 남아 있습니다.']
+    : offline ? ['수업 서버와 연결이 끊겼습니다.', '검은 창(수업 서버)이 켜져 있는지 확인하세요. 학생 기록은 각자 노트북에 남아 있습니다.']
+    : st.problem && ONLINE ? ['수업 서버가 기록을 저장하지 못하고 있습니다.', `수업은 계속해도 됩니다. 마치기 전에 [기록과 설정 → 전체 저장]으로 이 컴퓨터에 꼭 저장하세요. (${st.problem})`]
+    : st.problem ? ['기록을 파일로 저장하지 못했습니다.', `디스크 공간과 폴더 권한을 확인하세요. (${st.problem})`]
+    : cls.paused ? ['학생 화면을 멈췄습니다.', "학생 화면에 '선생님을 봐 주세요'가 떠 있습니다."] : ['', ''];
+  banner.hidden = !head;
+  // role=alert는 다시 쓸 때마다 읽으므로 달라졌을 때만 쓴다
+  redraw(banner, head + text, () => [h('b', {}, head), text]);
   document.querySelectorAll<HTMLButtonElement>('nav [data-tab]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === tab)));
 }
 
@@ -224,11 +225,14 @@ function renderStudents() {
   const counts = FLAGS.map(([f]) => rows.filter((r) => r.flag === f).length);
   const names = groups.map((g) => g.group);
   redraw($('filters'), [rows.length, on, counts, filter, onlyGroup, names], () => {
-    const chip = (id: typeof filter, label: string, n: number, cls = '') =>
-      btn(h('span', {}, label, ' ', h('b', {}, String(n))), () => {
+    const count = (id: typeof filter, label: string, n: number) => {
+      const b = btn(`${label} `, () => {
         filter = filter === id ? 'all' : id;
         render();
-      }, { 'data-key': `f-${id}`, 'aria-pressed': String(filter === id), class: `${cls}${n ? ' some' : ''}` });
+      }, { 'data-key': `f-${id}`, 'aria-pressed': String(filter === id), class: n ? `some${id === 'help' || id === 'lost' ? ' now' : ''}` : '' });
+      b.append(h('b', {}, String(n)));
+      return b;
+    };
     const pick = h('select', { 'aria-label': '조 고르기', 'data-key': 'group' }, new Option('모든 조', '')) as HTMLSelectElement;
     for (const g of names) pick.add(new Option(g ? `${g}조` : '조 없음', String(g ?? 0)));
     pick.value = onlyGroup;
@@ -237,7 +241,7 @@ function renderStudents() {
       sessionStorage.setItem('bhnb.admin.group', onlyGroup);
       render();
     });
-    return [chip('all', '전체', rows.length), chip('on', '접속', on), ...FLAGS.map(([f, label], i) => chip(f, label, counts[i], f)), pick];
+    return [h('div', { class: 'counts' }, count('all', '전체', rows.length), count('on', '접속', on), ...FLAGS.map(([f, label], i) => count(f, label, counts[i]))), pick];
   });
 
   const odd = notOnRoster(students, st.roster);
@@ -256,7 +260,6 @@ function renderStudents() {
 const codeText = (r: RowView) => Object.values(teacherNotes).map((n) => n.codes[r.code]?.label).find(Boolean) ?? r.code;
 function row(r: RowView, odd: boolean): HTMLElement {
   const parts = [
-    h('span', { class: 'dot', 'aria-hidden': 'true' }),
     h('span', { class: 'name' }, r.id ? shortName(r.id, r.name) : hideNames ? '학생' : r.name, odd && h('em', {}, '명단에 없음')),
     h('span', { class: `state${r.flag ? ` flag ${r.flag}` : ''}` }, r.flagText || (r.done ? '완료' : '')),
     r.where && h('span', { class: 'where' }, r.where),
@@ -266,12 +269,19 @@ function row(r: RowView, odd: boolean): HTMLElement {
   if (!r.id) return h('div', { class: 'row absent' }, ...parts);
   return btnRow(r, parts);
 }
+/** 자세히를 열고 닫으면 단 수가 바뀌어 줄이 다른 곳으로 간다: 누른 학생을 눈앞에 둔다 */
+function showRow(id: string): void {
+  const el = $('groups').querySelector<HTMLElement>(`[data-key="${CSS.escape(`s-${id}`)}"]`);
+  el?.focus({ preventScroll: true });
+  el?.scrollIntoView({ block: 'nearest' });
+}
 function btnRow(r: RowView, parts: Child[]): HTMLElement {
-  const b = h('button', { type: 'button', class: `row ${r.presence}`, 'data-key': `s-${r.id}`, 'aria-pressed': String(selected === r.id) }, ...parts);
+  const b = h('button', { type: 'button', class: `row ${r.presence}${r.flag === 'help' && !r.helpBy ? ' asking' : ''}`, 'data-key': `s-${r.id}`, 'aria-pressed': String(selected === r.id) }, ...parts);
   b.addEventListener('click', () => {
     selected = selected === r.id ? null : r.id;
     shownRun = null;
     render();
+    showRow(r.id);
   });
   return b;
 }
@@ -282,10 +292,10 @@ function emptyGuide(addresses: string[]): HTMLElement {
     return h('div', { class: 'empty' },
       h('h2', {}, '아직 들어온 학생이 없습니다'),
       h('ol', {},
-        h('li', {}, '학생이 인터넷이 되는 곳에서 이 주소를 엽니다: ', h('code', {}, studentUrl())),
+        h('li', {}, '학생이 인터넷이 되는 곳에서 이 주소를 엽니다: ', h('code', { class: 'long' }, studentUrl())),
         h('li', {}, '조, 이름이나 별명, 수업 코드를 쓰면 여기에 나타납니다. 수업 코드: ', h('code', {}, showCode(o.code))),
         h('li', {}, '링크로 보내면 수업 코드가 미리 채워집니다.')),
-      h('div', { class: 'acts' }, btn('수업 코드 크게 보이기', showBoard, { class: 'primary', 'data-key': 'board' }), copyBtn('학생용 링크 복사', studentLink, { 'data-key': 'copy' }),
+      h('div', { class: 'acts' }, btn('수업 코드 크게 보이기', showBoard, { 'data-key': 'board' }), copyBtn('학생용 링크 복사', studentLink, { 'data-key': 'copy' }),
         o.assistantKey && copyBtn('조교용 링크 복사', () => inviteUrl(o.assistantKey!), { 'data-key': 'copy-ta' })),
       h('p', { class: 'hint' }, '위쪽의 수업 코드를 눌러도 크게 보입니다. 조교용 링크는 조교에게만 보내세요.'));
   }
@@ -318,14 +328,15 @@ function renderDetail() {
     h('div', { class: 'top' }, h('h2', {}, fullName(s)), btn('닫기', () => {
       selected = null;
       render();
+      showRow(s.id);
     }, { class: 'plain', 'data-key': 'close' })),
     h('p', { class: 'where' }, r.where || '아직 화면 정보가 없습니다', stay && h('span', { class: 'hint' }, ` · 이 화면에서 ${stay}`)),
-    r.flagText && h('p', { class: 'hint' }, r.flagText),
+    r.flagText && h('p', { class: `flag ${r.flag ?? ''}` }, r.flagText),
     h('div', { class: 'acts' },
       s.help && me && (s.helpBy === me.name
         ? btn('맡기 취소', () => void act(() => post('student', { id: s.id, action: 'not-going' })), { 'data-key': 'going' })
-        : btn(s.helpBy ? '대신 맡기' : '내가 맡기', () => void act(() => post('student', { id: s.id, action: 'going' })), { class: s.helpBy ? '' : 'primary', 'data-key': 'going' })),
-      s.help && btn('도움 완료', () => void act(() => post('student', { id: s.id, action: 'helped' })), { class: 'primary', 'data-key': 'helped' }),
+        : btn(s.helpBy ? '대신 맡기' : '내가 맡기', () => void act(() => post('student', { id: s.id, action: 'going' })), { class: s.helpBy ? '' : 'now', 'data-key': 'going' })),
+      s.help && btn('도움 완료', () => void act(() => post('student', { id: s.id, action: 'helped' })), { class: me && !s.helpBy ? '' : 'now', 'data-key': 'helped' }),
       me?.role !== 'assistant' && btn('내보내고 기록 지우기', async () => {
         if (await ask([`${fullName(s)} 학생을 내보내고 기록을 지우시겠습니까?`, (ONLINE ? '수업 서버에 있는' : '이 컴퓨터에 있는') + ' 이 학생의 기록이 지워집니다. 접속해 있으면 들어가기 화면으로 돌아갑니다.'], '내보내고 지우기', true)) {
           selected = null;
@@ -413,7 +424,7 @@ function runDetail(run: MissionRun): HTMLElement {
     } else if (st.kind === 'conclude' && run.conclusion.attempts.length > 0) {
       sections.push(h('section', {}, h('h3', {}, st.label),
         ...run.conclusion.attempts.flatMap((a) => [
-          h('p', { class: `verdict ${a.correct ? 'match' : 'mismatch'}` }, text(st.options, a.option)),
+          h('p', { class: `verdict ${a.correct ? 'match' : 'mismatch'}` }, `${text(st.options, a.option)} →\u00a0${a.correct ? '맞음' : '다름'}`),
           a.evidence ? h('p', { class: 'hint' }, `근거: ${text(st.evidence.options, a.evidence)}`) : quote(a.text),
         ])));
     }
@@ -432,7 +443,7 @@ function taskDetail(st: TaskStage, rec: NonNullable<MissionRun['tasks']>[string]
   const tries = rec?.tries ?? [];
   const state = !rec?.done ? (tries.length ? `다시 하는 중 · ${tries.length}번 냄` : '하는 중') : rec.ok ? (tries.length === 1 ? '처음에 맞힘' : `${tries.length}번째에 맞힘`) : `기회를 다 씀 · ${tries.length}번`;
   return h('section', {}, h('h3', {}, st.label, h('small', {}, state)),
-    ...tries.map((t, i) => h('p', { class: `verdict ${t.ok ? 'match' : 'mismatch'}` }, tries.length > 1 ? `${i + 1}. ` : '', tryText(st, t.value, fill), t.sepDeg !== undefined ? ` (실제와 ${Math.round(t.sepDeg)}°)` : '')),
+    ...tries.map((t, i) => h('p', { class: `verdict ${t.ok ? 'match' : 'mismatch'}` }, tries.length > 1 ? `${i + 1}. ` : '', tryText(st, t.value, fill), t.sepDeg !== undefined ? ` (실제와 ${Math.round(t.sepDeg)}°)` : '', ` →\u00a0${t.ok ? '맞음' : '다름'}`)),
     st.basis && tries[0] ? h('p', { class: 'hint' }, `근거: ${text(st.basis.options, tries[0].basis)}`) : null,
     st.confidence && rec?.confidence ? h('p', { class: 'hint' }, `자신감: ${text(st.confidence.options, rec.confidence)}`) : null,
     tip(rec?.code));
@@ -614,9 +625,10 @@ function buildRecords() {
     });
   };
 
+  const column = (...boxes: HTMLElement[]) => h('div', { class: 'column' }, ...boxes);
   $('records').append(
-    ...(ONLINE ? [h('div', { class: 'box', id: 'staff-box' })] : []),
-    h('div', { class: 'box' }, h('h2', {}, '기록 내보내기'),
+    ...(ONLINE ? [column(h('div', { class: 'box', id: 'staff-box' }))] : []),
+    column(h('div', { class: 'box' }, h('h2', {}, '기록 내보내기'),
       h('p', { class: 'hint' }, 'CSV 표는 엑셀에서 열립니다. 미션 표는 한 줄이 한 번의 시도입니다.'),
       h('div', { class: 'acts' },
         btn('미션 기록 표로 저장 (CSV)', () => {
@@ -636,8 +648,8 @@ function buildRecords() {
         const name = `별헤는밤_수업용_${(title.value || activityLabel(activity.value || null)).replace(/[\\/:*?"<>|\s]+/g, '_')}.html`;
         said.file.textContent = downloadFile(name, html, 'text/html;charset=utf-8') ? `만들었습니다: ${name} (${activityLabel(activity.value || null)}${activity.value && lock.checked ? ', 잠금' : ''})` : '파일을 저장하지 못했습니다.';
       })),
-      said.file),
-    h('div', { class: 'box' }, h('h2', {}, '명단 (선택)'),
+      said.file)),
+    column(h('div', { class: 'box' }, h('h2', {}, '명단 (선택)'),
       h('p', { class: 'hint' }, '한 줄에 한 명씩 "3조 별하나"처럼 쓰거나, 엑셀에서 조와 이름 두 칸을 복사해 붙입니다. 안 들어온 학생과 잘못 쓴 이름을 찾는 데만 씁니다. 학생 화면에는 나가지 않습니다.'),
       rosterText,
       btn('명단 저장', () => void act(async () => {
@@ -648,12 +660,12 @@ function buildRecords() {
       said.roster),
     ONLINE ? h('div', { class: 'box', id: 'finish-box' }, h('h2', {}, '수업 마치기'),
       h('p', { class: 'hint', id: 'expires' }),
-      h('div', { class: 'acts' }, btn('수업 마치기', () => void finishOnline(true), { class: 'primary' }), btn('같은 코드로 새 수업', () => void finishOnline(false))),
+      h('div', { class: 'acts' }, btn('수업 마치기', () => void finishOnline(true)), btn('같은 코드로 새 수업', () => void finishOnline(false))),
       said.finish)
     : h('div', { class: 'box' }, h('h2', {}, '수업 마치기'),
       h('p', { class: 'hint' }, '기록에는 학생 이름과 답이 들어 있습니다. 필요 없어진 기록은 지워 주세요. 남긴 파일은 기록 폴더에서 지우면 됩니다.'),
-      h('div', { class: 'acts' }, btn('기록을 남기고 마치기', () => void finish(true), { class: 'primary' }), btn('기록을 지우고 마치기', () => void finish(false), { class: 'danger' })),
-      said.finish),
+      h('div', { class: 'acts' }, btn('기록을 남기고 마치기', () => void finish(true)), btn('기록을 지우고 마치기', () => void finish(false))),
+      said.finish)),
   );
 }
 let drawnRoster = '';
@@ -674,10 +686,10 @@ function renderStaff() {
       lead && s.id !== o.me.id && btn('내보내기', async () => {
         if (await ask([`${ROLE_KO[s.role]} ${s.name} 님을 내보내시겠습니까?`, '이 사람의 화면에서 수업이 닫힙니다. 조교 코드도 바뀝니다. 이미 들어와 있는 다른 조교는 그대로입니다.'], '내보내기', true)) await act(() => post('staff', { action: 'remove', id: s.id }));
       }, { class: 'plain', 'data-key': `x-${s.id}` })))),
-    lead && o.assistantKey && h('div', {},
+    lead && o.assistantKey && h('div', { class: 'invite' },
       h('p', { class: 'hint' }, '조교에게 링크를 보내면 이름만 쓰고 들어옵니다. 조교는 활동 열기, 멈추기, 도움 요청, 명단, 기록 보기와 저장을 할 수 있습니다. 학생을 내보내거나 수업을 마칠 수는 없습니다.'),
       h('p', {}, '조교 코드 ', h('code', {}, showKey(o.assistantKey))),
-      h('div', { class: 'acts' }, copyBtn('조교용 링크 복사', () => inviteUrl(mirror.state!.online!.assistantKey!), { class: 'primary', 'data-key': 'invite' }),
+      h('div', { class: 'acts' }, copyBtn('조교용 링크 복사', () => inviteUrl(mirror.state!.online!.assistantKey!), { 'data-key': 'invite' }),
         btn('조교 코드 새로 만들기', async () => {
           if (await ask(['조교 코드를 새로 만드시겠습니까?', '앞서 보낸 링크로는 더 들어올 수 없습니다. 이미 들어와 있는 조교는 그대로입니다.'], '새로 만들기')) await act(() => post('staff', { action: 'new-key' }));
         }, { 'data-key': 'new-key' }))),

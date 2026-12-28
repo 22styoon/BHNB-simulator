@@ -7,7 +7,7 @@ import { HOME } from './rig';
 import { PART_IDS, partMass, type PartId } from './spec';
 
 const SVG = 'http://www.w3.org/2000/svg';
-/** 이름표는 좌우 두 줄로 세우고 선으로 잇는다 */
+/** 이름표는 좌우 두 줄로 세우고, 밑줄을 그대로 늘여 부품까지 잇는다 */
 const LABEL_H = 27;
 
 export class ExploreMode implements Mode {
@@ -85,7 +85,10 @@ export class ExploreMode implements Mode {
     // 세부가 하나뿐인 부품은 부품 설명으로 충분하다
     this.feature = feature && FEATURES[feature] && this.inside(part).length > 1 ? feature : null;
     this.app.light(this.meshes(part, this.feature));
-    for (const [id, t] of this.tags) t.el.setAttribute('aria-pressed', String(id === part));
+    for (const [id, t] of this.tags) {
+      t.el.setAttribute('aria-pressed', String(id === part));
+      t.width = 0; // 고른 이름은 굵어져 너비가 달라진다
+    }
     this.render();
     if (this.active) this.app.panel.scrollTop = 0; // 아래쪽 카드를 골라도 설명이 보이게
   }
@@ -129,10 +132,10 @@ export class ExploreMode implements Mode {
         const t = this.tags.get(p.id)!;
         t.width ||= t.el.offsetWidth;
         const x = side === 'l' ? 14 : W - 14 - t.width;
-        const edge = side === 'l' ? x + t.width + 4 : x - 4;
-        const elbow = side === 'l' ? edge + 12 : edge - 12;
-        t.el.style.transform = `translate(${x}px, ${ys[i] - 12}px)`;
-        t.line.setAttribute('points', `${edge},${ys[i]} ${elbow},${ys[i]} ${p.x.toFixed(1)},${p.y.toFixed(1)}`);
+        const [from, elbow] = side === 'l' ? [x, x + t.width + 10] : [x + t.width, x - 10];
+        const base = Math.round(ys[i]) + 12.5;
+        t.el.style.transform = `translate(${x}px, ${base - 24.5}px)`;
+        t.line.setAttribute('points', `${from},${base} ${elbow},${base} ${p.x.toFixed(1)},${p.y.toFixed(1)}`);
         t.line.classList.toggle('on', p.id === this.part);
       });
     }
@@ -156,33 +159,32 @@ export class ExploreMode implements Mode {
         this.app.stage.dolly([0.05, 0.74 + 0.2 * this.spread, 0], 3.5 + 1.1 * this.spread);
       },
     });
-    panel.replaceChildren(
+    panel.replaceChildren(h('div', {},
       ...(info ? [
-        h('p', { class: 'crumb' }, f ? info.name : '부품'),
+        h('p', { class: 'hint' }, f ? info.name : '부품'),
         h('h2', {}, f ? f.name : info.name),
         h('p', {}, f ? f.text : info.role),
-        h('dl', {},
+        h('dl', { class: 'notes' },
           h('dt', {}, `${f ? `${info.name} ` : ''}무게`), h('dd', {}, `약 ${m >= 1 ? `${m.toFixed(1)} kg` : `${Math.round(m * 100) * 10} g`} (재질로 계산한 모형 값)`)),
       ] : [
         h('h2', {}, '부품을 눌러 보세요'),
-        h('p', {}, '모형, 이름표, 아래 카드 어디를 눌러도 돼요.'),
+        h('p', {}, '모형, 이름표, 부품 그림 어디를 눌러도 돼요.'),
       ]),
       inside.length > 1 ? h('div', { class: 'chips' }, ...inside.map((k) => h('button', {
-        'aria-pressed': String(k === this.feature), 'data-key': k, onclick: () => this.show(part!, k === this.feature ? null : k),
-      }, FEATURES[k].name))) : h('span'),
-      h('div', { class: 'field' }, h('label', { for: 'spread' }, '펼쳐 보기'), slider),
-      h('label', { class: 'check' }, h('input', {
+        class: k === this.feature ? 'chip on' : 'chip', 'aria-pressed': String(k === this.feature), 'data-key': k, onclick: () => this.show(part!, k === this.feature ? null : k),
+      }, FEATURES[k].name))) : null,
+      h('div', { class: 'row col' }, h('label', { for: 'spread' }, '펼쳐 보기'), slider),
+      h('label', { class: 'lab-check' }, h('input', {
         type: 'checkbox', checked: this.labels, 'data-key': 'labels',
         onchange: (e: Event) => {
           this.labels = (e.target as HTMLInputElement).checked;
           this.layer.hidden = !this.labels;
           this.app.stage.draw();
         },
-      }), '이름표 보기'),
-      h('h3', {}, '부품 목록'),
-      h('div', { class: 'cards' }, ...PART_IDS.map((id) => h('button', {
+      }), '이름표 보기')),
+      h('div', { class: 'parts' }, h('h3', {}, '부품 목록'), h('div', { class: 'cards' }, ...PART_IDS.map((id) => h('button', {
         class: 'card', 'data-id': id, 'data-key': id, 'data-state': 'off', 'aria-pressed': String(id === this.part), onclick: () => this.show(id),
-      }, h('img', { src: this.app.thumbs.get(id), alt: '', draggable: 'false' }), h('span', {}, INFO[id].name)))),
+      }, h('img', { src: this.app.thumbs.get(id), alt: '', draggable: 'false' }), h('span', {}, INFO[id].name))))),
     );
     panel.scrollTop = scroll;
     if (focus) panel.querySelector<HTMLElement>(`[data-key="${focus}"]`)?.focus({ preventScroll: true });

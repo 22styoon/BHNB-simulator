@@ -1,7 +1,8 @@
 // 성도와 일주운동 그래프에 쓰는 SVG 요소.
 // 결과는 순수 문자열이므로 브라우저 밖(테스트)에서도 만들 수 있다.
 
-export const FONT_STACK = "'Pretendard', 'Noto Sans KR', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif";
+/** 그림 속 글꼴 (style.css의 --sans와 같게). 저장한 SVG를 다른 프로그램으로 열면 뒤의 글꼴로 보인다 */
+export const FONT_STACK = '"BHNB Sans", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif';
 
 export type Attrs = Record<string, string | number | undefined | null | false>;
 

@@ -1,6 +1,7 @@
 // 부품 카드에 넣을 작은 그림을 처음에 한 번 그린다
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { addOutline, outlineSize } from './outline';
 import type { Rig } from './rig';
 import { PART_IDS, type PartId } from './spec';
 
@@ -16,7 +17,8 @@ export function thumbnails(rig: Rig): Map<PartId, string> {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
   renderer.setSize(W, H, false);
   renderer.setPixelRatio(1);
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  outlineSize.value.set(W / 2, H / 2); // 카드에는 절반쯤으로 줄여 놓는다
   const scene = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.03).texture;
@@ -34,6 +36,7 @@ export function thumbnails(rig: Rig): Map<PartId, string> {
     for (const m of rig.meshesOf(id)) {
       const c = new THREE.Mesh(m.geometry, m.material);
       c.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld));
+      for (const edge of m.children) addOutline(c, (edge as THREE.Mesh).material as THREE.Material);
       g.add(c);
       box.union(m.geometry.boundingBox!.clone().applyMatrix4(c.matrix));
     }

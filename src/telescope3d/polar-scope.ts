@@ -1,5 +1,6 @@
 // 극축 망원경 들여다보기: 무대 위에 띄우는 둥근 시야와 고도·방위 조절 나사
 import { bvToColor } from '../engine/catalog';
+import { INK, ON_PHOTO } from '../views/palette';
 import { h } from './dom';
 import { ALIGNED, FIELD, POLARIS, type PolarSky, type Spot } from './polar-sky';
 
@@ -12,7 +13,7 @@ const n = (v: number) => v.toFixed(2);
 /** 그림의 너비 (칸). 시야 둘레에 방향을 쓸 자리까지 */
 const BOX = 232;
 /** 글자가 화면에서 이보다 작아지지 않게 한다 (px) */
-const MIN_TEXT = 11;
+const MIN_TEXT = 12;
 
 /** 단추: 극축을 움직이는 쪽. 화살표는 그때 별이 시야에서 움직이는 쪽이다 */
 export const SCREWS = [
@@ -38,7 +39,7 @@ export class PolarScope {
   private readonly held = new Map<number, number>();
   private sky: PolarSky | null = null;
   /** 글자 크기 (칸). 시야가 작아지면 그만큼 크게 쓴다 */
-  private text = 6.4;
+  private text = 0;
 
   /** turn = 나사를 돌렸다 (극축의 고도와 방위를 몇 도 바꿀지), close = 그만 본다 */
   constructor(turn: (alt: number, az: number) => void, close: () => void) {
@@ -69,7 +70,7 @@ export class PolarScope {
     new ResizeObserver(() => {
       const w = this.view.clientWidth;
       if (!w) return;
-      this.text = Math.max(6.4, (MIN_TEXT * BOX) / w);
+      this.text = Math.max(5.6, (MIN_TEXT * BOX) / w);
       if (this.sky) this.draw(this.sky);
     }).observe(this.view);
   }
@@ -100,7 +101,7 @@ export class PolarScope {
     const at = (p: Spot) => `cx="${n(p.x * U)}" cy="${n(p.y * U)}"`;
     // 두 이름이 겹치지 않게, 북극성은 북극의 반대쪽으로 비켜 오른쪽에, 북극은 왼쪽에 쓴다
     const below = sky.polaris.y > sky.pole.y;
-    const label = (p: Spot, text: string, cls: string, right: boolean) => `<text class="${cls}" x="${n(p.x * U + (right ? 5 : -5))}" y="${n(p.y * U + (right === below ? 3 + size * 0.8 : -4))}">${text}</text>`;
+    const label = (p: Spot, text: string, right: boolean) => `<text x="${n(p.x * U + (right ? 5 : -5))}" y="${n(p.y * U + (right === below ? 3 + size * 0.8 : -4))}"${right ? '' : ' text-anchor="end"'} fill="${ON_PHOTO.ink}" stroke="${ON_PHOTO.halo}" stroke-width="2" paint-order="stroke">${text}</text>`;
     const inside = (p: Spot) => Math.hypot(p.x, p.y) < FIELD;
     const r = sky.radius * U;
     // 하루를 12칸으로 나눈 눈금: 한 칸에 두 시간
@@ -113,19 +114,19 @@ export class PolarScope {
     const ok = sky.error < ALIGNED;
     this.view.setAttribute('aria-label', ok ? '북극성이 작은 동그라미 안에 있어요.'
       : inside(sky.polaris) ? `북극성이 작은 동그라미에서 ${sky.error.toFixed(1)}도 떨어져 있어요.` : '북극성이 시야에 보이지 않아요.');
-    const rim = RIM.map(({ text, x, y }) => `<text class="side" x="${x * 110}" y="${n(y < 0 ? -105 : y > 0 ? 104.5 + size * 0.85 : size * 0.36)}">${text}</text>`).join('');
+    const rim = RIM.map(({ text, x, y }) => `<text x="${x * 111}" y="${n(y < 0 ? -105 : y > 0 ? 104.5 + size * 0.85 : size * 0.36)}" text-anchor="middle" fill="${INK}">${text}</text>`).join('');
     this.view.innerHTML = `<svg viewBox="${-BOX / 2} ${-BOX / 2} ${BOX} ${BOX}" font-size="${n(size)}" aria-hidden="true">
       <defs><clipPath id="t3d-scope-field"><circle r="100"/></clipPath></defs>
-      <circle class="field" r="100"/>
-      <g clip-path="url(#t3d-scope-field)">
-        <path class="reticle" d="M-100 0H-3M3 0H100M0 -100V-3M0 3V100${ticks}"/>
-        <circle class="reticle" r="${n(r)}"/>
-        <circle class="spot${ok ? ' ok' : ''}" ${at(sky.target)} r="${n(ALIGNED * U)}"/>
-        ${this.names && sky.stars.some((s) => s.hip === POLARIS) ? label(sky.polaris, '북극성', 'star', true) : ''}
-        ${this.names && inside(sky.pole) ? `${label(sky.pole, '하늘의 북극', 'pole', false)}<path class="pole" transform="translate(${n(sky.pole.x * U)} ${n(sky.pole.y * U)})" d="M-3 -3L3 3M3 -3L-3 3"/>` : ''}
+      <circle r="100" fill="#020511"/>
+      <g clip-path="url(#t3d-scope-field)" fill="none">
+        <path d="M-100 0H-3M3 0H100M0 -100V-3M0 3V100${ticks}" stroke="${ON_PHOTO.muted}" stroke-width=".5"/>
+        <circle r="${n(r)}" stroke="${ON_PHOTO.muted}" stroke-width=".7"/>
+        <circle ${at(sky.target)} r="${n(ALIGNED * U)}" stroke="${ON_PHOTO.accent}" stroke-width="${ok ? 2 : 1.1}"/>
+        ${this.names && sky.stars.some((s) => s.hip === POLARIS) ? label(sky.polaris, '북극성', true) : ''}
+        ${this.names && inside(sky.pole) ? `${label(sky.pole, '하늘의 북극', false)}<path stroke="${ON_PHOTO.ink}" stroke-width=".8" transform="translate(${n(sky.pole.x * U)} ${n(sky.pole.y * U)})" d="M-3 -3L3 3M3 -3L-3 3"/>` : ''}
         ${stars}
       </g>
-      <circle class="rim" r="101.5"/>
+      <circle r="101.6" fill="none" stroke="${INK}" stroke-width=".5"/>
       ${rim}
     </svg>`;
   }

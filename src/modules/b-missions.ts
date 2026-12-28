@@ -36,6 +36,8 @@ export interface MissionStep {
   id: string;
   instruction: string;
   hint: string;
+  /** '관측 기록'을 눌러야 끝나는 단계 */
+  records?: boolean;
   /** 이 단계를 마쳤는지. done은 앞 단계들을 마친 순간의 상태 */
   check(ctx: MissionContext, done: MissionDone): boolean;
 }
@@ -134,7 +136,7 @@ const b1: MissionDef = {
       check: (c) => isPair25(c.target) && at60(c.scope.aperture) },
     { id: 'large', instruction: '같은 이중성을 구경 200 mm로 보세요.', hint: "'200 mm' 버튼을 누르세요. 확대 창의 밝기 분포도 비교하세요.",
       check: (c) => isPair25(c.target) && at200(c.scope.aperture) },
-    { id: 'record', instruction: '60 mm와 200 mm에서 각각 관측 기록을 남기세요.', hint: "구경을 바꿀 때마다 위쪽의 '관측 기록'을 누르세요.",
+    { id: 'record', records: true, instruction: '60 mm와 200 mm에서 각각 관측 기록을 남기세요.', hint: "구경을 바꿀 때마다 위쪽의 '관측 기록'을 누르세요.",
       check: (c) => pairLogs(c.log).some((e) => at60(e.aperture)) && pairLogs(c.log).some((e) => at200(e.aperture)) },
   ],
   verify({ done, log, prediction }) {
@@ -302,11 +304,11 @@ const b4: MissionDef = {
   steps: [
     { id: 'target', instruction: '대상을 목성으로 고르세요.', hint: "관측 대상 목록의 '태양계' 묶음에 있어요.",
       check: (c) => c.target.body === 'Jupiter' },
-    { id: 'first', instruction: '배율 40× 이상에서 위성 위치를 관측 기록으로 남기세요.', hint: "15 mm 이하 접안렌즈를 고르고 '관측 기록'을 누르세요.",
+    { id: 'first', records: true, instruction: '배율 40× 이상에서 위성 위치를 관측 기록으로 남기세요.', hint: "15 mm 이하 접안렌즈를 고르고 '관측 기록'을 누르세요.",
       check: (c) => jupiterLogs(c.log).length > 0 },
     { id: 'time', instruction: '아래 시간 막대로 시각을 2시간 이상 옮기세요.', hint: '시계를 눌러 시각을 입력하거나 재생하세요. 시각이 고정돼 있으면 고정을 푸세요.',
       check: (c) => { const first = jupiterLogs(c.log)[0]; return !!first && Math.abs(c.timeMs - first.timeMs) >= 2 * HOUR; } },
-    { id: 'second', instruction: '다시 관측 기록을 남겨 위성 위치를 비교하세요.', hint: '관측 기록 표의 두 줄을 비교하세요. CSV에는 위성 위치가 들어가요.',
+    { id: 'second', records: true, instruction: '다시 관측 기록을 남겨 위성 위치를 비교하세요.', hint: '관측 기록 표의 두 줄을 비교하세요. CSV에는 위성 위치가 들어가요.',
       check: (c) => !!laterLog(c.log) },
   ],
   verify({ log, prediction }) {
@@ -374,9 +376,9 @@ const b5: MissionDef = {
   steps: [
     { id: 'target', instruction: '알비레오나 알마크를 대상으로 고르세요.', hint: "관측 대상 목록의 '이중성' 묶음에 있어요. 두 별의 색을 비교하세요.",
       check: (c) => B5_DOUBLES.includes(c.target.doubleId ?? '') },
-    { id: 'scan', instruction: '접안렌즈를 바꿔 가며 세 가지 이상의 배율에서 관측 기록을 남기세요.', hint: '배율이 낮을수록 시야가 넓고 별이 밝아요.',
+    { id: 'scan', records: true, instruction: '접안렌즈를 바꿔 가며 세 가지 이상의 배율에서 관측 기록을 남기세요.', hint: '배율이 낮을수록 시야가 넓고 별이 밝아요.',
       check: (c) => b5Group(c.log).some((g) => distinctMags(g) >= 3) },
-    { id: 'lowest', instruction: '두 별로 보이는 가장 낮은 배율을 찾아 기록하세요.', hint: '가장 긴 접안렌즈(32 mm)에 바로 렌즈 없이도 나뉘는지 확인하세요.',
+    { id: 'lowest', records: true, instruction: '두 별로 보이는 가장 낮은 배율을 찾아 기록하세요.', hint: '가장 긴 접안렌즈(32 mm)에 바로 렌즈 없이도 나뉘는지 확인하세요.',
       check: (c) => b5Group(c.log).some((g) => !!lowestSplit(g)) },
   ],
   verify({ log, prediction }) {

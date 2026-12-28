@@ -1,0 +1,67 @@
+/* 모형 실험 · 적도의·경위대식과 시야 회전 (MOUNT-01) */
+/* 카메라 두 대, 그래프, 수치가 한 화면에 들어가게 카메라 높이를 정하고 남은 높이는 그래프가 채운다.
+   높이가 모자라면 실습 영역이 스크롤된다. 행은 내용 높이만큼 잡아야 줄어들어 겹치지 않는다. */
+#d-mount .lab-main {
+  grid-template-rows: max-content minmax(max-content, 1fr) max-content;
+  grid-auto-rows: max-content;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  container-type: size;
+}
+#d-mount .lab-stage { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(var(--chart-min), 1fr); align-items: stretch; gap: 6px; }
+#d-mount .lab-stage {
+  --chart-min: 190px;
+  /* 그래프의 최소 높이와 나머지 줄(제목, 가정, 설명, 수치)을 뺀 높이 */
+  --cam-h: clamp(150px, min((100cqw - 30px) / 3, 100cqh - var(--chart-min) - 204px), 620px);
+}
+.mount-cams { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: 14px; width: min(100%, 3 * var(--cam-h) + 30px); }
+.mount-cam { margin: 0; min-width: 0; }
+/* 사진 가장자리에 종이색이 비치지 않게 밤하늘색을 깔고, 찍지 못했을 때와 원리 그림은 빈 종이로 둔다 */
+.cam-frame { position: relative; aspect-ratio: 3 / 2; background: #0c0c0c; }
+.mount-principle .cam-frame, .cam-frame:has(.cam-msg:not([hidden])) { background: none; }
+.cam-frame canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.cam-capped { position: absolute; right: 0; bottom: 0; padding: 1px 6px; font-size: var(--t5); color: #fff; background: rgb(0 0 0 / .75); }
+.cam-msg { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 12px 16px; text-align: center; }
+.lab-stage .cam-msg p { font-size: var(--t4); font-weight: 700; color: var(--text); max-width: 26em; text-wrap: balance; }
+.mount-margin { display: grid; gap: 4px; }
+#d-mount .lab-stage .mount-note { min-height: 1.6em; font-size: var(--t4); color: var(--text); text-wrap: pretty; }
+.mount-chart { margin: 0; min-width: 0; }
+.chart-box { position: relative; height: 100%; }
+.chart-box svg { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; cursor: crosshair; user-select: none; }
+/* 이름이 긴 칸을 넓게 잡아 수치가 한 줄에 놓이게 한다 */
+#d-mount .lab-metrics { align-items: end; }
+.mount-principle {
+  --cam-h: clamp(150px, min((100cqw - 30px) / 3, 100cqh - 130px), 420px);
+  padding-bottom: 14px;
+}
+.mount-principle > p { margin-top: 6px; font-size: var(--t5); color: var(--muted); }
+.lab-controls .save-note { word-break: break-all; }
+#d-mount .lab-controls .seg { margin-top: 12px; }
+#d-mount .lab-controls input[type=range] { display: block; width: 100%; margin: 0 0 10px; }
+#d-mount .lab-controls .chips + .hint { margin-top: 6px; }
+@media (min-width: 680px) {
+  #d-mount .lab-metrics { grid-template-columns: .8fr .9fr 1.5fr 1.25fr 1.15fr; }
+}
+/* 옆으로 넓은 화면: 가정과 설명을 카메라 오른쪽 여백으로 옮겨 카메라와 그래프에 높이를 준다.
+   700px = 가장 작은 카메라 두 대 480 + 사이 20 + 글 200 */
+@container (min-width: 700px) and ((min-aspect-ratio: 8 / 5) or ((min-aspect-ratio: 3 / 2) and (max-height: 760px))) {
+  #d-mount .lab-stage {
+    --chart-min: 150px;
+    --cam-h: clamp(150px, min((100cqw - 250px) / 3, 100cqh - var(--chart-min) - 134px), 620px);
+  }
+  #d-mount .lab-stage { grid-template-columns: auto minmax(200px, 1fr); grid-template-rows: auto minmax(var(--chart-min), 1fr); gap: 6px 20px; }
+  #d-mount .lab-stage .mount-cams { width: calc(3 * var(--cam-h) + 30px); }
+  .mount-margin { align-content: space-between; padding: 24px 0 4px; }
+  .mount-margin .mount-note { order: -1; }
+  .mount-margin .model-badges { display: block; }
+  .mount-margin .model-badges li::after { content: none; }
+  .mount-chart { grid-column: 1 / -1; }
+}
+@media (max-width: 1019px) {
+  #d-mount .lab-main { overflow: visible; container-type: normal; }
+  #d-mount .lab-stage { height: auto; grid-template-rows: auto auto 230px; }
+  .mount-cams { width: 100%; }
+}
+@media (max-width: 679px) {
+  .mount-cams { grid-template-columns: minmax(0, 1fr); }
+}

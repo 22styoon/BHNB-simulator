@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>별 헤는 밤 · 가상 천문대</title>
     <meta name="description" content="같은 하늘에서 천체를 고르고 망원경으로 관찰한 뒤 모의 촬영과 측광을 실습하는 한국어 천문 시뮬레이터" />
-    <meta name="theme-color" content="#0c121b" />
+    <meta name="theme-color" content="#fafaf7" />
     <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
     <link rel="apple-touch-icon" href="./icons/icon-192.png" />
     <link rel="manifest" href="./manifest.webmanifest" />
@@ -25,26 +25,16 @@
           </svg>
           <strong>별 헤는 밤</strong><span>가상 천문대</span>
         </div>
+        <button class="plain" id="home-button" aria-label="활동 고르기" title="모든 활동과 미션, 학생 등록">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+          <span>활동 고르기</span>
+        </button>
         <nav class="modules" id="modules" aria-label="실습 선택">
           <button data-module="A" title="천구와 좌표계, 일주운동, 연주운동, 연주시차, 행성의 역행">천문 현상</button>
           <button data-module="B" title="광학대, 빛의 경로, 망원경 조립, 접안 시야">망원경</button>
           <button data-module="C" title="관측 계획부터 촬영, 보정, 측광까지">천체 사진</button>
           <button data-module="D" title="이상화한 모형 실험: 적위와 체류 시간, 항성일과 태양일, 적도의·경위대식과 시야 회전, 오리온자리의 깊이, 성도 만들기">모형 실험</button>
         </nav>
-        <button class="plain" id="site-button" data-dialog="site-dialog" title="관측 장소와 위도 변경">
-          <span id="loc-summary"></span><span id="site-coords"></span>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
-        </button>
-        <button class="plain" id="home-button" aria-label="활동 고르기" title="모든 활동과 미션, 학생 등록">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
-          <span>활동 고르기</span>
-        </button>
-        <button class="plain" id="help" data-dialog="about" aria-label="사용 안내" title="사용 안내">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4.8 2.4C12.4 12.3 12 12.8 12 14M12 17v.1"/></svg>
-          <span>사용 안내</span>
-        </button>
-      </div>
-      <div class="lesson-bar">
         <nav class="tabs" id="tabs" aria-label="수업 선택"></nav>
         <select id="lesson-select" aria-label="수업 선택"></select>
         <div class="mission-bar" id="mission-bar" hidden>
@@ -61,6 +51,10 @@
             <span>화면 설정</span>
           </button>
         </div>
+        <button class="plain" id="help" data-dialog="about" aria-label="사용 안내" title="사용 안내">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4.8 2.4C12.4 12.3 12 12.8 12 14M12 17v.1"/></svg>
+          <span>사용 안내</span>
+        </button>
       </div>
       <section class="guide-bar" id="guide" aria-label="이 화면에서 할 일"></section>
     </header>
@@ -78,6 +72,7 @@
           <button class="plain enlarge" data-enlarge="sky" aria-label="지상 시점 크게" title="지상 시점 크게"></button>
         </div>
         <div class="pane-body" id="sky-body"></div>
+        <div class="legend" id="legend" role="group" aria-label="범례"></div>
         <div class="pane-foot">
           <div class="dir-buttons" id="dir-buttons" role="group" aria-label="바라볼 방향"></div>
           <span data-for="sphere">점선은 천구 뒤쪽</span>
@@ -111,10 +106,9 @@
         <div id="mission-panel" class="mission-panel" hidden></div>
         <div id="notes">
           <div class="intro">
-            <div class="unit" id="info-unit"></div>
             <h2 id="info-title"></h2>
+            <div class="unit" id="info-unit"></div>
             <p id="info-summary"></p>
-            <div class="legend" id="legend"></div>
           </div>
           <div class="observations">
             <section id="direction" hidden>
@@ -232,6 +226,10 @@
         <span id="clock-date"></span><strong id="clock-time"></strong>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 14 6-6 6 6"/></svg>
       </button>
+      <button class="plain" id="site-button" data-dialog="site-dialog" title="관측 장소와 위도 변경">
+        <span id="loc-summary"></span><span id="site-coords"></span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 14 6-6 6 6"/></svg>
+      </button>
       <div class="transport">
         <button id="step-back" class="plain" title="한 단계 뒤로" aria-label="한 단계 뒤로">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5v14"/><path class="solid" d="M19 5 8 12l11 7Z"/></svg>
@@ -248,7 +246,7 @@
         </button>
         <select id="rate" title="시간 속도" aria-label="시간 속도"></select>
       </div>
-      <div class="day-scale" title="현지 시각에 따른 태양 고도. 금색은 지평선 위, 파란색은 지평선 아래예요.">
+      <div class="day-scale" title="현지 시각에 따른 태양 고도. 굵은 선은 지평선 위, 가는 선은 지평선 아래예요.">
         <span class="sun-caption">태양 고도</span>
         <svg id="sun-path" viewBox="0 0 720 48" preserveAspectRatio="none" role="img" aria-label="현지 시각에 따른 태양 고도와 지평선"></svg>
         <div class="ticks" aria-hidden="true"></div>
@@ -290,11 +288,11 @@
       <div class="help-now" id="help-now"></div>
       <h3>어느 화면에서나</h3>
       <table>
-        <tr><th>할 일 따라 하기</th><td>위쪽 할 일 줄에서 단계를 누르면 어디를 만지면 되는지 빛나는 테두리로 짚어 줘요. 세 가지를 다 하면 줄 끝의 <b>다음</b>을 눌러 다음 활동으로 가요.</td></tr>
+        <tr><th>할 일 따라 하기</th><td>질문 옆이나 아래의 할 일을 누르면 어디를 만지면 되는지 테두리로 짚어 줘요. 세 가지를 다 하면 마지막에 있는 <b>다음</b>을 눌러 다음 활동으로 가요.</td></tr>
         <tr><th>둘러보기</th><td>그림을 끌면 돌아가고, 휠이나 두 손가락으로 확대해요.</td></tr>
         <tr><th>고르기</th><td>하늘에서 별이나 행성을 눌러요. 고른 천체는 망원경과 천체 사진에서도 그대로 써요.</td></tr>
         <tr><th>시간 움직이기</th><td>아래 재생 단추를 누르거나 스페이스 바를 눌러요. 시계를 누르면 날짜와 시각을 바꿀 수 있어요.</td></tr>
-        <tr><th>장소 바꾸기</th><td>위쪽의 장소 이름을 눌러요.</td></tr>
+        <tr><th>장소 바꾸기</th><td>아래쪽 시계 옆의 장소 이름을 눌러요.</td></tr>
         <tr><th>값 바꾸기</th><td><b>조작 패널</b>에서 막대와 단추로 바꿔요. 패널이 보이지 않으면 위쪽의 <b>조작 패널</b>이나 <b>조작 보기</b>를 눌러요. 천문 현상에서는 <b>화면 설정</b>을 열어요.</td></tr>
         <tr><th>키보드</th><td>하늘을 누른 뒤 방향키로 움직여요. +로 확대하고 −로 축소해요. Enter로 가운데 천체를 고르고 Esc로 풀어요.</td></tr>
       </table>
@@ -317,7 +315,7 @@
       <p class="hint" id="app-version"></p>
       <details class="licenses">
         <summary>데이터 출처와 라이선스 원문</summary>
-        <p>별 자료 d3-celestial · 천체력 astronomy-engine · 3D three.js · 지도 world-atlas, topojson-client, Natural Earth</p>
+        <p>별 자료 d3-celestial · 천체력 astronomy-engine · 3D three.js · 지도 world-atlas, topojson-client, Natural Earth · 글꼴 BHNB Sans(IBM Plex Sans KR을 고친 것, OFL 1.1)</p>
         <pre id="license-text">npm run build를 하면 여기에 라이선스 원문이 들어갑니다.</pre>
       </details>
       <form method="dialog"><button>닫기</button></form>

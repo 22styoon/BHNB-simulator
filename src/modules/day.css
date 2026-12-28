@@ -1,0 +1,25 @@
+/* 모형 실험 · 항성일과 태양일 (TIME-01) */
+#d-day .lab-main { grid-template-rows: max-content minmax(340px, 1fr) max-content; overflow-y: auto; scrollbar-width: thin; }
+#d-day .lab-stage { display: grid; grid-template-rows: minmax(0, 1fr) auto auto; align-items: stretch; justify-content: stretch; gap: 6px; }
+.day-views { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto minmax(0, 1fr); gap: 0 14px; min-height: 0; }
+/* 제목이 한쪽만 두 줄이 되어도 두 그림의 테두리는 나란히 */
+.day-views figure { margin: 0; display: grid; grid-row: span 2; grid-template-rows: subgrid; min-height: 0; }
+.day-views .sheet { position: relative; }
+.day-views canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+/* 설명이 두 줄이 되어도 그림 크기가 흔들리지 않게 자리를 미리 잡는다 */
+#d-day .lab-stage .day-event { min-height: 3.2em; padding-top: 2px; font-size: var(--t4); color: var(--text); text-wrap: balance; }
+.model-marks .mark-sidereal { background: var(--text); }
+.model-marks .mark-solar { background: var(--solar); top: 6px; }
+.model-marks .mark-key { top: 14px; left: auto; right: 0; transform: none; display: flex; gap: 5px; align-items: center; }
+.model-marks .mark-key i { position: static; transform: none; display: inline-block; height: 9px; margin-left: 6px; }
+@media (max-width: 1019px) {
+  #d-day .lab-main { overflow: visible; }
+  #d-day .lab-stage { height: auto; }
+  .day-views .sheet { height: clamp(300px, 46vw, 440px); }
+}
+@media (max-width: 679px) {
+  .day-views { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  .day-views figure + figure { margin-top: 14px; }
+  .day-views .sheet { height: min(88vw, 380px); }
+  .model-marks .mark-key { display: none; }
+}
