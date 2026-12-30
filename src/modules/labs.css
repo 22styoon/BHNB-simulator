@@ -16,9 +16,9 @@
 .lab-head p { font-size: var(--t5); color: var(--muted); line-height: 1.5; text-wrap: pretty; }
 .lab-actions { flex: none; }
 /* 이 화면에서 할 일 하나. 다음 화면으로 넘어가는 단추(.next)는 칠하지 않고 글로만 쓴다 */
-.lab button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; padding-inline: 16px; }
-.lab button.primary:enabled:hover { background: var(--accent-deep); border-color: var(--accent-deep); color: #fff; }
-.lab button.primary:focus-visible { outline-color: #fff; outline-offset: -4px; }
+.lab button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 700; padding-inline: 16px; }
+.lab button.primary:enabled:hover { background: var(--accent-deep); border-color: var(--accent-deep); color: var(--on-accent); }
+.lab button.primary:focus-visible { outline-color: var(--on-accent); outline-offset: -4px; }
 .lab button.next { border: 0; padding-inline: 4px 0; color: var(--accent); font-weight: 700; }
 .lab button.next::after { content: '→'; margin-left: -3px; }
 .lab-buttons { flex-wrap: wrap; }

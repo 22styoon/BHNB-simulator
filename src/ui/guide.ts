@@ -2,6 +2,7 @@
 // 화면에 있는 단추 이름은 [ ]로 적는다. 이름이 실제 화면과 같은지는 npm run check:classroom이 확인한다.
 // 할 일을 누르면 그 단추(또는 at에 적은 곳)를 화면에서 짚어 준다.
 import { ACTIVITY_GROUPS, type Activity } from '../classroom/activities';
+import { hueWords, theme } from '../views/palette';
 import { h } from './dom';
 import { clearSpot, pointAt, shown, type Target } from './spotlight';
 
@@ -158,7 +159,7 @@ export function guideFor(screen: string, allowed: (screen: string) => boolean): 
 
 /** '[단추]'를 굵게 */
 export function stepText(text: string): (Node | string)[] {
-  return text.split(/(\[[^\]]+\])/).filter(Boolean).map((t) => (t.startsWith('[') ? h('b', {}, t.slice(1, -1)) : t));
+  return hueWords(text).split(/(\[[^\]]+\])/).filter(Boolean).map((t) => (t.startsWith('[') ? h('b', {}, t.slice(1, -1)) : t));
 }
 /** 할 일에 [ ]로 적은 단추 이름들 */
 export const stepNames = (text: string) => [...text.matchAll(/\[([^\]]+)\]/g)].map((m) => m[1]);
@@ -284,13 +285,14 @@ export function setupGuide(bar: HTMLElement, host: GuideHost): { show(screen: st
   sync();
 
   let shownScreen = '';
+  let shownTheme = theme();
   let current: Guide | undefined;
   let following: Activity | null = null;
   nextButton.addEventListener('click', () => following && host.go(following.id));
 
   /** i번째 할 일이 가리키는 곳을 짚는다 */
   function point(g: Guide, i: number, from: HTMLElement): void {
-    const text = g.steps[i];
+    const text = hueWords(g.steps[i]);
     const scope = host.scope();
     const names = stepNames(text);
     let found = names.map((n) => findNamed(n, scope)).filter((x): x is HTMLElement => !!x);
@@ -312,7 +314,8 @@ export function setupGuide(bar: HTMLElement, host: GuideHost): { show(screen: st
     },
     show(screen) {
       const g = guideFor(screen, host.allowed);
-      const same = shownScreen === screen && current?.steps[2] === g?.steps[2];
+      const same = shownScreen === screen && shownTheme === theme() && current?.steps[2] === g?.steps[2];
+      shownTheme = theme();
       current = g;
       bar.hidden = !g;
       if (screen !== shownScreen) clearSpot();

@@ -70,7 +70,7 @@ export function createModuleC(state: AppState, root: HTMLElement, go: Navigate):
     const next = (id: string, label: string) => button(id, label, 'next');
     ui.stage.className = 'lab-stage photo ' + tab;
     if (tab === 'plan') {
-      ui.heading('관측 시간 고르기', '지금부터 24시간 동안의 예상 고도예요. 짙은 회색은 태양 고도가 −18° 아래인 밤이에요.', next('gear','장비 설정'));
+      ui.heading('관측 시간 고르기', '지금부터 24시간 동안의 예상 고도예요. 가장 어두운 곳은 태양 고도가 −18° 아래인 밤이에요.', next('gear','장비 설정'));
       ui.stage.innerHTML = '<div class="altitude-chart"></div>';
       ui.panel.innerHTML = planControls(state, camera);
     } else if (tab === 'gear' || tab === 'expose') {

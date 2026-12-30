@@ -5,6 +5,8 @@
 #d-chart .lab-stage { display: block; container: chart-stage / size; }
 /* 인쇄한 성도 한 장(.sheet). 조건, 별의 밝기, 설명은 그림 둘레의 빈 종이에 적는다 */
 .chart-plate { height: calc(100% - 8px); display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); background: var(--bg); color: var(--text); }
+/* 인쇄용 판은 [색 반전]을 눌러도 흰 종이다. 저장하거나 인쇄할 모습을 그대로 본다 */
+[data-theme=night] .chart-plate[data-style=print] { --bg: #fafaf7; --text: #15171a; --muted: #5e6061; --line: #d1d1cf; }
 /* 발표용: 종이와 먹을 뒤집은 판 (src/charts/star-chart.ts의 dark) */
 .chart-plate[data-style=dark] { --bg: #15171a; --text: #fafaf7; --muted: #b9bab7; --line: #4a4d50; }
 .chart-plate figure { margin: 0; min-width: 0; min-height: 0; }

@@ -58,9 +58,9 @@ body[data-class] .modules button:disabled { opacity: .35; }
 .cls-gate .cls-code input { font: 700 var(--t2) var(--sans); letter-spacing: .08em; text-align: center; }
 .cls-gate .cls-code small { font-size: var(--t5); }
 .cls-gate .cls-problem { color: var(--accent); font-weight: 700; min-height: 1.75em; }
-.cls-gate button.primary, .cls-bye button.primary { background: var(--accent); color: white; border: 0; font-weight: 700; }
+.cls-gate button.primary, .cls-bye button.primary { background: var(--accent); color: var(--on-accent); border: 0; font-weight: 700; }
 .cls-gate button.primary { width: 100%; min-height: 46px; font-size: var(--t3); margin-bottom: 12px; }
-.cls-gate button.primary:enabled:hover, .cls-bye button.primary:enabled:hover { background: var(--accent-deep); color: white; }
+.cls-gate button.primary:enabled:hover, .cls-bye button.primary:enabled:hover { background: var(--accent-deep); color: var(--on-accent); }
 .cls-gate .cls-checks { list-style: none; padding: 10px 0 0; margin: 10px 0 0; border-top: 1px solid var(--line); font-size: var(--t5); color: var(--muted); }
 .cls-gate .cls-checks span { display: inline-block; width: 18px; font-weight: 700; color: var(--text); }
 .cls-gate .cls-checks .bad, .cls-gate .cls-checks .bad span { color: var(--accent); font-weight: 700; }

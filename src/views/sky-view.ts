@@ -1,5 +1,6 @@
 // 지상 관찰자 시점: 관찰자가 올려다본 하늘 (2D 캔버스, 평사도법)
 import {
+  bvToColor,
   CONSTELLATION_LINES,
   CONSTELLATION_NAMES,
   STARS,
@@ -31,7 +32,7 @@ import { BODY_INFO, PLANETS, type BodyId } from '../engine/ephemeris';
 import { coordArcs, fmtAz, fmtRA, fmtSigned } from '../engine/coord-arcs';
 import { notify, selectionInfo, subscribe, type AppState, type Selection } from '../state';
 import { FrameScale } from './frame-scale';
-import { INK, MUTED, PAPER, PAPER_BG, haloText, mapFont } from './palette';
+import { INK, MUTED, PAPER, PAPER_BG, fade, haloText, mapFont } from './palette';
 import { Projector } from './projector';
 import { BY_BRIGHTNESS, SphereRenderer, bodyDot, type ScreenPt } from './sphere-renderer';
 import { MARK_R, drawMark, drawMissionOver, markColor, nameMissionLines, type SphereMissionView } from './mission-overlay';
@@ -49,7 +50,6 @@ const CARDINALS: [number, string][] = [
 ];
 
 /** 좌표 호 색 (천구 모형과 관찰자 하늘에서 같은 색) */
-export const ARC_COLORS = PAPER.arcs;
 /** 평면 하늘 지도에 찍는 별의 반지름 (px). 확대하면(boost) 조금 커진다. 범례의 밝기 눈금도 이 값을 쓴다 */
 export const mapDot = (mag: number, boost = 0) => Math.max(0.6, 3.6 - 0.55 * mag + boost * 0.5);
 
@@ -509,7 +509,8 @@ export class SkyView {
     ctx.lineWidth = 1;
     for (const c of CONSTELLATION_LINES) {
       // 별 배경 고정(황도를 보는 화면)에서는 황도 12궁을 도드라지게 한다
-      ctx.strokeStyle = `rgba(21,23,26,${(ZODIAC.includes(c.id) && !this.horizon ? 0.6 : 0.38) * alpha})`;
+      const { ink, plain, zodiac } = PAPER.constLine;
+      ctx.strokeStyle = fade(ink, (ZODIAC.includes(c.id) && !this.horizon ? zodiac : plain) * alpha);
       for (const line of c.lines) this.strokePath(line.map((v) => this.toFrame(v)));
     }
   }
@@ -523,7 +524,7 @@ export class SkyView {
       const p = this.proj.project(this.toFrame(n.v));
       if (!p) continue;
       const isZ = ZODIAC.includes(n.id) && !this.horizon;
-      ctx.fillStyle = isZ ? INK : 'rgba(94,96,97,0.94)';
+      ctx.fillStyle = isZ ? INK : fade(MUTED, 0.94);
       ctx.font = mapFont(isZ ? 14 : 13, isZ);
       const width = ctx.measureText(n.ko).width;
       const x = p.x - width / 2;
@@ -607,7 +608,7 @@ export class SkyView {
         ctx.fill();
       }
       ctx.globalAlpha = a;
-      ctx.fillStyle = INK;
+      ctx.fillStyle = PAPER.starHues ? bvToColor(s.bv) : INK;
       ctx.beginPath();
       ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
       ctx.fill();

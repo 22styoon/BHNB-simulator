@@ -7,7 +7,6 @@ import { defaultDuration, type AppState } from '../state';
 import { angleInput, setupDurationTimeline, syncAngle } from '../ui/duration-timeline';
 import { DurationSphere } from '../views/duration-sphere';
 import { button, labLayout, metrics, rows, section, select } from './lab-ui';
-import { EQUATORIAL, HORIZONTAL, INK, MUTED } from '../views/palette';
 import type { LabPage } from './types';
 
 const hours = (seconds: number) => (seconds / 3600).toFixed(2) + '시간';
@@ -35,10 +34,10 @@ export function createDurationLab(state: AppState, root: HTMLElement): LabPage {
       <button class="plain" data-action="view" title="천구 모형을 처음 방향으로">처음 방향으로</button></div>
     <div class="sheet"><canvas tabindex="0" title="끌거나 방향키로 천구 회전" aria-label="천구의 일주권과 출몰 지점. 끌거나 방향키로 돌려요."></canvas></div>
     <div class="legend">
-      <span><b>일주권</b>${key('<span class="above-name"></span>', INK, 'thick')}${key('<span class="below-name"></span>', MUTED)}</span>
+      <span><b>일주권</b>${key('<span class="above-name"></span>', 'var(--text)', 'thick')}${key('<span class="below-name"></span>', 'var(--muted)')}</span>
       <span class="hint">점선은 천구 뒤쪽</span>
-      <span><b>지평좌표</b>${key('지평선', HORIZONTAL)}${key('고도', HORIZONTAL, 'double')}${key('자오선', INK)}</span>
-      <span><b>적도좌표</b>${key('천구 적도', EQUATORIAL)}</span>
+      <span><b>지평좌표</b>${key('지평선', 'var(--horizontal)')}${key('고도', 'var(--horizontal)', 'double')}${key('자오선', 'var(--text)')}</span>
+      <span><b>적도좌표</b>${key('천구 적도', 'var(--equatorial)')}</span>
     </div>
   </section>
   <section class="duration-curve">

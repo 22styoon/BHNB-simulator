@@ -31,12 +31,13 @@ import { version as appVersion } from '../package.json';
 import { MissionController } from './education/mission-controller';
 import { newId, pickStorage } from './education/record';
 import { guideFor, setupGuide, stepText } from './ui/guide';
+import { themeButton } from './ui/theme';
 import { setupHome } from './ui/home';
 import { setupMissionPanel } from './ui/mission-panel';
 import { runTour, shown } from './ui/spotlight';
 import { PHENOMENA, applyPreset, centerSkyForPreset, retroRate, retroStartTime, setLocation, sunConstellation } from './ui/presets';
-import { PAPER } from './views/palette';
-import { ARC_COLORS, mapDot, SkyView } from './views/sky-view';
+import { PAPER, hueWords, onPalette } from './views/palette';
+import { mapDot, SkyView } from './views/sky-view';
 import { sphereDot } from './views/sphere-renderer';
 import { SpaceView } from './views/space-view';
 
@@ -417,7 +418,8 @@ function showQuestion(offset: number) {
   const { questions } = PHENOMENA.find((p) => p.id === state.phenomenon)!;
   question = (question + offset + questions.length) % questions.length;
   $('question-index').textContent = (question + 1) + ' / ' + questions.length;
-  if ($('info-questions').textContent !== questions[question]) $('info-questions').textContent = questions[question];
+  const text = hueWords(questions[question]);
+  if ($('info-questions').textContent !== text) $('info-questions').textContent = text;
 }
 $('prev-question').addEventListener('click', () => showQuestion(-1));
 $('next-question').addEventListener('click', () => showQuestion(1));
@@ -716,10 +718,10 @@ function legendFor(ph: PhenomenonId): string {
       return group('', item(PAPER.ecliptic, 'thick', '태양이 지나간 길'), ecliptic);
     case 'celestial':
     case 'equatorial':
-      return group('지평좌표', horizon, meridian, item(ARC_COLORS.az, 'thick', '방위각'), item(ARC_COLORS.alt, 'double', '고도'))
+      return group('지평좌표', horizon, meridian, item(PAPER.arcs.az, 'thick', '방위각'), item(PAPER.arcs.alt, 'double', '고도'))
         // 지평좌표계 활동에서는 적도좌표를 골라 그렸을 때만 적는다
         + (ph === 'equatorial' || radec
-          ? group('적도좌표', equator, item(ARC_COLORS.ra, 'thick', '적경'), item(ARC_COLORS.dec, 'double', '적위')) : '')
+          ? group('적도좌표', equator, item(PAPER.arcs.ra, 'thick', '적경'), item(PAPER.arcs.dec, 'double', '적위')) : '')
         + magnitudes();
     case 'diurnal':
       return group('', item(PAPER.starTrail, '', '밝은 별의 궤적'), item(PAPER.ecliptic, 'thick', '태양의 궤적'), equator, horizon);
@@ -805,12 +807,12 @@ function updateCoordCard(): void {
   }
   const c = coordValues(info.v, state.snapshot.lstDeg, state.location.lat);
   const horizontal: [string, string][] = [
-    [`${key(ARC_COLORS.az, 'thick')}방위각`, Number.isNaN(c.az) ? '정의되지 않음 (천정·천저)' : fmtAz(c.az, 1)],
-    [`${key(ARC_COLORS.alt, 'double')}고도`, `${c.alt.toFixed(1).replace('-', '−')}°${c.alt < 0 ? ' (지평선 아래)' : ''}`],
+    [`${key(PAPER.arcs.az, 'thick')}방위각`, Number.isNaN(c.az) ? '정의되지 않음 (천정·천저)' : fmtAz(c.az, 1)],
+    [`${key(PAPER.arcs.alt, 'double')}고도`, `${c.alt.toFixed(1).replace('-', '−')}°${c.alt < 0 ? ' (지평선 아래)' : ''}`],
   ];
   const equatorial: [string, string][] = [
-    [`${key(ARC_COLORS.ra, 'thick')}적경`, fmtRA(c.ra)],
-    [`${key(ARC_COLORS.dec, 'double')}적위`, fmtSigned(c.dec)],
+    [`${key(PAPER.arcs.ra, 'thick')}적경`, fmtRA(c.ra)],
+    [`${key(PAPER.arcs.dec, 'double')}적위`, fmtSigned(c.dec)],
   ];
   // 지금 그림에 그린 좌표를 먼저 적는다
   const rows: [string, string][] = [
@@ -853,6 +855,12 @@ function resize(): void {
   skyView.resize();
 }
 window.addEventListener('resize', resize);
+// [색 반전]: 색 이름이 적힌 글과 범례를 고치고, 3D 재질까지 다 칠한 다음 보이는 그림을 다시 그린다. 가려진 화면은 다시 열 때 그린다
+onPalette(() => {
+  syncUI();
+  requestAnimationFrame(resize);
+});
+themeButton($<HTMLButtonElement>('theme-toggle'));
 for (const el of [$('workspace'), ...Object.values(moduleRoots)]) new ResizeObserver(resize).observe(el);
 for (const el of [$('sky-body'), $('space-body')]) new ResizeObserver(resize).observe(el);
 

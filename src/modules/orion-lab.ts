@@ -11,7 +11,7 @@ import { defaultOrionLab, type AppState } from '../state';
 import { canvasPng, downloadBlob, neatline, pageBase, paperSheet, sceneUrl, sheetFont, stamp, type ExportMeta } from '../ui/export';
 import { EARTH_VIEW, MAX_DIST, MAX_PITCH, MIN_DIST, VIEWS, earthAmount, fitDistance, pathView, type View, type ViewId } from '../views/orion-camera';
 import { drawSky, drawSpace, pickStar, type OrionScene, type StarHit } from '../views/orion-view';
-import { ACCENT, BORDER, EQUATORIAL, INK } from '../views/palette';
+import { INK, hueWords, withPaper } from '../views/palette';
 import { button, labLayout, metrics, rows, section, select } from './lab-ui';
 import type { LabPage } from './types';
 
@@ -45,7 +45,7 @@ export function createOrionLab(state: AppState, root: HTMLElement): LabPage {
   ui.stage.innerHTML = `<div class="orion-views">
       <figure class="orion-space"><figcaption><b>우주에서 본 모습 · 3차원</b><small>끌어서 돌리기 · 휠로 확대 · 별을 눌러 고르기</small></figcaption>
         <div class="sheet"><canvas tabindex="0" role="img" aria-label="지구와 오리온자리 여덟 별의 3차원 배치. 끌거나 방향키로 돌리고 더하기·빼기 키로 확대해요."></canvas></div>
-        <div class="legend"><span>${key(INK, '실제 별을 이은 선')}${key(BORDER, '지구에서 본 시선')}${key(EQUATORIAL, '천구에 비친 모습')}${key(ACCENT, '두 별의 실제 간격')}${key(BORDER, '거리의 오차 범위', 'thick')}</span></div>
+        <div class="legend"><span>${key('var(--text)', '실제 별을 이은 선')}${key('var(--border)', '지구에서 본 시선')}${key('var(--equatorial)', '천구에 비친 모습')}${key('var(--mark)', '두 별의 실제 간격')}${key('var(--border)', '거리의 오차 범위', 'thick')}</span></div>
       </figure>
       <figure class="orion-sky"><figcaption><b>지구에서 본 하늘 · 평면</b></figcaption>
         <div class="sheet"><canvas role="img" aria-label="지구에서 본 오리온자리"></canvas></div>
@@ -317,8 +317,8 @@ export function createOrionLab(state: AppState, root: HTMLElement): LabPage {
     if (p === 2) return '눈으로는 별이 어느 방향에 있는지만 알 수 있어요. 그 시선 위의 어디쯤에 있는지는 알 수 없어요.';
     if (p < 3) return '별을 시선 방향 그대로 천구까지 옮겨요. 지구에서 본 방향은 조금도 바뀌지 않아요.';
     if (p === 3) return '천구는 방향만 나타내려고 그린 상상의 구예요. 거리가 사라지고 방향만 남으니 납작한 별자리 그림이 되었어요.';
-    if (p < LAST) return '다시 지구로 돌아가요. 검은 선과 파란 선이 어떻게 되는지 보세요.';
-    return '지구에서 보면 실제 별(검은 선)과 천구에 비친 별(파란 선)이 한 점에 겹쳐요. 그래서 거리가 달라도 한 평면에 있는 것처럼 보여요.';
+    if (p < LAST) return hueWords('다시 지구로 돌아가요. 검은 선과 파란 선이 어떻게 되는지 보세요.');
+    return hueWords('지구에서 보면 실제 별(검은 선)과 천구에 비친 별(파란 선)이 한 점에 겹쳐요. 그래서 거리가 달라도 한 평면에 있는 것처럼 보여요.');
   }
 
   function syncStep() {
@@ -525,7 +525,7 @@ export function createOrionLab(state: AppState, root: HTMLElement): LabPage {
     const name = `depth01-${stamp()}`;
     let ok = false;
     if (action === 'save-png') {
-      const blob = await canvasPng(exportCanvas(), exportMeta());
+      const blob = await canvasPng(withPaper(exportCanvas), exportMeta());
       ok = !!blob && downloadBlob(name + '.png', blob);
       out.textContent = ok ? `${name}.png를 저장했어요 (2배 해상도, 설정 정보 포함).` : 'PNG를 만들지 못했어요.';
     } else if (action === 'save-json') {

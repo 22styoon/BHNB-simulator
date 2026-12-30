@@ -1,5 +1,5 @@
 import { ELEMENTS, OBJECTIVES, benchImage, optics, type ElementType, type Objective, type Telescope } from '../engine/optics';
-import { ACCENT, BORDER, INK, PAPER_BG, SURFACE } from './palette';
+import { ACCENT, BORDER, INK, LIGHT, PAPER, PAPER_BG, SURFACE } from './palette';
 
 // 교과서 그림처럼 먹 한 색으로 그린다. 광선은 가는 실선, 광선의 연장선(실제 빛이 없는 곳)은 점선, 유리는 옅은 회색,
 // 거울은 뒷면에 빗금. 진분홍은 학생이 끄는 물체 하나에만 쓴다.
@@ -7,8 +7,6 @@ import { ACCENT, BORDER, INK, PAPER_BG, SURFACE } from './palette';
 
 export interface FigureSize { width: number; height: number }
 
-// 색수차를 보이는 곳(확대 그림, 접안 시야의 밝기 그래프)의 색은 빛의 색이다. psf.ts의 세 파장(R 630, G 550, B 460 nm)에 대응하고, 종이 위에서 4.5:1을 넘게 골랐다.
-export const LIGHT = { red: '#cf2a1b', green: '#1b7a34', blue: '#2458d3' } as const;
 const RAY = 1.5;
 
 /** SVG에 쓰는 좌표를 0.1 단위로 줄인다(-0은 "0"으로 찍힌다). */
@@ -490,12 +488,12 @@ function chromaticDetail(g: AssemblyGeometry) {
     <figcaption><b>색수차 확대 · ${reflector ? '반사 거울' : OBJECTIVES[c.objective!]}</b><span>${caption}</span><small>F 둘레의 네모 안 · ${note}</small></figcaption></figure>`;
 }
 
-/** 눈동자(검은 원, 지름 7 mm)와 거기에 닿는 빛(흰 원, 사출동공)을 같은 축척(지름 1 mm = 6 px)으로 비교. 12 mm까지 그린다. */
+/** 눈동자(어두운 원, 지름 7 mm)와 거기에 닿는 빛(밝은 원, 사출동공)을 같은 축척(지름 1 mm = 6 px)으로 비교. 12 mm까지 그린다. */
 function pupilDetail(pupilMm: number, eyeRelief: number) {
   const r = Math.max(1.5, Math.min(36, 3 * Math.max(0, pupilMm)));
   const c = Math.max(21, r + 1);
-  const eye = `<circle data-role="eye-pupil" cx="${n(c)}" cy="${n(c)}" r="21" fill="${INK}"/>`;
-  const light = (extra = '') => `<circle cx="${n(c)}" cy="${n(c)}" r="${n(r)}" fill="${PAPER_BG}"${extra}/>`;
+  const eye = `<circle data-role="eye-pupil" cx="${n(c)}" cy="${n(c)}" r="21" fill="${PAPER.pupil[0]}"/>`;
+  const light = (extra = '') => `<circle cx="${n(c)}" cy="${n(c)}" r="${n(r)}" fill="${PAPER.pupil[1]}"${extra}/>`;
   return `<figure class="optic-detail"><svg width="${n(2 * c)}" height="${n(2 * c)}" viewBox="0 0 ${n(2 * c)} ${n(2 * c)}" role="img" aria-label="눈동자와 사출동공의 크기 비교">
     ${r > 21 ? light(` stroke="${INK}" stroke-width="${RAY}"`) + eye : eye + light()}</svg>
     <figcaption><b><i class="disc"></i>사출동공 ${pupilMm.toFixed(2)} mm</b><span><i class="disc eye"></i>눈동자 7 mm</span>

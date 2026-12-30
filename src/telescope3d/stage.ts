@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { PAPER_BG } from '../views/palette';
+import { dye } from '../views/dye';
+import { PAPER, PAPER_BG, onPalette } from '../views/palette';
 import { outlineSize } from './outline';
 
 export interface View {
@@ -58,9 +59,9 @@ export class Stage {
       surround();
       this.draw(true);
     });
-    this.scene.background = new THREE.Color(PAPER_BG);
+    this.scene.background = dye({ color: new THREE.Color() }, () => PAPER_BG).color;
 
-    const key = new THREE.DirectionalLight('#ffffff', 2.2);
+    const key = new THREE.DirectionalLight();
     key.position.set(1.7, 4.6, 1.9);
     key.target.position.set(0.3, 0.6, 0);
     key.castShadow = true;
@@ -69,9 +70,18 @@ export class Stage {
     key.shadow.bias = -0.0003;
     key.shadow.normalBias = 0.004;
     key.shadow.radius = 5;
-    const rim = new THREE.DirectionalLight('#ffffff', 1.1);
+    const rim = new THREE.DirectionalLight();
     rim.position.set(-3, 2.4, -2.6);
     this.scene.add(key, key.target, rim);
+    const lit = () => {
+      for (const [light, [color, strength]] of [[key, PAPER.lamp], [rim, PAPER.rim]] as const) {
+        light.color.set(color);
+        light.intensity = strength;
+      }
+      this.draw(true);
+    };
+    lit();
+    onPalette(lit);
 
     const c = (this.controls = new OrbitControls(this.camera, renderer.domElement));
     c.enableDamping = !reduced.matches;

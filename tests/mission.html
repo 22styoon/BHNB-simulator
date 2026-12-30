@@ -90,7 +90,9 @@
     typeInto($('#m-learner'), learner);
     buttonByText($('#mission-panel'), '시작하기').click();
     await sleep(60);
-    check(panelText().includes('검은 선(자오선) 위를 눌러'), '예측 단계');
+    // 색 반전을 켜면 자오선이 흰 선이라 안내의 색 이름도 따라 바뀐다
+    const meridian = d.documentElement.dataset.theme === 'night' ? '흰' : '검은';
+    check(panelText().includes(meridian + ' 선(자오선) 위를 눌러'), '예측 단계');
     testRunId = sim.missions.run.runId;
     check(!panelText().includes('알데바란') && !panelText().includes('남쪽 하늘에 있'), '예측 화면에 정답 없음');
     check(!$('.sky-canvas').getAttribute('aria-label').includes('알데바란'), '천구 접근성 글에 정답 없음');

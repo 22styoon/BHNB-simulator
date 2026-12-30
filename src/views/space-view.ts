@@ -15,7 +15,8 @@ import { BODY_INFO, PLANETS, type PlanetId } from '../engine/ephemeris';
 import { DAY_MS } from '../engine/clock';
 import { subscribe, type AppState, type SpaceCamera } from '../state';
 import { makeEarthCanvas } from './earth-texture';
-import { ACCENT, HORIZONTAL, INK, PAPER, PAPER_BG, SOLAR } from './palette';
+import { dye, type Hue } from './dye';
+import { ACCENT, HORIZONTAL, INK, PAPER, PAPER_BG, SOLAR, onPalette, thin } from './palette';
 import './space-labels.css';
 
 /** 1 AU = 10 장면 단위 */
@@ -64,28 +65,31 @@ function makeDotCanvas(): HTMLCanvasElement {
   return c;
 }
 
-/** 색을 종이에 묽게 섞은 값. 겹치는 자리가 진해지지 않도록 투명도 대신 쓴다 */
-function thin(color: string, k: number): string {
-  const ch = (hex: string, i: number) => parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16);
-  return '#' + [0, 1, 2].map((i) => Math.round(ch(PAPER_BG, i) + (ch(color, i) - ch(PAPER_BG, i)) * k).toString(16).padStart(2, '0')).join('');
-}
-
 /** 화면에서 굵기가 일정한 선 (px). WebGL의 기본 선은 고해상도 화면에서 반 픽셀로 가늘어진다 */
-function inkLine(points: THREE.Vector3[], color: string, width = 1): Line2 {
-  const line = new Line2(new LineGeometry().setFromPoints(points), new LineMaterial({ color, linewidth: width }));
+function inkLine(points: THREE.Vector3[], width = 1): Line2 {
+  const line = new Line2(new LineGeometry().setFromPoints(points), new LineMaterial({ linewidth: width }));
   line.frustumCulled = false;
   return line;
 }
 
-/** 태양(원점) 쪽은 낮, 반대쪽은 밤인 두 톤 재질. 밤은 같은 그림에 먹을 묽게 덧칠한 색이다 */
-function printMaterial(fill: { map: THREE.Texture } | { color: string }): THREE.ShaderMaterial {
+/** 명암 없이 한 색으로 칠한 재질 */
+const flat = (hue: Hue, options: THREE.MeshBasicMaterialParameters = {}) => dye(new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, ...options }), hue);
+
+/** 셰이더 재질의 색 하나를 dye로 칠할 수 있게 꺼낸다 */
+const uniformColor = (u: { value: THREE.Color }) => ({ color: u.value });
+
+/** 태양(원점) 쪽은 낮, 반대쪽은 밤인 두 톤 재질. 밤은 같은 그림에 어두운 색을 묽게 덧칠한 색이다 */
+function printMaterial(fill: { map: THREE.Texture } | { hue: Hue }): THREE.ShaderMaterial {
   const map = 'map' in fill ? fill.map : null;
+  const [color, ink] = [{ value: new THREE.Color('#ffffff') }, { value: new THREE.Color() }];
+  if ('hue' in fill) dye(uniformColor(color), fill.hue);
+  dye(uniformColor(ink), () => PAPER.shade);
   return new THREE.ShaderMaterial({
     defines: map ? { USE_PRINT_MAP: '' } : {},
     uniforms: {
       map: { value: map },
-      color: { value: new THREE.Color('color' in fill ? fill.color : '#ffffff') },
-      ink: { value: new THREE.Color(INK) },
+      color,
+      ink,
     },
     vertexShader: `
       varying vec2 vUv;
@@ -119,6 +123,7 @@ function printMaterial(fill: { map: THREE.Texture } | { color: string }): THREE.
 }
 
 interface SightRecord {
+  hue: Hue;
   line: Line2;
   dots: THREE.Points;
   label: CSS2DObject;
@@ -189,12 +194,12 @@ export class SpaceView {
     this.controls.minDistance = 0.8;
     this.controls.maxDistance = 1500;
 
-    this.scene.background = new THREE.Color(PAPER_BG);
+    this.scene.background = dye({ color: new THREE.Color() }, () => PAPER_BG).color;
 
     this.buildStars();
     this.buildSun();
     this.buildEarth();
-    this.moon = this.outlined(new THREE.SphereGeometry(0.14, 48, 24), printMaterial({ color: '#dcdcd8' }));
+    this.moon = this.outlined(new THREE.SphereGeometry(0.14, 48, 24), printMaterial({ hue: () => '#dcdcd8' }));
     this.scene.add(this.moon);
     this.addLabel(this.moon, BODY_INFO.Moon.ko, 'moon');
     this.buildPlanets();
@@ -203,20 +208,23 @@ export class SpaceView {
     this.scene.add(this.historyGroup);
 
     // 연주시차 대상 별
-    this.parallaxStar = this.outlined(new THREE.SphereGeometry(0.75, 32, 16), new THREE.MeshBasicMaterial({ color: ACCENT }), PAPER_BG, 2);
+    this.parallaxStar = this.outlined(new THREE.SphereGeometry(0.75, 32, 16), flat(() => ACCENT), () => PAPER_BG, 2);
     this.scene.add(this.parallaxStar);
     this.parallaxLabel = this.addLabel(this.parallaxStar, '', 'star');
 
     // 시선
-    this.sightLine = inkLine([new THREE.Vector3(), new THREE.Vector3(1, 0, 0)], INK, 2);
+    this.sightLine = inkLine([new THREE.Vector3(), new THREE.Vector3(1, 0, 0)], 2);
     this.scene.add(this.sightLine);
-    this.sightHit = this.outlined(new THREE.SphereGeometry(20, 32, 16), new THREE.MeshBasicMaterial({ color: INK }), PAPER_BG, 2);
+    this.sightHit = this.outlined(new THREE.SphereGeometry(20, 32, 16), new THREE.MeshBasicMaterial(), () => PAPER_BG, 2);
     this.scene.add(this.sightHit);
-    this.sightHead = new THREE.Mesh(new THREE.ConeGeometry(0.006, 0.02, 24), new THREE.MeshBasicMaterial({ color: INK }));
+    this.sightHead = new THREE.Mesh(new THREE.ConeGeometry(0.006, 0.02, 24), new THREE.MeshBasicMaterial());
     this.scene.add(this.sightHead);
 
     // 글꼴을 다 불러오면 이름의 폭이 달라지므로 다시 잰다
     document.fonts?.addEventListener('loadingdone', () => this.widths.clear());
+
+    // 시선의 자취는 다시 그리지 않으므로 색만 갈아 끼운다. 나머지는 dye와 매 프레임의 render가 칠한다
+    onPalette(() => this.sightHistory.forEach((r) => this.paintSight(r)));
 
     subscribe((reason) => {
       if (reason === 'preset' || reason === 'trails') this.clearSightHistory();
@@ -239,11 +247,13 @@ export class SpaceView {
   }
 
   /** 둥근 천체와 그 테두리. 테두리는 멀리서도 같은 굵기로 보인다 */
-  private outlined(geometry: THREE.BufferGeometry, material: THREE.Material, edge = INK, width = 1.25): THREE.Mesh {
+  private outlined(geometry: THREE.BufferGeometry, material: THREE.Material, edge: Hue = () => PAPER.limb, width = 1.25): THREE.Mesh {
     const mesh = new THREE.Mesh(geometry, material);
+    const color = { value: new THREE.Color() };
+    dye(uniformColor(color), edge);
     mesh.add(new THREE.Mesh(geometry, new THREE.ShaderMaterial({
       side: THREE.BackSide,
-      uniforms: { pixel: this.pixel, width: { value: width }, color: { value: new THREE.Color(edge) } },
+      uniforms: { pixel: this.pixel, width: { value: width }, color },
       vertexShader: `
         uniform vec2 pixel;
         uniform float width;
@@ -277,7 +287,7 @@ export class SpaceView {
     for (const g of groups) {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(g.pos, 3));
-      const pts = new THREE.Points(geo, this.dotMaterial(g.size, thin(INK, g.ink)));
+      const pts = new THREE.Points(geo, dye(this.dotMaterial(g.size), () => thin(INK, g.ink)));
       pts.frustumCulled = false;
       this.scene.add(pts);
     }
@@ -293,7 +303,7 @@ export class SpaceView {
         }
       }
     }
-    this.zodiacLines = new LineSegments2(new LineSegmentsGeometry().setPositions(seg), new LineMaterial({ color: INK, linewidth: 1 }));
+    this.zodiacLines = new LineSegments2(new LineSegmentsGeometry().setPositions(seg), new LineMaterial({ linewidth: 1 }));
     this.zodiacLines.frustumCulled = false;
     this.zodiacGroup.add(this.zodiacLines);
     for (const n of CONSTELLATION_NAMES) {
@@ -306,16 +316,18 @@ export class SpaceView {
     // 황도면 (지구 공전 궤도면) 원
     const ring: THREE.Vector3[] = [];
     for (let i = 0; i <= 360; i += 2) ring.push(T([Math.cos(i * DEG), Math.sin(i * DEG), 0]).multiplyScalar(STAR_SPHERE * 0.985));
-    this.zodiacGroup.add(inkLine(ring, SOLAR));
+    const ecliptic = inkLine(ring);
+    dye(ecliptic.material, () => SOLAR);
+    this.zodiacGroup.add(ecliptic);
     this.scene.add(this.zodiacGroup);
   }
 
-  private dotMaterial(size: number, color: string): THREE.PointsMaterial {
-    return new THREE.PointsMaterial({ size, color, map: this.dot, sizeAttenuation: false, transparent: true, depthWrite: false });
+  private dotMaterial(size: number): THREE.PointsMaterial {
+    return new THREE.PointsMaterial({ size, map: this.dot, sizeAttenuation: false, transparent: true, depthWrite: false });
   }
 
   private buildSun(): void {
-    const sun = this.outlined(new THREE.SphereGeometry(1.1, 64, 32), new THREE.MeshBasicMaterial({ color: PAPER.body.Sun.fill }));
+    const sun = this.outlined(new THREE.SphereGeometry(1.1, 64, 32), flat(() => PAPER.body.Sun.fill));
     this.scene.add(sun);
     this.addLabel(sun, '태양', 'sun');
   }
@@ -324,9 +336,15 @@ export class SpaceView {
     const tex = new THREE.CanvasTexture(makeEarthCanvas(Math.min(4096, this.renderer.capabilities.maxTextureSize)));
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 8;
+    onPalette(() => {
+      tex.image = makeEarthCanvas(tex.image.width);
+      tex.needsUpdate = true;
+    });
     this.earthSpin.add(this.outlined(new THREE.SphereGeometry(EARTH_R, 128, 64), printMaterial({ map: tex })));
     // 자전축 (지구 고정 좌표의 z축 = three 로컬 y축)
-    this.earthSpin.add(inkLine([new THREE.Vector3(0, -EARTH_R * 1.6, 0), new THREE.Vector3(0, EARTH_R * 1.6, 0)], INK, 1.5));
+    const axis = inkLine([new THREE.Vector3(0, -EARTH_R * 1.6, 0), new THREE.Vector3(0, EARTH_R * 1.6, 0)], 1.5);
+    dye(axis.material, () => INK);
+    this.earthSpin.add(axis);
     const np = new THREE.Object3D();
     np.position.set(0, EARTH_R * 1.65, 0);
     this.earthSpin.add(np);
@@ -334,8 +352,7 @@ export class SpaceView {
 
     // 관찰자: 핀 + 지평면 원판 + 바라보는 방향 화살표.
     // 핀과 화살표는 밤 쪽에서도 드러나도록 종이색 테두리를 먼저 깔고(깊이는 남기지 않음) 그 위에 그린다
-    const flat = (color: string, options: THREE.MeshBasicMaterialParameters = {}) => new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, ...options });
-    const halo = flat(PAPER_BG, { side: THREE.BackSide, depthWrite: false });
+    const halo = flat(() => PAPER_BG, { side: THREE.BackSide, depthWrite: false });
     const part = (geometry: THREE.BufferGeometry, y: number, material: THREE.Material, order: number) => {
       const mesh = new THREE.Mesh(geometry, material);
       mesh.position.y = y;
@@ -349,10 +366,10 @@ export class SpaceView {
     const ground = (inner: number, y: number, material: THREE.Material, order: number) =>
       part(new THREE.RingGeometry(inner, 0.12, 64).rotateX(-Math.PI / 2), y, material, order);
     this.observer.add(
-      ground(0, 0.008, flat(thin(HORIZONTAL, 0.18)), 1),
-      ground(0.112, 0.009, flat(HORIZONTAL), 1),
+      ground(0, 0.008, flat(() => thin(HORIZONTAL, 0.18)), 1),
+      ground(0.112, 0.009, flat(() => HORIZONTAL), 1),
       ...pin(0.006, halo, 2),
-      ...pin(0, flat(INK), 3),
+      ...pin(0, flat(() => INK), 3),
     );
 
     const arrow = (grow: number, material: THREE.Material, order: number) => [
@@ -360,14 +377,14 @@ export class SpaceView {
       part(new THREE.ConeGeometry(0.03 + grow * 1.6, 0.09 + grow * 4, 24), 0.365, material, order),
     ];
     this.lookArrow.position.y = 0.01;
-    this.lookArrow.add(...arrow(0.005, halo, 4), ...arrow(0, flat(ACCENT), 5));
+    this.lookArrow.add(...arrow(0.005, halo, 4), ...arrow(0, flat(() => ACCENT), 5));
     this.observer.add(this.lookArrow);
 
     // 지구에 가려진 부분만 옅게 비쳐 보인다
     const behind = { transparent: true, opacity: 0.4, depthFunc: THREE.GreaterDepth, depthWrite: false } as const;
-    this.observerGhost.add(...pin(0, flat(INK, behind), 6), ground(0.112, 0.009, flat(HORIZONTAL, behind), 6));
+    this.observerGhost.add(...pin(0, flat(() => INK, behind), 6), ground(0.112, 0.009, flat(() => HORIZONTAL, behind), 6));
     this.observer.add(this.observerGhost);
-    this.lookGhost.add(...arrow(0, flat(ACCENT, behind), 6));
+    this.lookGhost.add(...arrow(0, flat(() => ACCENT, behind), 6));
     this.lookArrow.add(this.lookGhost);
     this.earthSpin.add(this.observer);
     this.observerHead.position.y = PIN_H;
@@ -382,14 +399,14 @@ export class SpaceView {
 
   private buildPlanets(): void {
     for (const id of PLANETS) {
-      const mesh = this.outlined(new THREE.SphereGeometry(PLANET_R[id], 48, 24), printMaterial({ color: PAPER.body[id].fill }));
+      const mesh = this.outlined(new THREE.SphereGeometry(PLANET_R[id], 48, 24), printMaterial({ hue: () => PAPER.body[id].fill }));
       if (id === 'Saturn') {
         const ring = new THREE.Group();
-        const band = (inner: number, outer: number, color: string) =>
-          ring.add(new THREE.Mesh(new THREE.RingGeometry(PLANET_R.Saturn * inner, PLANET_R.Saturn * outer, 96), new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide })));
-        band(1.33, 2.17, thin(PAPER.body.Saturn.fill, 0.6));
-        band(1.3, 1.33, INK);
-        band(2.17, 2.2, INK);
+        const band = (inner: number, outer: number, hue: Hue) =>
+          ring.add(new THREE.Mesh(new THREE.RingGeometry(PLANET_R.Saturn * inner, PLANET_R.Saturn * outer, 96), flat(hue)));
+        band(1.33, 2.17, () => thin(PAPER.body.Saturn.fill, 0.6));
+        band(1.3, 1.33, () => PAPER.limb);
+        band(2.17, 2.2, () => PAPER.limb);
         ring.rotation.x = -Math.PI / 2 + 26.7 * DEG;
         mesh.add(ring);
       }
@@ -409,7 +426,7 @@ export class SpaceView {
         const v = Astronomy.HelioVector(id as Astronomy.Body, t);
         pts.push(TA(eqjToEcl([v.x, v.y, v.z])));
       }
-      const line = inkLine(pts, INK, id === 'Earth' ? 1.5 : 1);
+      const line = inkLine(pts, id === 'Earth' ? 1.5 : 1);
       line.name = id;
       this.orbitLines.add(line);
     }
@@ -442,17 +459,17 @@ export class SpaceView {
     return TA(this.state.snapshot.earthHelioEcl);
   }
 
-  /** 시선 대상의 장면 위치와 이름 */
-  private sightTarget(): { pos: THREE.Vector3; color: string } | null {
+  /** 시선 대상의 장면 위치와 색 */
+  private sightTarget(): { pos: THREE.Vector3; hue: Hue } | null {
     const st = this.state;
     const snap = st.snapshot;
     switch (st.phenomenon) {
       case 'sun':
-        return { pos: new THREE.Vector3(0, 0, 0), color: SOLAR };
+        return { pos: new THREE.Vector3(0, 0, 0), hue: () => SOLAR };
       case 'retro':
-        return { pos: TA(snap.bodies[st.retro.planet].helioEcl), color: INK };
+        return { pos: TA(snap.bodies[st.retro.planet].helioEcl), hue: () => INK };
       case 'parallax':
-        return { pos: this.parallaxStar.position.clone(), color: ACCENT };
+        return { pos: this.parallaxStar.position.clone(), hue: () => ACCENT };
       default:
         return null;
     }
@@ -569,9 +586,9 @@ export class SpaceView {
     const far = earth.clone().add(dir.clone().multiplyScalar(STAR_SPHERE * 0.97));
     this.sightLine.geometry.dispose();
     this.sightLine.geometry = new LineGeometry().setFromPoints(rayPoints(earth, far));
-    this.sightLine.material.color.set(target.color);
+    this.sightLine.material.color.set(target.hue());
     this.sightHit.position.copy(far);
-    (this.sightHit.material as THREE.MeshBasicMaterial).color.set(target.color);
+    (this.sightHit.material as THREE.MeshBasicMaterial).color.set(target.hue());
     // 화살촉은 확대해도 화면에서 같은 크기이고, 시선이 비스듬해도 납작해지지 않게 화면에 나란히 눕힌다
     const toEye = this.camera.position.clone().sub(target.pos);
     const eye = toEye.length() / this.camera.zoom;
@@ -580,12 +597,12 @@ export class SpaceView {
     this.sightHead.position.copy(target.pos).addScaledVector(dir, eye * 0.09);
     this.sightHead.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), flat.normalize());
     this.sightHead.scale.setScalar(eye);
-    (this.sightHead.material as THREE.MeshBasicMaterial).color.set(target.color);
+    (this.sightHead.material as THREE.MeshBasicMaterial).color.set(target.hue());
 
-    if (st.space.sightHistory) this.recordSightHistory(earth, target.pos, far, target.color);
+    if (st.space.sightHistory) this.recordSightHistory(earth, target.pos, far, target.hue);
   }
 
-  private recordSightHistory(earth: THREE.Vector3, tpos: THREE.Vector3, far: THREE.Vector3, color: string): void {
+  private recordSightHistory(earth: THREE.Vector3, tpos: THREE.Vector3, far: THREE.Vector3, hue: Hue): void {
     const st = this.state;
     const t = st.clock.time;
     const interval = (st.phenomenon === 'retro' ? (st.retro.planet === 'Mercury' ? 5 : st.retro.planet === 'Venus' ? 8 : 15) : 30) * DAY_MS;
@@ -593,9 +610,9 @@ export class SpaceView {
     this.lastSightTime = t;
     if (this.sightHistory.length >= 24) this.clearSightHistory();
     const n = this.sightHistory.length + 1;
-    const line = inkLine(rayPoints(earth, far), thin(color, 0.4));
+    const line = inkLine(rayPoints(earth, far));
     const dotsGeo = new THREE.BufferGeometry().setFromPoints([earth, tpos]);
-    const dots = new THREE.Points(dotsGeo, this.dotMaterial(6, INK));
+    const dots = new THREE.Points(dotsGeo, this.dotMaterial(6));
     const holder = new THREE.Object3D();
     holder.position.copy(earth);
     const div = document.createElement('div');
@@ -605,7 +622,14 @@ export class SpaceView {
     label.center.set(0, 0); // arrangeLabels가 다른 이름표와 함께 빈자리에 놓는다
     holder.add(label);
     this.historyGroup.add(line, dots, holder);
-    this.sightHistory.push({ line, dots, label });
+    const record = { hue, line, dots, label };
+    this.paintSight(record);
+    this.sightHistory.push(record);
+  }
+
+  private paintSight({ hue, line, dots }: SightRecord): void {
+    line.material.color.set(thin(hue(), 0.4));
+    (dots.material as THREE.PointsMaterial).color.set(INK);
   }
 
   clearSightHistory(): void {

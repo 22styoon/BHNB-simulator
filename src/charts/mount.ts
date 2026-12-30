@@ -23,7 +23,7 @@ export interface MountChartScale {
 }
 
 /** 선 위에 글자가 놓여도 읽히게 배경색 테두리를 두른다 */
-const HALO = { 'paint-order': 'stroke', stroke: PAPER_BG, 'stroke-width': 4, 'stroke-linejoin': 'round' };
+const halo = (stroke = PAPER_BG) => ({ 'paint-order': 'stroke', stroke, 'stroke-width': 4, 'stroke-linejoin': 'round' });
 
 /** 글자가 차지하는 자리: 가운데와 폭·높이의 절반 */
 interface Box { x: number; y: number; hw: number; hh: number }
@@ -110,7 +110,7 @@ export function mountChartSvg(p: MountParams, o: { hours?: number; width?: numbe
   const tick = (y: number, v: number, plus = '') => text(left - 7, y + 4, (v < 0 ? '−' : v > 0 ? plus : '') + Math.abs(v) + '°', { 'text-anchor': 'end', fill: MUTED, 'font-size': 12 });
   /** 눈금 글자가 서로 붙지 않는 가장 촘촘한 간격 */
   const spacing = (pxPerDeg: number, steps: number[]) => steps.find((v) => v * pxPerDeg >= 17) ?? steps[steps.length - 1];
-  const name = (b: Box, s: string, fill: string) => text(b.x, b.y + 4.5, s, { 'text-anchor': 'middle', fill, 'font-size': 13, 'font-weight': 700, ...HALO });
+  const name = (b: Box, s: string, fill: string) => text(b.x, b.y + 4.5, s, { 'text-anchor': 'middle', fill, 'font-size': 13, 'font-weight': 700, ...halo() });
 
   // 고도 칸. 지평선 아래는 회색
   body.push(el('rect', { x: left, y: ay(0), width: right - left, height: Math.max(0, ALT.bottom - ay(0)), fill: SURFACE }));
@@ -148,7 +148,7 @@ export function mountChartSvg(p: MountParams, o: { hours?: number; width?: numbe
       if (near > room) [at, room] = [cx, near];
     }
     taken.push({ x: at, y, hw, hh: HH });
-    body.push(text(at, y + 4, '지평선 아래', { 'text-anchor': 'middle', fill: MUTED, 'font-size': 12, ...HALO, stroke: SURFACE }));
+    body.push(text(at, y + 4, '지평선 아래', { 'text-anchor': 'middle', fill: MUTED, 'font-size': 12, ...halo(SURFACE) }));
   }
   body.push(name(besideCurve(altPts, 14, ALT.top, ALT.bottom, right, taken), '고도', HORIZONTAL));
   const wide = q0 < -180 || q1 > 180;
@@ -179,6 +179,6 @@ export function mountCursorSvg(sc: MountChartScale, t: number, exposureSec: numb
   out.push(el('line', { x1: ref, y1: sc.top, x2: ref, y2: sc.bottom, stroke: INK }),
     el('line', { x1: now, y1: sc.top - 6, x2: now, y2: sc.bottom, stroke: ACCENT, 'stroke-width': 2 }),
     el('path', { d: pathD([[now - 5.5, sc.top - 15], [now + 5.5, sc.top - 15], [now, sc.top - 4]], true), fill: ACCENT }),
-    text(ref + (flip ? -6 : 6), sc.mid, '기준', { 'text-anchor': flip ? 'end' : 'start', fill: INK, 'font-size': 12, ...HALO }));
+    text(ref + (flip ? -6 : 6), sc.mid, '기준', { 'text-anchor': flip ? 'end' : 'start', fill: INK, 'font-size': 12, ...halo() }));
   return out.join('');
 }

@@ -19,6 +19,9 @@
 /* 눈동자 그림의 열쇠: 흰 원은 망원경에서 나온 빛, 검은 원은 눈동자 */
 .disc { display: inline-block; width: 11px; height: 11px; margin-right: 7px; border: 1px solid var(--text); border-radius: 50%; }
 .disc.eye { background: var(--text); }
+/* 어두운 화면에서도 빛은 밝고 눈동자는 어둡다 */
+[data-theme=night] .disc { background: var(--text); }
+[data-theme=night] .disc.eye { background: var(--surface); }
 
 /* 접안 시야: 둥근 사진 한 장과 여백의 글. 사진 둘레는 지도 테두리처럼 겹선이다 */
 .ocular { container-type: size; flex-direction: row; align-items: flex-start; justify-content: flex-start; gap: 28px; }

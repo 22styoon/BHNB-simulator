@@ -4,7 +4,7 @@ import type { Vec3 } from '../engine/coords';
 import { altitude, type Target } from '../engine/observation';
 import { prediction, type Aperture } from '../engine/photometry';
 import { localParts, type AppState } from '../state';
-import { ACCENT, HORIZONTAL, INK, MAP_FONT, MUTED, ON_PHOTO, PAPER_BG, SOLAR } from './palette';
+import { ACCENT, HORIZONTAL, INK, MAP_FONT, MUTED, ON_PHOTO, PAPER, PAPER_BG, SOLAR, fade, thin } from './palette';
 
 /** 그래프는 화면에 1:1로 그려 글자 크기를 지킨다. 그래서 크기가 바뀌면 다시 그려야 한다 */
 const graphic = (width: number, height: number, title: string, body: string) =>
@@ -16,7 +16,7 @@ const line = (x1: number, y1: number, x2: number, y2: number, stroke: string, wi
   el('path', { d: `M${num(x1)} ${num(y1)}L${num(x2)} ${num(y2)}`, stroke, 'stroke-width': width });
 const curve = (points: [number, number][], stroke: string, width: number) =>
   el('path', { d: pathD(points), fill: 'none', stroke, 'stroke-width': width, 'stroke-linejoin': 'round' });
-const GRID = 'rgba(21,23,26,0.13)';
+const grid = () => fade(INK, 0.13);
 /** 13px 글자의 어림 폭 */
 const textWidth = (value: string) => [...value].reduce((w, c) => w + (c.charCodeAt(0) > 0x2ff ? 13 : 8), 0);
 
@@ -27,11 +27,9 @@ export const amount = (n: number | null, digits = 1) =>
 type Box = [left: number, top: number, right: number, bottom: number];
 const overlap = (a: Box, b: Box) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
 
-/** 하늘의 밝기: 태양이 지평선 위면 낮, 지평선 아래 18°까지는 박명. 회색을 얹는 진하기를 함께 적는다 */
-const SKY = [['밤', 0.14], ['박명', 0.06], ['낮', 0]] as const;
-/** 종이에 먹을 묽게 얹은 색 */
-const tint = (ink: number) => `rgb(${[[250, 21], [250, 23], [247, 26]].map(([paper, dark]) => Math.round(paper + (dark - paper) * ink))})`;
-const skyOf = (sunAlt: number) => SKY[sunAlt < -18 ? 0 : sunAlt < 0 ? 1 : 2];
+/** 하늘의 밝기: 태양이 지평선 위면 낮, 지평선 아래 18°까지는 박명. 바탕의 진하기는 PAPER.dayparts */
+const SKY = ['밤', '박명', '낮'] as const;
+const skyOf = (sunAlt: number) => (sunAlt < -18 ? 0 : sunAlt < 0 ? 1 : 2);
 
 /** 지금부터 24시간 동안의 고도 */
 export function altitudePlot(state: AppState, target: Target, width: number, height: number) {
@@ -46,8 +44,8 @@ export function altitudePlot(state: AppState, target: Target, width: number, hei
 
   let body = '';
   for (let i = 1, from = 0; i <= STEPS; i++) {
-    const [name, shade] = skyOf(sun[i - 1]);
-    if (i < STEPS && skyOf(sun[i])[0] === name) continue;
+    const sky = skyOf(sun[i - 1]), name = SKY[sky], shade = PAPER.dayparts[sky];
+    if (i < STEPS && skyOf(sun[i]) === sky) continue;
     const x = X(from * 24 / STEPS), w = X(i * 24 / STEPS) - x;
     if (shade) body += el('rect', { x, y: top, width: w, height: bottom - top, fill: INK, 'fill-opacity': shade });
     if (w > textWidth(name)) body += label(x + w / 2, 16, name);
@@ -55,7 +53,7 @@ export function altitudePlot(state: AppState, target: Target, width: number, hei
   }
   body += label(0, 13, '고도', 'start');
   for (let alt = -90; alt <= 90; alt += 30) {
-    if (alt) body += line(left, Y(alt), right, Y(alt), GRID) + label(left - 8, Y(alt) + 5, `${alt < 0 ? '−' : ''}${Math.abs(alt)}°`, 'end');
+    if (alt) body += line(left, Y(alt), right, Y(alt), grid()) + label(left - 8, Y(alt) + 5, `${alt < 0 ? '−' : ''}${Math.abs(alt)}°`, 'end');
   }
   // 시각 눈금은 정각에 둔다. 왼쪽 끝은 지금이라 바로 옆의 눈금과 글자가 겹치면 눈금의 글자를 뺀다
   const now = localParts(state);
@@ -64,7 +62,7 @@ export function altitudePlot(state: AppState, target: Target, width: number, hei
   body += label(left, bottom + 17, '지금', 'middle', INK);
   for (let hour = Math.ceil(start / every) * every; hour <= start + 24; hour += every) {
     const x = X(hour - start);
-    body += line(x, top, x, bottom, GRID) + line(x, bottom, x, bottom + 5, INK);
+    body += line(x, top, x, bottom, grid()) + line(x, bottom, x, bottom + 5, INK);
     if (x - left > 34) body += label(Math.min(x, right - 14), bottom + 17, `${hour % 24}시`);
   }
 
@@ -104,9 +102,9 @@ export function altitudePlot(state: AppState, target: Target, width: number, hei
     taken.push(best.box);
     // 눈금 선이 글자를 뚫지 않게 그 자리의 바탕색을 두른다. 두 바탕에 걸치면 얼룩으로 보이므로 두르지 않는다
     const sky = skyAt(best.box[0]);
-    const shade = sky[1] * (c.values[best.at] < 0 ? 0.6 : 1);
+    const shade = PAPER.dayparts[sky] * (c.values[best.at] < 0 ? 0.6 : 1);
     body += text((best.box[0] + best.box[2]) / 2, best.box[1] + 12, c.name, { 'text-anchor': 'middle', fill: c.color, 'font-weight': c === curves[0] && 700,
-      stroke: skyAt(best.box[2]) === sky && tint(shade), 'stroke-width': 3, 'stroke-linejoin': 'round', 'paint-order': 'stroke' });
+      stroke: skyAt(best.box[2]) === sky && thin(INK, shade), 'stroke-width': 3, 'stroke-linejoin': 'round', 'paint-order': 'stroke' });
   }
   return graphic(width, height, '지금부터 24시간 동안의 예상 고도', body);
 }
@@ -135,9 +133,9 @@ export function snrPlot(shot: Capture, radius: number, frames: boolean, n: numbe
   let most = 6, step = 0;
   do step = Math.max(frames ? 1 : 0, tickStep(maxX, most)); while (most-- > 1 && X(step) - left < textWidth(format(step)) + 12);
   for (let k = 0; k * step <= maxX * 1.0001; k++) {
-    body += line(X(k * step), top, X(k * step), bottom, GRID) + label(X(k * step), bottom + 16, format(k * step));
+    body += line(X(k * step), top, X(k * step), bottom, grid()) + label(X(k * step), bottom + 16, format(k * step));
   }
-  for (const { y, name } of levels) body += line(left, Y(y), right, Y(y), GRID) + label(left - 7, Y(y) + 5, name, 'end');
+  for (const { y, name } of levels) body += line(left, Y(y), right, Y(y), grid()) + label(left - 7, Y(y) + 5, name, 'end');
   // 장수가 적을 때 곡선이 가파르므로 왼쪽을 촘촘히 잰다
   const points = Array.from({ length: 65 }, (_, i): [number, number] => [X(maxX * (i / 64) ** 2), Y(value(maxX * (i / 64) ** 2))]);
   const now = frames ? n : c.seconds, name = amount(value(now));

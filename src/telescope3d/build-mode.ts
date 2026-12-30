@@ -1,6 +1,7 @@
 // 조립하기: 부품을 끌어다 끼우고, 순서가 틀리면 까닭을 알려 준다
 import * as THREE from 'three';
-import { ACCENT } from '../views/palette';
+import { dye } from '../views/dye';
+import { ACCENT, PAPER, hueWords, onPalette } from '../views/palette';
 import type { App, Mode } from './app';
 import { Assembly, RULES, TWIN, type Problem, type Task } from './assembly';
 import { h, josa, store } from './dom';
@@ -61,9 +62,9 @@ export class BuildMode implements Mode {
   private readonly ghost = new THREE.Group();
   private readonly mat = makeMat();
   private readonly ghostMaterials = [
-    new THREE.MeshBasicMaterial({ color: ACCENT, transparent: true, opacity: 0.2, depthWrite: false, toneMapped: false }),
-    new THREE.MeshBasicMaterial({ color: ACCENT, transparent: true, opacity: 0.1, depthWrite: false, depthTest: false, toneMapped: false }),
-  ];
+    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.2, depthWrite: false, toneMapped: false }),
+    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.1, depthWrite: false, depthTest: false, toneMapped: false }),
+  ].map((m) => dye(m, () => ACCENT));
   private readonly arrow = new THREE.ArrowHelper(new THREE.Vector3(0, 1, 0), new THREE.Vector3(), 0.1, ACCENT, 0.03, 0.018);
 
   /** 조립 상태가 바뀌면 불린다 */
@@ -77,6 +78,10 @@ export class BuildMode implements Mode {
       m.transparent = true;
     }
     stage.scene.add(this.mat, this.ghost, this.arrow);
+    onPalette(() => {
+      this.arrow.setColor(ACCENT);
+      if (!this.drag && !this.busy) this.render(); // 글에 적힌 색 이름도 바뀐다
+    });
     const saved = store<{ guided: boolean; log: Task[]; mistakes: number }>(SAVE);
     if (Array.isArray(saved?.log)) {
       this.asm.replay(saved.log);
@@ -265,7 +270,7 @@ export class BuildMode implements Mode {
     this.app.pins.set([]);
     this.app.hover(null);
     await this.insert(id);
-    this.finish(this.asm.needsTightening(id) && this.guided ? `이제 ${josa(INFO[id].screw!, '을', '를')} 조여요. 진분홍으로 표시한 곳을 누르세요.` : `${josa(INFO[id].name, '을', '를')} 끼웠어요.`);
+    this.finish(this.asm.needsTightening(id) && this.guided ? `이제 ${josa(INFO[id].screw!, '을', '를')} 조여요. ${hueWords('진분홍으로 표시한 곳을 누르세요.')}` : `${josa(INFO[id].name, '을', '를')} 끼웠어요.`);
     return true;
   }
   private async insert(id: PartId): Promise<void> {
@@ -524,7 +529,7 @@ export class BuildMode implements Mode {
       let text = '부품 그림을 누르면 하는 일이 나와요.';
       if (!guided && loose.length) {
         title = '조이지 않은 나사가 있어요';
-        text = `부품은 모두 끼웠어요. ${loose.map((id) => INFO[id].name).join(', ')}의 진분홍 나사를 누르세요.`;
+        text = `부품은 모두 끼웠어요. ${loose.map((id) => INFO[id].name).join(', ')}의 ${hueWords('진분홍 나사를 누르세요.')}`;
       } else if (info) {
         title = tightening ? `${info.screw} 조이기` : info.name;
         text = tightening ? info.tighten! : info.role;
@@ -611,7 +616,7 @@ export class BuildMode implements Mode {
 
 /** 부품을 늘어놓는 천 */
 function makeMat(): THREE.Mesh {
-  const m = plate(new THREE.PlaneGeometry(1.34, 1.84), '#e2e2df', -3);
+  const m = plate(new THREE.PlaneGeometry(1.34, 1.84), () => PAPER.mat, -3);
   m.position.set(1.22, 0, 0.06);
   return m;
 }
