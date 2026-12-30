@@ -5,6 +5,7 @@ import { GROUP_MAX, NAME_MAX, showCode } from '../classroom/protocol';
 import { h } from './dom';
 import { GUIDES } from './guide';
 import { askLines, dayNumber, questionOfDay } from './today';
+import { themeButton } from './theme';
 import { dotKey, tonightSky } from './tonight';
 import './home-screen.css';
 
@@ -79,7 +80,7 @@ export function setupHome(dialog: HTMLDialogElement, host: HomeHost): Home {
   teacherBtn.addEventListener('click', () => host.help(true));
   const top = h('header', { class: 'home-top' },
     h('p', { class: 'home-brand' }, h('b', {}, '별 헤는 밤'), ' ', h('span', {}, '가상 천문대')),
-    h('div', { class: 'home-links' }, close, tourBtn, teacherBtn));
+    h('div', { class: 'home-links' }, close, themeButton(h('button', { type: 'button' }, '색 반전') as HTMLButtonElement), tourBtn, teacherBtn));
 
   // ---------- 오늘의 질문과 오늘 밤하늘 ----------
   const date = h('p', { class: 'home-date' });

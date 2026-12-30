@@ -1,9 +1,9 @@
 /* 망원경 조립(3D). 모든 규칙을 .t3d-main, .t3d-stage, .t3d-panel 아래에 두어 다른 화면에 새지 않게 한다. */
 .t3d-main.lab-main { grid-template-rows: auto minmax(0, 1fr); }
 .t3d-modes button { padding-inline: 14px; }
-.t3d-modes button[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.t3d-modes button[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .t3d-modes button:focus-visible { outline-offset: -4px; }
-.t3d-modes button[aria-pressed=true]:focus-visible { outline-color: #fff; }
+.t3d-modes button[aria-pressed=true]:focus-visible { outline-color: var(--on-accent); }
 
 /* 그림판. 끌고 돌리는 그림이라 정해진 크기에 넘치는 것은 자른다 */
 .t3d-stage.lab-stage { container-type: size; position: relative; display: block; overflow: hidden; height: auto; }
@@ -15,9 +15,10 @@
 .t3d-stage :is(.tip, .t3d-notice, .t3d-views button, .t3d-scope button) { background: var(--bg); }
 .t3d-pins { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .t3d-pins > * { position: absolute; left: 0; top: 0; white-space: nowrap; }
-.t3d-pins .pin { pointer-events: auto; min-height: 32px; border-color: var(--accent); background: var(--accent); color: #fff; font-weight: 700; }
-.t3d-pins .pin:enabled:hover { background: var(--accent-deep); }
-.t3d-pins .pin:focus-visible { outline-color: #fff; outline-offset: -4px; }
+/* 조일 나사와 같은 색으로 */
+.t3d-pins .pin { pointer-events: auto; min-height: 32px; border-color: var(--mark); background: var(--mark); color: var(--on-accent); font-weight: 700; }
+.t3d-pins .pin:enabled:hover { background: color-mix(in srgb, var(--mark) 82%, var(--text)); }
+.t3d-pins .pin:focus-visible { outline-color: var(--on-accent); outline-offset: -4px; }
 .t3d-pins .axis { padding: 0 5px; font-size: var(--t5); font-weight: 700; color: var(--c); background: var(--bg); }
 .t3d-pins .tip { padding: 2px 8px; font-size: var(--t5); border: 1px solid var(--border); z-index: 3; }
 .t3d-notice {
@@ -112,8 +113,8 @@
 
   & h2 { font-size: var(--t3); }
   & h2 + p { margin-top: 2px; }
-  & button[aria-pressed=true]:not(.card, .chip) { background: var(--accent); border-color: var(--accent); color: #fff; }
-  & button[aria-pressed=true]:not(.card, .chip):focus-visible { outline-color: #fff; outline-offset: -4px; }
+  & button[aria-pressed=true]:not(.card, .chip) { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  & button[aria-pressed=true]:not(.card, .chip):focus-visible { outline-color: var(--on-accent); outline-offset: -4px; }
   & .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
   & .actions .next { padding-left: 0; }
   & .actions + * { margin-top: 10px; }

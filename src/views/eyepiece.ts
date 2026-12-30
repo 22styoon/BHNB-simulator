@@ -29,8 +29,7 @@ import {
   type GalileanId, type GalileanMoon, type MoonOrientation,
 } from '../engine/planet-detail';
 import { firstDarkRingArcsec, psfImageRGB, PSF_WAVELENGTHS, SPIDER_VANE_WIDTH, type PsfImage, type PsfOptions } from '../engine/psf';
-import { LIGHT } from './optical-diagrams';
-import { INK, MAP_FONT, MUTED, ON_PHOTO, PAPER_BG } from './palette';
+import { INK, LIGHT, MAP_FONT, MUTED, ON_PHOTO, PAPER_BG } from './palette';
 
 // ───────────────────────── 계약(§5.1) ─────────────────────────
 

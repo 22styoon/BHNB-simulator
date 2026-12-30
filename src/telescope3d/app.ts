@@ -1,6 +1,6 @@
 // 세 화면(조립하기·살펴보기·움직이기)이 같이 쓰는 것
 import * as THREE from 'three';
-import { ACCENT } from '../views/palette';
+import { ACCENT, onPalette } from '../views/palette';
 import { h } from './dom';
 import type { Rig } from './rig';
 import { PART_IDS, type PartId } from './spec';
@@ -82,6 +82,11 @@ export class App {
     this.panel = places.panel;
     this.pins = new Pins(stage, places.pins);
     places.pins.append(this.tip);
+    onPalette(() => {
+      for (const t of this.tinted.values()) t.dispose();
+      this.tinted.clear();
+      this.light(this.lit);
+    });
   }
 
   /** 화면 위쪽에 잠깐 뜨는 알림 */

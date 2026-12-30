@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import glbUrl from './model/telescope.glb?url';
-import { INK } from '../views/palette';
+import { dye } from '../views/dye';
+import { PAPER } from '../views/palette';
 import { D2R, segmentDistance, type Vec3 } from './kinematics';
 import { addOutline, outlineMaterial } from './outline';
 import { C, MASSES, PART_IDS, type PartId } from './spec';
@@ -85,7 +86,8 @@ export class Rig {
     for (const id of PART_IDS) this.builtWorld.set(id, this.node(id).matrixWorld.clone());
     this.apply(HOME);
     root.updateMatrixWorld(true);
-    const edge = outlineMaterial(INK, 1);
+    const edge = outlineMaterial(1);
+    dye({ color: edge.uniforms.color.value }, () => PAPER.edge);
     for (const m of PART_IDS.flatMap((id) => this.meshesOf(id))) if (['white', 'steel'].includes(m.userData.material.name)) addOutline(m, edge);
   }
 

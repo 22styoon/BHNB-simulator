@@ -57,11 +57,11 @@ body[data-mission] .guide-bar { display: none; }
 .spot-layer { position: fixed; inset: 0; z-index: 2000; pointer-events: none; }
 /* 어두운 그림 위에서도 보이게 종이색 줄을 덧댄다 */
 .spot-ring { position: fixed; border: 3px solid var(--accent); outline: 2px solid var(--bg); }
-.spot-ring.dim { box-shadow: 0 0 0 200vmax rgb(21 23 26 / .55); }
+.spot-ring.dim { box-shadow: 0 0 0 200vmax var(--scrim); }
 .spot-ring.pulse { animation: spot-pulse 1.2s ease-out 3; }
 @keyframes spot-pulse {
-  from { outline: 2px solid rgb(176 18 91 / .85); outline-offset: 0; }
-  to { outline: 2px solid rgb(176 18 91 / 0); outline-offset: 14px; }
+  from { outline: 2px solid var(--accent); outline-offset: 0; }
+  to { outline: 2px solid transparent; outline-offset: 14px; }
 }
 .spot-bubble {
   position: fixed;
@@ -82,7 +82,7 @@ body[data-mission] .guide-bar { display: none; }
 .spot-bubble.tour p { margin: 6px 0 12px; line-height: 1.65; }
 .tour-foot { display: flex; align-items: center; gap: 8px; }
 .tour-count { margin-right: auto; font-size: var(--t5); color: var(--muted); }
-.spot-bubble.tour button.primary { min-width: 84px; color: #fff; background: var(--accent); border-color: var(--accent); }
+.spot-bubble.tour button.primary { min-width: 84px; color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
 .spot-bubble.tour button.primary:enabled:hover { background: var(--accent-deep); }
 .spot-bubble.tour .tour-close { min-height: 28px; padding: 0 6px; font-size: 22px; line-height: 1; border: 0; }
 .spot-bubble :focus-visible { outline-offset: 2px; }
@@ -116,7 +116,7 @@ body[data-mission] .guide-bar { display: none; }
   width: 100%;
   margin: 0 0 18px;
   padding: 10px 16px;
-  color: #fff;
+  color: var(--on-accent);
   background: var(--accent);
   border-color: var(--accent);
   font-size: var(--t4);

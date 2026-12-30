@@ -5,7 +5,7 @@ import { copyText, downloadFile } from '../education/record';
 import { defaultDayLab, type AppState } from '../state';
 import { canvasPng, downloadBlob, neatline, pageBase, paperSheet, sceneUrl, sheetFont, stamp, type ExportMeta } from '../ui/export';
 import { drawEarthView, drawOrbitView } from '../views/day-views';
-import { INK, MUTED } from '../views/palette';
+import { INK, MUTED, hueWords, onPalette, withPaper } from '../views/palette';
 import { button, labLayout, metrics, section, select } from './lab-ui';
 import type { LabPage } from './types';
 
@@ -175,11 +175,16 @@ export function createDayLab(state: AppState, root: HTMLElement): LabPage {
     ui.find('.model-note').textContent = s.model === 'virtual'
       ? '태양일은 24시간 그대로 두고 공전 주기만 30일로 줄였어요. 한 태양일에 12° 공전해요.'
       : '하루에 약 1° 공전해요.';
-    ui.find('.span-note').textContent = s.span === 'week'
-      ? '황토색 눈금(매일 정오)마다 먼 별은 어제보다 조금 더 서쪽에 있어요. 별은 날마다 일찍 남중해요.'
-      : '';
+    noteSpan();
     seek(s.t);
   }
+
+  function noteSpan() {
+    ui.find('.span-note').textContent = s.span === 'week'
+      ? hueWords('황토색 눈금(매일 정오)마다 먼 별은 어제보다 조금 더 서쪽에 있어요. 별은 날마다 일찍 남중해요.')
+      : '';
+  }
+  onPalette(noteSpan);
 
   function eventText(): string {
     const st = dayState(s.t, p);
@@ -188,7 +193,7 @@ export function createDayLab(state: AppState, root: HTMLElement): LabPage {
     const diff = hide ? '조금 더' : `${fmtDuration(p.differenceSeconds)} 더`;
     const near = (t: number) => Math.abs(s.t - t) < 0.5;
     if (s.span === 'day' && near(p.siderealDaySeconds)) {
-      return `한 항성일: 관찰자 자오선(진분홍)이 먼 별(검은 선)을 다시 향해요. 하지만 그동안 공전해서 태양(황토색)까지는 아직 ${gap} 남았어요. 정오가 되려면 ${diff} 돌아야 해요.`;
+      return hueWords(`한 항성일: 관찰자 자오선(진분홍)이 먼 별(검은 선)을 다시 향해요. 하지만 그동안 공전해서 태양(황토색)까지는 아직 ${gap} 남았어요. 정오가 되려면 ${diff} 돌아야 해요.`);
     }
     if (s.span === 'day' && near(p.solarDaySeconds)) {
       return `한 태양일: 자오선이 태양을 다시 향해 정오가 되었어요. 먼 별은 이미 ${hide ? '조금' : `${(st.spinDeg - 360).toFixed(2)}°`} 지나갔어요.`;
@@ -303,7 +308,7 @@ export function createDayLab(state: AppState, root: HTMLElement): LabPage {
     const name = `time01-${stamp()}`;
     let ok = false;
     if (action === 'save-png') {
-      const blob = await canvasPng(exportCanvas(), exportMeta());
+      const blob = await canvasPng(withPaper(exportCanvas), exportMeta());
       ok = !!blob && downloadBlob(name + '.png', blob);
       out.textContent = ok ? `${name}.png를 저장했어요 (2배 해상도, 설정 정보 포함).` : 'PNG를 만들지 못했어요.';
     } else if (action === 'save-json') {

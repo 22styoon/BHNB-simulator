@@ -1,12 +1,11 @@
 import { durationCurve, type DiurnalProfile, type Period } from '../engine/duration';
 import { fmtSigned } from '../engine/coord-arcs';
-import { ACCENT, BORDER, HORIZONTAL, INK, LINE, MUTED, PAPER_BG } from '../views/palette';
+import { ACCENT, BORDER, HORIZONTAL, INK, LINE, MUTED, PAPER_BG, thin } from '../views/palette';
 import { el, num, pathD, svgDoc, text } from './svg';
 
-/** 비교할 위도. 위도가 높을수록 짙은 회색이고, 이름은 곡선 위에 적는다 */
+/** 비교할 위도와 곡선의 진하기. 위도가 높을수록 먹에 가깝고, 이름은 곡선 위에 적는다 */
 export const COMPARISONS = [
-  { lat: 0, color: '#888989' }, { lat: 30, color: '#76787a' }, { lat: 45, color: '#646668' },
-  { lat: 60, color: '#525457' }, { lat: 90, color: '#404245' },
+  { lat: 0, ink: 0.5 }, { lat: 30, ink: 0.575 }, { lat: 45, ink: 0.655 }, { lat: 60, ink: 0.735 }, { lat: 90, ink: 0.81 },
 ];
 type Point = [number, number];
 const line = (x1: number, y1: number, x2: number, y2: number, stroke: string, width = 1) =>
@@ -91,8 +90,8 @@ export function durationPlot(width: number, height: number, latDeg: number, limi
       if (lat === 0) body.push(point(...coords[0], color));
     }
   }
-  for (const { lat, color } of COMPARISONS) {
-    if (comparisons.includes(lat) && lat !== latDeg) curve(lat, color, false);
+  for (const { lat, ink } of COMPARISONS) {
+    if (comparisons.includes(lat) && lat !== latDeg) curve(lat, thin(INK, ink), false);
   }
   curve(latDeg, INK, true);
   if (drawn.length > 1) {

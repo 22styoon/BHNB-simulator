@@ -11,6 +11,10 @@
     <link rel="manifest" href="./manifest.webmanifest" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="가상 천문대" />
+    <script>
+      // 저번에 [색 반전]을 눌러 두었으면 첫 그림부터 남색으로 (src/ui/theme.ts)
+      try { if (localStorage.getItem('bhnb.theme') === 'night') document.documentElement.dataset.theme = 'night'; } catch {}
+    </script>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
@@ -51,6 +55,10 @@
             <span>화면 설정</span>
           </button>
         </div>
+        <button class="plain" id="theme-toggle" aria-label="색 반전">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path class="solid" d="M12 3a9 9 0 0 1 0 18z"/></svg>
+          <span>색 반전</span>
+        </button>
         <button class="plain" id="help" data-dialog="about" aria-label="사용 안내" title="사용 안내">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4.8 2.4C12.4 12.3 12 12.8 12 14M12 17v.1"/></svg>
           <span>사용 안내</span>
@@ -293,6 +301,7 @@
         <tr><th>고르기</th><td>하늘에서 별이나 행성을 눌러요. 고른 천체는 망원경과 천체 사진에서도 그대로 써요.</td></tr>
         <tr><th>시간 움직이기</th><td>아래 재생 단추를 누르거나 스페이스 바를 눌러요. 시계를 누르면 날짜와 시각을 바꿀 수 있어요.</td></tr>
         <tr><th>장소 바꾸기</th><td>아래쪽 시계 옆의 장소 이름을 눌러요.</td></tr>
+        <tr><th>색 바꾸기</th><td>위쪽의 <b>색 반전</b>을 누르면 짙은 남색 화면이 되고, 다시 누르면 흰 종이 화면으로 돌아와요. 저장하는 그림과 활동지의 색은 바뀌지 않아요.</td></tr>
         <tr><th>값 바꾸기</th><td><b>조작 패널</b>에서 막대와 단추로 바꿔요. 패널이 보이지 않으면 위쪽의 <b>조작 패널</b>이나 <b>조작 보기</b>를 눌러요. 천문 현상에서는 <b>화면 설정</b>을 열어요.</td></tr>
         <tr><th>키보드</th><td>하늘을 누른 뒤 방향키로 움직여요. +로 확대하고 −로 축소해요. Enter로 가운데 천체를 고르고 Esc로 풀어요.</td></tr>
       </table>

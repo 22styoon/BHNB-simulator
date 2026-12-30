@@ -59,7 +59,7 @@ export function dotKey(size: number, planets: boolean): string {
   return svgOf(planets ? 171 : 127, h, out);
 }
 
-/** 달: 어두운 쪽을 먹으로 칠한다. 밝은 쪽은 태양이 있는 방향이다 */
+/** 달: 어두운 쪽을 칠한다. 밝은 쪽은 태양이 있는 방향이다 */
 function moon(sky: SkySnapshot, latDeg: number, at: (p: XY) => XY, r: number): string {
   const m = sky.bodies.Moon.dirEq;
   const [x, y] = at(horizonXY(eqToHorVec(m, sky.lstDeg, latDeg)));
@@ -69,8 +69,8 @@ function moon(sky: SkySnapshot, latDeg: number, at: (p: XY) => XY, r: number): s
   const c = Math.cos(sky.moonPhaseDeg * DEG);
   const dark = `M0 ${num(-r)}A${num(r)} ${num(r)} 0 0 0 0 ${num(r)}A${num(Math.abs(c) * r)} ${num(r)} 0 0 ${c > 0 ? 0 : 1} 0 ${num(-r)}Z`;
   return el('g', { transform: `translate(${num(x)} ${num(y)}) rotate(${num(turn)})` }, [
-    el('circle', { class: 'sky-ring', r }),
-    el('path', { class: 'sky-dot', d: dark }),
+    el('circle', { class: 'sky-ring sky-moon', r }),
+    el('path', { class: 'sky-shade', d: dark }),
   ]);
 }
 

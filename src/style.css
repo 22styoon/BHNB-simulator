@@ -13,17 +13,26 @@
 
 :root {
   /* 색은 셋: 종이(배경), 먹(글자와 선), 진분홍(지금 고른 것과 이 화면에서 할 일 하나).
-     나머지는 먹을 종이에 묽게 섞은 값이다. 그림 속 주황(지평좌표)과 파랑(적도좌표)은 src/views/palette.ts */
+     나머지는 먹을 종이에 묽게 섞은 값이다. [색 반전]을 누르면 아래의 밤 색으로 바뀐다.
+     그림의 색(--mark부터 --solar까지와 --bg, --text, --muted, --border, --line, --surface)은 src/views/palette.ts와 같게 둔다 */
   color-scheme: light;
   --bg: #fafaf7;
   --text: #15171a;
   --accent: #b0125b;
   --accent-deep: #8c0b47;
+  /* 강조색으로 채운 단추의 글 */
+  --on-accent: #fff;
   --muted: #5e6061;
   --border: #888989;
   --line: #d1d1cf;
   --surface: #ececea;
+  /* 그림 속에서 지금 고른 것, 지평좌표, 적도좌표, 태양 */
+  --mark: #b0125b;
+  --horizontal: #b84c00;
+  --equatorial: #0062b8;
   --solar: #946600;
+  /* 대화 상자와 화면 안내의 뒤를 가리는 색 */
+  --scrim: rgb(21 23 26 / .5);
   /* 글자 크기는 다섯, 굵기는 둘(400, 700) */
   --t1: clamp(34px, 4.1vw, 78px);
   --t2: 24px;
@@ -41,6 +50,24 @@
   word-break: keep-all;
   overflow-wrap: anywhere;
   -webkit-text-size-adjust: 100%;
+}
+/* [색 반전]: 종이로 바꾸기 전에 쓰던 남색 화면. 강조는 금색이고, 그림 속에서 고른 것(--mark)만 분홍이다 */
+:root[data-theme=night] {
+  color-scheme: dark;
+  --bg: #06121f;
+  --text: #f1f3ed;
+  --accent: #efc27f;
+  --accent-deep: #ffd798;
+  --on-accent: #171a1c;
+  --muted: #abc0cd;
+  --border: #64808f;
+  --line: #283e4c;
+  --surface: #1b3342;
+  --mark: #ff5fa8;
+  --horizontal: #ffa94d;
+  --equatorial: #6ab8ff;
+  --solar: #ffd84a;
+  --scrim: rgb(0 5 12 / .68);
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -90,7 +117,7 @@ button svg {
 .solid { fill: currentColor; stroke: none; }
 button.on { color: var(--accent); border-color: var(--accent); }
 button:disabled:not(#clock-text) { opacity: .5; cursor: not-allowed; }
-/* 색을 채운 단추는 흐리게 하면 흰 글이 안 읽힌다: 채움을 빼고 글은 그대로 둔다 */
+/* 색을 채운 단추는 흐리게 하면 글이 안 읽힌다: 채움을 빼고 글은 그대로 둔다 */
 button.primary:disabled:not(#clock-text) { opacity: 1; background: var(--surface); color: var(--muted); border: 1px solid var(--border); }
 @media (hover:hover) {
   button:enabled:hover, select:hover { background-color: var(--surface); }
@@ -128,7 +155,7 @@ input[type=checkbox] { width: 16px; height: 16px; }
 .tabs h2 { font-size: var(--t4); white-space: nowrap; }
 #lesson-select { display: none; field-sizing: content; border: 0; font-size: var(--t4); padding: 0 2px; height: 100%; min-height: 0; max-width: 240px; }
 .panel-tools { margin-left: auto; }
-.panel-tools button, #help { font-size: var(--t5); }
+.panel-tools button, #theme-toggle, #help { font-size: var(--t5); }
 .panel-tools [aria-expanded=true] { font-weight: 700; }
 @media (max-width: 1619px) {
   .tabs:not(:has(h2)) { display: none; }
@@ -150,8 +177,13 @@ input[type=checkbox] { width: 16px; height: 16px; }
 }
 #panel-toggle[aria-expanded=true]::before { transform: rotate(-45deg); }
 @media (max-width: 1240px) {
-  .brand span, #help span, #settings-toggle span { display: none; }
-  #settings-toggle, #help { min-width: 44px; margin-inline: -11px; }
+  .brand span, #help span, #theme-toggle span, #settings-toggle span { display: none; }
+  #settings-toggle, #theme-toggle, #help { min-width: 44px; margin-inline: -11px; }
+}
+/* 수업 이름을 모두 펼치고도 단추가 다 들어가게, 자리가 빠듯한 폭에서는 부제와 [사용 안내]의 글을 접는다 */
+@media (min-width: 1620px) and (max-width: 1759px) {
+  .brand span, #help span { display: none; }
+  #help { min-width: 44px; margin-inline: -11px; }
 }
 @media (max-width: 859px) {
   .brand strong { display: none; }
@@ -274,9 +306,9 @@ button.handoff { color: var(--accent); font-weight: 700; margin-left: auto; padd
 #info-summary { margin-top: 5px; }
 .panel h3 { margin-bottom: 10px; }
 .panel p + p { margin-top: 8px; }
-.panel button.on, .panel button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-.panel button.primary:enabled:hover, .panel button.on:enabled:hover { background: var(--accent-deep); color: #fff; }
-.panel button.on:focus-visible, .panel button.primary:focus-visible { outline-color: #fff; outline-offset: -4px; }
+.panel button.on, .panel button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.panel button.primary:enabled:hover, .panel button.on:enabled:hover { background: var(--accent-deep); color: var(--on-accent); }
+.panel button.on:focus-visible, .panel button.primary:focus-visible { outline-color: var(--on-accent); outline-offset: -4px; }
 .panel select, dialog select, dialog input { background: var(--bg); }
 .panel .lab-warn { font-weight: 700; }
 .bearing { display: grid; grid-template-columns: minmax(115px, 47%) 1fr; align-items: center; gap: 9%; }
@@ -302,7 +334,7 @@ button.handoff { color: var(--accent); font-weight: 700; margin-left: auto; padd
 #space-pane .readings { flex: none; padding: 10px 0 8px; border-top: 1px solid var(--line); }
 #space-pane .readings h3 { margin-bottom: 6px; }
 #space-pane .readouts { gap: 3px 10px; }
-.retro { color: var(--accent); }
+.retro { color: var(--mark); }
 .questions > div { display: flex; align-items: center; margin: -5px -6px 4px 0; }
 .panel .questions h3 { margin: 0 auto 0 0; }
 .questions button { font-size: 18px; min-width: 36px; }
@@ -331,7 +363,7 @@ dialog {
   width: min(395px, calc(100% - 24px));
   max-height: 88dvh;
 }
-dialog::backdrop { background: rgb(21 23 26 / .5); }
+dialog::backdrop { background: var(--scrim); }
 dialog h2 { margin-bottom: 16px; }
 dialog form { display: flex; justify-content: end; margin-top: 24px; }
 dialog form button { min-width: 84px; }
@@ -478,11 +510,12 @@ dialog p { margin: 8px 0 14px; }
   .modules { grid-area: 1 / 2; border: 0; padding: 0; justify-content: space-around; gap: 4px; }
   #home-button { grid-area: 1 / 3; width: 44px; margin-inline: -4px; }
   #help { grid-area: 1 / 4; width: 44px; margin-inline: -4px; }
-  #settings-toggle { margin-right: -11px; }
+  #theme-toggle { grid-area: 2 / 4; width: 44px; margin-inline: -4px; }
+  #settings-toggle { margin-right: -4px; }
   #panel-toggle[aria-expanded]::before { content: none; }
   .masthead::before { content: ''; grid-area: 2 / 1 / 3 / -1; align-self: start; height: 1px; margin-inline: -12px; background: var(--line); }
   #lesson-select, .tabs:has(h2) { grid-area: 2 / 1 / 3 / 3; justify-self: start; border: 0; padding-left: 0; }
-  .panel-tools { grid-area: 2 / 2 / 3 / -1; justify-self: end; gap: 14px; }
+  .panel-tools { grid-area: 2 / 2 / 3 / 4; justify-self: end; gap: 14px; }
   #workspace, #workspace.layout-space, #workspace.layout-sky,
   #workspace.no-panel, #workspace.layout-space.no-panel, #workspace.layout-sky.no-panel {
     grid-template-columns: minmax(0, 1fr);

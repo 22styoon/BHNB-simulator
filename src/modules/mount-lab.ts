@@ -15,7 +15,7 @@ import { defaultMountLab, type AppState, type MountLabState } from '../state';
 import { canvasPng, downloadBlob, neatline, pageBase, paperSheet, sceneUrl, sheetFont, stamp, svgWithMeta, type ExportMeta } from '../ui/export';
 import { fitCanvas } from '../views/day-views';
 import { drawMountDiagram } from '../views/mount-diagram';
-import { INK, MUTED, ON_PHOTO, PAPER_BG, haloText } from '../views/palette';
+import { INK, MUTED, ON_PHOTO, PAPER_BG, haloText, theme, withPaper } from '../views/palette';
 import { button, labLayout, metrics, range, section, select } from './lab-ui';
 import type { LabPage } from './types';
 
@@ -562,13 +562,16 @@ export function createMountLab(state: AppState, root: HTMLElement): LabPage {
     const name = `mount01-${stamp()}`;
     let ok = false;
     if (action === 'save-png') {
-      const blob = await canvasPng(exportCanvas(), exportMeta());
+      const blob = await canvasPng(withPaper(exportCanvas), exportMeta());
       ok = !!blob && downloadBlob(name + '.png', blob);
       out.textContent = ok ? `${name}.png를 저장했어요 (${W * 2}×${H * 2} 화소 카메라 두 대, 설정 정보 포함).` : 'PNG를 만들지 못했어요.';
     } else if (action === 'save-svg') {
-      const c = mountChartSvg(params(), { width: 900, height: 260, title: '0~12시간 동안 대상의 고도와 시차각' });
-      const svg = c.svg.replace('<g class="mount-cursor"/>', `<g class="mount-cursor">${mountCursorSvg(c.scale, s.t, s.exposureSec, s.refT)}</g>`);
-      ok = downloadFile(name + '.svg', svgWithMeta(svg, exportMeta(), PAPER_BG), 'image/svg+xml');
+      const file = withPaper(() => {
+        const c = mountChartSvg(params(), { width: 900, height: 260, title: '0~12시간 동안 대상의 고도와 시차각' });
+        const svg = c.svg.replace('<g class="mount-cursor"/>', `<g class="mount-cursor">${mountCursorSvg(c.scale, s.t, s.exposureSec, s.refT)}</g>`);
+        return svgWithMeta(svg, exportMeta(), PAPER_BG);
+      });
+      ok = downloadFile(name + '.svg', file, 'image/svg+xml');
       out.textContent = ok ? `${name}.svg를 저장했어요 (벡터 그래프, 설정 정보 포함).` : 'SVG를 저장하지 못했어요.';
     } else if (action === 'save-json') {
       ok = downloadFile(name + '.json', JSON.stringify(exportMeta(), null, 2), 'application/json');
@@ -624,7 +627,7 @@ export function createMountLab(state: AppState, root: HTMLElement): LabPage {
 
     // 그래프는 수치와 설명을 쓰고 남은 칸을 채우고, 글자 크기가 바뀌지 않게 화면 크기 그대로(1:1) 그린다
     const width = chartBox.clientWidth || 900, height = chartBox.clientHeight || 220;
-    const key = `${s.latDeg}|${s.decDeg}|${s.h0Hours}|${width}|${height}`;
+    const key = `${s.latDeg}|${s.decDeg}|${s.h0Hours}|${width}|${height}|${theme()}`;
     if (!chart || chart.key !== key) {
       const c = mountChartSvg(p, { width, height, title: '0~12시간 동안 대상의 고도와 시차각' });
       chartBox.innerHTML = c.svg;

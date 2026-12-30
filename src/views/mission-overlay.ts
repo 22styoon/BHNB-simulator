@@ -8,7 +8,7 @@
 // 선은 SphereRenderer.stroke로 그려 앞쪽은 실선, 뒤쪽은 흐린 점선이 된다. 표시의 테두리도 같은 규칙을 따른다
 // (화면 아래 "점선은 천구 뒤쪽" 안내. 앞쪽 반구에는 점선을 쓰지 않는다).
 import { altAzToHorVec, angleBetween, add, cross, scale, unit, DEG, type Vec3 } from '../engine/coords';
-import { ACCENT, EQUATORIAL, HORIZONTAL, INK } from './palette';
+import { ACCENT, EQUATORIAL, HORIZONTAL, INK, PAPER, fade } from './palette';
 import type { ScreenPt, SphereRenderer } from './sphere-renderer';
 
 /** 진분홍은 pending(움직이는 중), prediction(낸 예측), draft(옮기는 고리), probe(시험 별). guide는 기준점, star는 미션 별 */
@@ -65,11 +65,9 @@ export interface SphereMissionView {
 
 /** 표시의 반지름 (px) */
 export const MARK_R = 9;
+const FAMILY = { altaz: () => HORIZONTAL, radec: () => EQUATORIAL };
 /** 눈금 선: 종이 위 대비 3:1이 되는 옅기 */
-const GRID = { altaz: 'rgba(184,76,0,0.74)', radec: 'rgba(0,98,184,0.68)' };
-const FAMILY = { altaz: HORIZONTAL, radec: EQUATORIAL };
-/** 지평면 반쪽의 빗금 */
-const HATCH = '#c6c6c4';
+const GRID = { altaz: () => fade(HORIZONTAL, 0.74), radec: () => fade(EQUATORIAL, 0.68) };
 
 export const markColor = (kind: MissionMarkerKind): string => (kind === 'star' ? INK : kind === 'guide' ? EQUATORIAL : ACCENT);
 
@@ -120,7 +118,7 @@ export function hatchSide(sph: SphereRenderer, side: 'north' | 'south'): void {
   const s = side === 'north' ? 1 : -1;
   for (let y = 0; y < 1; y += 0.055) {
     const x = Math.sqrt(1 - y * y);
-    sph.stroke([[-x, s * y, 0], [x, s * y, 0]], HATCH, 1, 1, false);
+    sph.stroke([[-x, s * y, 0], [x, s * y, 0]], PAPER.hatch, 1, 1, false);
   }
 }
 
@@ -130,8 +128,8 @@ const primeVertical = (deg: number): Vec3 => [Math.cos(deg * DEG), 0, Math.sin(d
 /** 별 아래층: 눈금·원·별의 길, 동–천정–서 선, 자오선 위쪽 반원의 눈금 */
 export function drawMissionUnder(sph: SphereRenderer, ctx: CanvasRenderingContext2D, view: SphereMissionView): void {
   for (const c of view.curves) {
-    if (c.kind === 'grid') sph.stroke(c.pts, GRID[c.frame!], 1, 0.5);
-    else if (c.kind === 'circle') sph.stroke(c.pts, FAMILY[c.frame!], 3.4, 0.5);
+    if (c.kind === 'grid') sph.stroke(c.pts, GRID[c.frame!](), 1, 0.5);
+    else if (c.kind === 'circle') sph.stroke(c.pts, FAMILY[c.frame!](), 3.4, 0.5);
     else sph.stroke(c.pts, ACCENT, c.kind === 'path' ? 2.6 : 1.2, 0.5);
   }
   if (view.primeVertical) sph.stroke(Array.from({ length: 121 }, (_, i) => primeVertical(i * 3)), INK, 3.4, 0.4);
@@ -171,7 +169,7 @@ export function nameMissionLines(sph: SphereRenderer, view: SphereMissionView): 
   }
   for (const c of view.curves) {
     const at = c.label ? labelPoint(sph, c) : null;
-    if (at) sph.label(at, c.label!, FAMILY[c.frame!], c.kind === 'grid' ? 12 : 13, c.kind !== 'grid');
+    if (at) sph.label(at, c.label!, FAMILY[c.frame!](), c.kind === 'grid' ? 12 : 13, c.kind !== 'grid');
   }
 }
 

@@ -8,10 +8,13 @@ import {
   ANNUAL_MODEL_VERSION, SEASONS, chartScene, equatorMeridianText, fmtHours, horizonDec, idealSun, solarTimeText, type ChartKind, type ChartLayers,
   type ChartOptions, type ChartScene, type Letter, type SeasonChart, type SeasonId, type XY,
 } from '../engine/star-chart';
-import { ACCENT, BORDER, EQUATORIAL, HORIZONTAL, INK, MUTED, PAPER, PAPER_BG, SOLAR, SURFACE } from '../views/palette';
+import { PRINTED } from '../views/palette';
 import { el, esc, num, pathD, svgDoc, text, FONT_STACK } from './svg';
 
 export type ChartStyle = 'print' | 'dark';
+
+// 인쇄용과 발표용은 이 실습의 [바탕]에서 고른다. 화면의 [색 반전]은 성도와 활동지를 바꾸지 않는다
+const { ACCENT, BORDER, EQUATORIAL, HORIZONTAL, INK, MUTED, PAPER_BG, SOLAR, SURFACE } = PRINTED;
 
 interface Palette {
   /** 저장하는 파일의 바탕. 화면에서는 종이가 곧 바탕이라 칠하지 않는다 */
@@ -271,8 +274,8 @@ export function drawChart(scene: ChartScene, o: DrawOptions): Drawn {
   if (scene.zenith && scene.altGrid.length) point(scene.zenith, cross(P.horizontal), '천정', P.horizontal, 1, true);
   if (scene.pole) point(scene.pole, cross(P.equatorial), scene.cond.latDeg >= 0 ? '천구 북극' : '천구 남극', P.equatorial, 1);
   if (scene.equinox) point(scene.equinox, (x, y) => el('circle', { cx: x, cy: y, r: f * 0.28, fill: P.equatorial }), '춘분점', P.equatorial, 1);
-  if (scene.sun) point(scene.sun, disc(f * 0.5, PAPER.body.Sun.fill), '태양', P.ink, 1, true);
-  for (const b of scene.bodies) point(b.xy, disc(f * 0.32, PAPER.body[b.id as BodyId].fill), b.label, P.ink, 2);
+  if (scene.sun) point(scene.sun, disc(f * 0.5, PRINTED.body.Sun.fill), '태양', P.ink, 1, true);
+  for (const b of scene.bodies) point(b.xy, disc(f * 0.32, PRINTED.body[b.id as BodyId].fill), b.label, P.ink, 2);
 
   // 자오선과 지평선 아래의 이름
   if (scene.meridian.length) {
@@ -406,7 +409,7 @@ export function drawOrbit(o: OrbitOptions): Drawn {
   const [lx, ly] = at((44 * Math.PI) / 180, rho + f * 0.9);
   out.push(text(lx, ly, '공전 방향', { 'font-size': num(f * 0.8), fill: P.ink }));
   // 태양
-  out.push(el('circle', { cx, cy, r: f * 0.85, fill: PAPER.body.Sun.fill, stroke: P.edge, 'stroke-width': f * 0.06 }));
+  out.push(el('circle', { cx, cy, r: f * 0.85, fill: PRINTED.body.Sun.fill, stroke: P.edge, 'stroke-width': f * 0.06 }));
   out.push(text(cx, cy + f * 1.95, '태양', { 'text-anchor': 'middle', 'font-size': num(f * 0.85), 'font-weight': 700, fill: P.ink }));
   // 춘분점 방향 (아주 먼 곳이라 어느 지구에서나 같은 방향)
   const ey = o.height - f * 0.5;
@@ -420,7 +423,7 @@ export function drawOrbit(o: OrbitOptions): Drawn {
     const ux = Math.round(Math.cos(lam)), uy = -Math.round(Math.sin(lam));
     // 낮(태양 쪽) 반은 희게, 밤 반은 어둡게
     const nx = -uy * re, ny = ux * re;
-    out.push(el('circle', { cx: x, cy: y, r: re, fill: PAPER.shell }));
+    out.push(el('circle', { cx: x, cy: y, r: re, fill: PRINTED.shell }));
     out.push(el('path', { d: `M${num(x + nx)} ${num(y + ny)}A${num(re)} ${num(re)} 0 0 1 ${num(x - nx)} ${num(y - ny)}Z`, fill: BORDER }));
     out.push(el('circle', { cx: x, cy: y, r: re, fill: 'none', stroke: P.ink, 'stroke-width': f * 0.07 }));
     if (o.night) {

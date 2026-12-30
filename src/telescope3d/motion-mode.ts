@@ -1,6 +1,7 @@
 // 움직이기: 극축 맞추기, 두 축으로 겨누기, 균형 맞추기, 초점 맞추기
 import * as THREE from 'three';
-import { EQUATORIAL, INK } from '../views/palette';
+import { dye, type Hue } from '../views/dye';
+import { EQUATORIAL, INK, onPalette } from '../views/palette';
 import type { App, Mode, Pin } from './app';
 import { h } from './dom';
 import { altAz, axesToSky, haText, polarError, polarToHorizon, signed, skyToAxes, tubeDirection, type Axes, type Sky } from './kinematics';
@@ -35,9 +36,9 @@ export class MotionMode implements Mode {
   private tracking = false;
   private free: Free | null = null;
   private slew = 0;
-  private readonly rods: { o: THREE.Object3D; name: string; color: string; tip: THREE.Vector3 }[] = [];
+  private readonly rods: { o: THREE.Object3D; name: string; css: string; tip: THREE.Vector3 }[] = [];
   private readonly pole = new THREE.Group();
-  private readonly poleName = h('span', { class: 'axis', style: `--c:${EQUATORIAL}` }, '하늘의 북극');
+  private readonly poleName = h('span', { class: 'axis', style: '--c:var(--equatorial)' }, '하늘의 북극');
   private readonly stars = FIELD_STARS.map(([x, y]) => h('b', { style: `left:${x}%;top:${y}%` }));
   private axes = true;
   private readonly scope: PolarScope;
@@ -51,26 +52,27 @@ export class MotionMode implements Mode {
   constructor(private readonly app: App) {
     const { rig, stage } = app;
     /** name은 to 쪽 끝에 쓴다 */
-    const rod = (node: string, dir: 'x' | 'z', from: number, to: number, color: string, name: string, double = false) => {
+    const rod = (node: string, dir: 'x' | 'z', from: number, to: number, name: string, equatorial = true, double = false) => {
       const o = new THREE.Group();
-      for (const x of double ? [-0.006, 0.006] : [0]) o.add(line(from, to, color, 0.0022).translateX(x));
+      for (const x of double ? [-0.006, 0.006] : [0]) o.add(line(from, to, equatorial ? () => EQUATORIAL : () => INK, 0.0022).translateX(x));
       if (dir === 'x') o.rotation.y = Math.PI / 2;
       o.visible = false;
       rig.node(node).add(o);
-      this.rods.push({ o, name, color, tip: dir === 'x' ? new THREE.Vector3(to, 0, 0) : new THREE.Vector3(0, 0, to) });
+      this.rods.push({ o, name, css: equatorial ? 'var(--equatorial)' : 'var(--text)', tip: dir === 'x' ? new THREE.Vector3(to, 0, 0) : new THREE.Vector3(0, 0, to) });
     };
     // 성도와 같은 약속: 파랑은 적도좌표, 한 줄은 적경, 겹줄은 적위
-    rod('j_alt', 'z', 1.0, -0.46, EQUATORIAL, '극축(적경축)');
-    rod('j_dec', 'z', -0.5, 0.42, EQUATORIAL, '적위축', true);
-    rod('p_tube', 'x', 0.42, 0.78, INK, '보는 방향');
+    rod('j_alt', 'z', 1.0, -0.46, '극축(적경축)');
+    rod('j_dec', 'z', -0.5, 0.42, '적위축', true, true);
+    rod('p_tube', 'x', 0.42, 0.78, '보는 방향', false);
     // 하늘의 북극이 있는 쪽. 극축이 어긋났을 때만 가는 줄로 보인다
-    this.pole.add(line(0.1, 1.2, EQUATORIAL, 0.0011));
+    this.pole.add(line(0.1, 1.2, () => EQUATORIAL, 0.0011));
     this.pole.visible = false;
     this.pole.position.set(0, (C.HUB_Z + C.PIVOT_H) / 1000, 0);
     stage.scene.add(this.pole);
     this.scope = new PolarScope((alt, az) => this.turn(alt, az), () => this.peek(false));
     stage.host.append(this.scope.el);
     stage.tickers.push((dt) => this.tick(dt));
+    onPalette(() => this.scope.repaint());
   }
 
   enter(): void {
@@ -98,13 +100,13 @@ export class MotionMode implements Mode {
     const shown = on && this.active && !peeking;
     for (const r of this.rods) r.o.visible = shown;
     const pins: Pin[] = shown ? this.rods.map((r) => ({
-      el: h('span', { class: 'axis', style: `--c:${r.color}` }, r.name),
+      el: h('span', { class: 'axis', style: `--c:${r.css}` }, r.name),
       at: () => r.o.parent!.localToWorld(r.tip.clone()),
       shift: r.name.startsWith('극축') ? -0.5 : 0, // 줄의 아래 끝이라 삼각대 다리를 가리지 않게 왼쪽에 쓴다
     })) : [];
     if (shown) pins.push({ el: this.poleName, at: () => this.pole.localToWorld(new THREE.Vector3(0, 0, 1.24)) });
     // 극축 망원경을 보는 동안에는 축 대신 들여다보는 곳을 가리킨다
-    if (peeking && !this.app.narrow) pins.push({ el: h('span', { class: 'axis', style: `--c:${INK}` }, '극축 망원경'), at: () => this.eyeEnd().add(new THREE.Vector3(0, -0.05, 0)) });
+    if (peeking && !this.app.narrow) pins.push({ el: h('span', { class: 'axis', style: '--c:var(--text)' }, '극축 망원경'), at: () => this.eyeEnd().add(new THREE.Vector3(0, -0.05, 0)) });
     this.app.pins.set(pins);
   }
 
@@ -447,9 +449,9 @@ export class MotionMode implements Mode {
 }
 
 /** 로컬 z를 따라 뻗은 가는 막대 */
-function line(from: number, to: number, color: string, r: number): THREE.Object3D {
+function line(from: number, to: number, hue: Hue, r: number): THREE.Object3D {
   const g = new THREE.CylinderGeometry(r, r, Math.abs(to - from), 8).rotateX(Math.PI / 2).translate(0, 0, (from + to) / 2);
-  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, toneMapped: false }));
+  const m = new THREE.Mesh(g, dye(new THREE.MeshBasicMaterial({ toneMapped: false }), hue));
   m.raycast = () => {};
   return m;
 }

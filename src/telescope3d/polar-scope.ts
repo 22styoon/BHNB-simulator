@@ -71,7 +71,7 @@ export class PolarScope {
       const w = this.view.clientWidth;
       if (!w) return;
       this.text = Math.max(5.6, (MIN_TEXT * BOX) / w);
-      if (this.sky) this.draw(this.sky);
+      this.repaint();
     }).observe(this.view);
   }
   get open(): boolean {
@@ -95,6 +95,9 @@ export class PolarScope {
     this.held.delete(id);
   }
 
+  repaint(): void {
+    if (this.sky) this.draw(this.sky);
+  }
   draw(sky: PolarSky): void {
     this.sky = sky;
     const size = this.text;

@@ -3,7 +3,7 @@
 // 색의 뜻: 먹 = 먼 별 방향(변하지 않는 기준), 황토색 = 태양 방향과 공전각, 진분홍 = 지구와 함께 도는 관찰자 자오선.
 import { DEG } from '../engine/coords';
 import type { DayPeriods, DayState } from '../engine/day-periods';
-import { ACCENT, BORDER, INK, LINE, MAP_FONT, MUTED, PAPER, PAPER_BG, SOLAR, haloText } from './palette';
+import { ACCENT, BORDER, INK, MAP_FONT, MUTED, PAPER, PAPER_BG, SOLAR, fade, haloText } from './palette';
 
 export interface DayDrawOptions {
   hideNumbers: boolean;
@@ -118,9 +118,9 @@ function sideLabel(ctx: CanvasRenderingContext2D, text: string, x: number, y: nu
 
 /** 지구: 태양 쪽 반은 낮, 반대쪽은 밤 */
 function earth(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, sunDeg: number, width: number) {
-  circle(ctx, x, y, r, null, 0, '#ffffff');
+  circle(ctx, x, y, r, null, 0, PAPER.globe[0]);
   const a = -sunDeg * DEG; // 캔버스 각도
-  ctx.fillStyle = LINE;
+  ctx.fillStyle = PAPER.globe[1];
   ctx.beginPath();
   ctx.arc(x, y, r, a + Math.PI / 2, a + Math.PI * 1.5);
   ctx.closePath();
@@ -205,7 +205,7 @@ export function drawEarthView(c: HTMLCanvasElement, st: DayState, p: DayPeriods,
 
   // 지구와 자전하는 경선(북극에서 본 모습)
   earth(ctx, cx, cy, rE, st.sunDir, 1.5);
-  for (let k = 1; k < 12; k++) line(ctx, cx, cy, ...pt(cx, cy, rE, st.meridianDir + k * 30), 'rgba(21,23,26,.2)', 1);
+  for (let k = 1; k < 12; k++) line(ctx, cx, cy, ...pt(cx, cy, rE, st.meridianDir + k * 30), fade(INK, 0.2), 1);
   // 자오선과 그 이름이 왼쪽 아래를 지나는 동안에는 왼쪽 위로 비킨다
   const spin = st.meridianDir > 165 && st.meridianDir < 290 ? 132 : 228;
   turnArrow(ctx, cx, cy, rE + 11, spin - 23, spin + 22, MUTED);

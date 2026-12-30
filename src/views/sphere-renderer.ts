@@ -1,7 +1,7 @@
 // 천구 모형: 관찰자를 가운데 둔 천구를 밖에서 본 그림 (정사영).
 // 앞쪽 반구의 선은 실선, 뒤쪽 반구의 선은 흐린 점선으로 그린다.
 // 모든 위치는 지평 좌표 벡터(x = 동, y = 북, z = 천정)로 받는다.
-import { CONSTELLATION_LINES, STARS } from '../engine/catalog';
+import { bvToColor, CONSTELLATION_LINES, STARS } from '../engine/catalog';
 import { altAzToHorVec, cross, dot, eqToHorVec, horVecToAltAz, scale, sphToVec, sub, unit, vecToSph, wrap180, type Vec3 } from '../engine/coords';
 import { BODY_INFO, type BodyId } from '../engine/ephemeris';
 import { selectionInfo, type AppState, type Selection } from '../state';
@@ -450,7 +450,7 @@ export class SphereRenderer extends SphereCanvas {
         ctx.fill();
       }
       ctx.globalAlpha = below ? (p.front ? 0.2 : 0.13) : p.front ? (s.mag < 2.5 ? 1 : 0.75) : 0.34;
-      ctx.fillStyle = INK;
+      ctx.fillStyle = PAPER.starHues ? bvToColor(s.bv) : INK;
       ctx.beginPath();
       ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
       ctx.fill();

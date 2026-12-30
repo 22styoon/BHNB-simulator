@@ -5,9 +5,9 @@ import * as THREE from 'three';
 /** 그림의 크기 (px). 선의 굵기를 화면 px로 맞춘다 */
 export const outlineSize = { value: new THREE.Vector2(1, 1) };
 
-export const outlineMaterial = (color: string, px: number): THREE.ShaderMaterial => new THREE.ShaderMaterial({
+export const outlineMaterial = (px: number): THREE.ShaderMaterial => new THREE.ShaderMaterial({
   side: THREE.BackSide,
-  uniforms: { color: { value: new THREE.Color(color) }, px: { value: px }, size: outlineSize },
+  uniforms: { color: { value: new THREE.Color() }, px: { value: px }, size: outlineSize },
   vertexShader: `
     uniform float px;
     uniform vec2 size;

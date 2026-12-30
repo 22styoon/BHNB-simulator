@@ -18,7 +18,7 @@
 .duration-head { display: flex; align-items: center; gap: 10px; min-height: 42px; font-size: var(--t5); }
 .duration-head h3 { flex: none; }
 .duration-head span { font-weight: 700; }
-.duration-head .current-alt { color: var(--accent); }
+.duration-head .current-alt { color: var(--mark); }
 .duration-head button, .duration-head span:not(.star-class) { margin-left: auto; }
 .duration-sky .duration-head button { padding-inline: 4px 0; }
 .duration-sky .sheet { min-height: 0; }
@@ -45,7 +45,7 @@
 
 #duration-timeline .hour-angle { display: contents; }
 #duration-timeline .angle-value { grid-area: value; gap: 15px; white-space: nowrap; }
-#duration-timeline .angle-value span { color: var(--accent); }
+#duration-timeline .angle-value span { color: var(--mark); }
 #duration-timeline .transport { grid-area: transport; }
 #duration-timeline select { margin-left: 7px; }
 #duration-timeline .duration-reset { grid-area: reset; }

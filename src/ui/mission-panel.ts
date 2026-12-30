@@ -9,7 +9,7 @@ import type { MissionController } from '../education/mission-controller';
 import type { Choice, ConcludeStage, ExperimentStage, PredictStage, Stage, TaskStage, TransferStage, VerifyStage } from '../education/mission-types';
 import { copyText, downloadFile, exportFileName, runsFile, runsToCsv } from '../education/record';
 import { snapToMeridian } from '../views/mission-overlay';
-import { PAPER } from '../views/palette';
+import { hueWords, onPalette } from '../views/palette';
 import type { SkyView } from '../views/sky-view';
 import { h } from './dom';
 
@@ -103,7 +103,7 @@ export function setupMissionPanel(ctl: MissionController, skyView: SkyView, deps
     const snapPx = st?.kind === 'predict' ? st.input.snapPx : 28;
     const s = snapToMeridian(skyView.projectSphere, x, y, snapPx);
     if (!s) {
-      status = '눈금이 있는 검은 선(자오선) 가까이를 눌러 주세요.';
+      status = hueWords('눈금이 있는 검은 선(자오선) 가까이를 눌러 주세요.');
       update();
       return;
     }
@@ -140,13 +140,13 @@ export function setupMissionPanel(ctl: MissionController, skyView: SkyView, deps
   });
 
   // ---------- 공통 조각 ----------
-  const t = (s: string) => ctl.t(s);
-  const para = (text: string, cls = '') => h('p', { class: cls }, text);
+  const t = (s: string) => hueWords(ctl.t(s));
+  const para = (text: string, cls = '') => h('p', { class: cls }, hueWords(text));
   const facts = (items: { label: string; value: string }[]) =>
     h('dl', { class: 'm-facts' }, ...items.flatMap((f) => [h('dt', {}, t(f.label)), h('dd', {}, t(f.value))]));
   const definitions = () => {
     const m = ctl.mission!;
-    return h('div', { class: 'm-defs' }, ...m.definitions.map((d) => h('p', {}, h('b', {}, d.term), ` ${d.text}`)));
+    return h('div', { class: 'm-defs' }, ...m.definitions.map((d) => h('p', {}, h('b', {}, d.term), ` ${hueWords(d.text)}`)));
   };
   /** 하나 고르기. right를 주면 채점 결과를 글로 붙인다 (답을 다 낸 뒤) */
   const chips = (options: Choice[], selected: string | null, onPick: (id: string) => void, label: string, disabled = false, right?: string) => {
@@ -177,20 +177,20 @@ export function setupMissionPanel(ctl: MissionController, skyView: SkyView, deps
   const explain = (lines: string[]) => [h('h3', {}, '설명'), h('ol', { class: 'm-explain' }, ...lines.map((x) => h('li', {}, t(x))))];
   const key = (color: string, shape: string, text: string) => h('span', {}, h('i', { class: `key ${shape}`, style: `--key:${color}` }), text);
   const keyIdea = (text: string, ...keys: Node[]) => h('div', { class: 'm-key' }, h('p', {}, h('b', {}, '핵심 '), t(text)), keys.length > 0 && h('div', { class: 'legend' }, ...keys));
-  const EQUATOR = () => key(PAPER.equator, '', '천구 적도');
-  const PRIME_VERTICAL = () => key(PAPER.meridian, 'thick', '동–천정–서 선');
+  const [HORIZONTAL, EQUATORIAL, INK] = ['var(--horizontal)', 'var(--equatorial)', 'var(--text)'];
+  const EQUATOR = () => key(EQUATORIAL, '', '천구 적도');
+  const PRIME_VERTICAL = () => key(INK, 'thick', '동–천정–서 선');
   /** 지금 그려진 선만 적는다 */
   let legendArcs = '';
   function syncLegend(): void {
     const arcs = ctl.currentView()?.arcs ?? 'none';
     if (arcs === legendArcs) return;
     legendArcs = arcs;
-    const { az, alt, ra, dec } = PAPER.arcs;
     const has = (k: string) => arcs === k || arcs === 'both';
     legend.replaceChildren(
-      h('span', {}, h('b', {}, '지평좌표'), key(PAPER.horizon, '', '지평선'), key(PAPER.meridian, '', '자오선'), PRIME_VERTICAL(),
-        ...(has('altaz') ? [key(az, 'thick', '방위각'), key(alt, 'double', '고도')] : [])),
-      h('span', {}, h('b', {}, '적도좌표'), EQUATOR(), ...(has('radec') ? [key(ra, 'thick', '적경'), key(dec, 'double', '적위')] : [])),
+      h('span', {}, h('b', {}, '지평좌표'), key(HORIZONTAL, '', '지평선'), key(INK, '', '자오선'), PRIME_VERTICAL(),
+        ...(has('altaz') ? [key(HORIZONTAL, 'thick', '방위각'), key(HORIZONTAL, 'double', '고도')] : [])),
+      h('span', {}, h('b', {}, '적도좌표'), EQUATOR(), ...(has('radec') ? [key(EQUATORIAL, 'thick', '적경'), key(EQUATORIAL, 'double', '적위')] : [])),
     );
     requestAnimationFrame(deps.resize);
   }
@@ -279,7 +279,7 @@ export function setupMissionPanel(ctl: MissionController, skyView: SkyView, deps
         confBox.replaceChildren(chips(st.confidence.options, p.confidence, (id) => ctl.setPrediction({ confidence: p.confidence === id ? null : id }), st.confidence.prompt));
       }
       const miss = ctl.predictionMissing();
-      missing.replaceChildren(...miss.map((x) => h('li', {}, x)));
+      missing.replaceChildren(...miss.map((x) => h('li', {}, hueWords(x))));
       submit.disabled = miss.length > 0;
     };
   }
@@ -515,7 +515,7 @@ export function setupMissionPanel(ctl: MissionController, skyView: SkyView, deps
         if (st.basis) basisBox.replaceChildren(chips(st.basis.options, d.draft.basis, (id) => ctl.setTaskDraft({ basis: id }), t(st.basis.prompt)));
         if (st.confidence) confBox.replaceChildren(chips(st.confidence.options, d.confidence, (id) => ctl.setTaskDraft({ confidence: d.confidence === id ? null : id }), t(st.confidence.prompt)));
         const miss = ctl.taskMissing();
-        missing.replaceChildren(...miss.map((x) => h('li', {}, x)));
+        missing.replaceChildren(...miss.map((x) => h('li', {}, hueWords(x))));
         submit.disabled = miss.length > 0;
       };
     }
@@ -774,5 +774,16 @@ export function setupMissionPanel(ctl: MissionController, skyView: SkyView, deps
   }
 
   ctl.onChange(sync);
+  // 글에 적힌 선의 색 이름이 바뀐다. 고른 답은 ctl이 갖고 있고, 여기에만 있는 것은 쓰다 만 이름뿐이다
+  onPalette(() => {
+    if (!ctl.activeId) return;
+    const learner = () => panel.querySelector<HTMLInputElement>('#m-learner');
+    const typed = learner()?.value;
+    builtKey = '';
+    sync();
+    if (!typed || !learner()) return;
+    learner()!.value = typed;
+    learner()!.dispatchEvent(new Event('input'));
+  });
   return { sync };
 }

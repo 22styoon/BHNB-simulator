@@ -54,8 +54,8 @@
 .home .home-date { font-size: var(--t4); line-height: 1.4; color: var(--muted); }
 .home #home-title { margin: 8px 0 18px -.03em; font: 700 clamp(60px, 5.3vw, 104px)/1.14 var(--sans); letter-spacing: -.03em; color: var(--text); }
 #home-title span { display: block; }
-.home .home-today { min-height: 48px; padding: 0 26px; border: 0; font-size: var(--t3); font-weight: 700; letter-spacing: -.02em; color: var(--bg); background: var(--accent); }
-.home .home-today:enabled:is(:hover, :active) { color: var(--bg); background: var(--accent-deep); }
+.home .home-today { min-height: 48px; padding: 0 26px; border: 0; font-size: var(--t3); font-weight: 700; letter-spacing: -.02em; color: var(--on-accent); background: var(--accent); }
+.home .home-today:enabled:is(:hover, :active) { color: var(--on-accent); background: var(--accent-deep); }
 .home .home-first { display: grid; line-height: 1.35; letter-spacing: -.02em; }
 .home-first span { font-size: var(--t5); color: var(--muted); }
 .home-first b { font-size: var(--t3); }
@@ -73,6 +73,11 @@
 .home-sky .sky-dot { fill: var(--text); }
 .home-sky .sky-edge { fill: none; stroke: var(--text); stroke-width: .8; }
 .home-sky .sky-ring { fill: var(--bg); stroke: var(--text); stroke-width: 1; }
+/* 달은 어느 화면에서나 밝은 쪽이 밝다 */
+.home-sky .sky-moon { fill: var(--bg); }
+.home-sky .sky-shade { fill: var(--text); }
+[data-theme=night] .home-sky .sky-moon { fill: var(--text); }
+[data-theme=night] .home-sky .sky-shade { fill: var(--bg); }
 .home-sky .sky-lead { fill: none; stroke: var(--text); stroke-width: .7; }
 .home-sky .sky-name { paint-order: stroke; stroke: var(--bg); stroke-width: 3; stroke-linejoin: round; }
 
